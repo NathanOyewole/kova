@@ -35,6 +35,7 @@ PanelWindow {
             clockCard.blurRegion,
             workspaceCard.blurRegion,
             quickCard.blurRegion,
+            connectivityCard.blurRegion,
             telemetryCard.blurRegion,
             gitCard.blurRegion,
             mediaCard.blurRegion
@@ -155,6 +156,11 @@ PanelWindow {
 
             QuickActions {
                 id: quickCard
+                Layout.fillWidth: true
+            }
+
+            Connectivity {
+                id: connectivityCard
                 Layout.fillWidth: true
             }
 

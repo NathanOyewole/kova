@@ -83,6 +83,7 @@ FloatingWindow {
 
             ClockCalendar { Layout.fillWidth: true }
             QuickActions { Layout.fillWidth: true }
+            Connectivity { Layout.fillWidth: true }
             Telemetry { Layout.fillWidth: true }
             GitWidget { Layout.fillWidth: true }
             Media { Layout.fillWidth: true }

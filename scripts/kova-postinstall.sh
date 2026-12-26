@@ -75,6 +75,16 @@ cat > "$TARGET/etc/hosts" <<'EOF'
 127.0.1.1 kova.localdomain kova
 EOF
 
+say "Configuring automatic Wi-Fi and Bluetooth..."
+mkdir -p "$TARGET/etc/bluetooth" "$TARGET/etc/systemd/system"
+if [ -f "$BRAND_SRC/bluetooth-main.conf" ]; then
+    install -m 644 "$BRAND_SRC/bluetooth-main.conf" "$TARGET/etc/bluetooth/main.conf"
+fi
+if [ -f "$BRAND_SRC/kova-radio-init.service" ]; then
+    install -m 644 "$BRAND_SRC/kova-radio-init.service" \
+        "$TARGET/etc/systemd/system/kova-radio-init.service"
+fi
+
 say "Configuring ZRAM and sysctl defaults..."
 mkdir -p "$TARGET/etc/systemd" "$TARGET/etc/sysctl.d"
 cat > "$TARGET/etc/systemd/zram-generator.conf" <<'EOF'
@@ -116,9 +126,9 @@ enable_service() {
 }
 
 say "Enabling system services..."
-for svc in NetworkManager.service bluetooth.service paccache.timer \
-           fstrim.timer systemd-timesyncd.service systemd-resolved.service \
-           sddm.service; do
+for svc in NetworkManager.service bluetooth.service kova-radio-init.service \
+           paccache.timer fstrim.timer systemd-timesyncd.service \
+           systemd-resolved.service sddm.service; do
     enable_service "$svc"
 done
 

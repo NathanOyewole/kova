@@ -11,8 +11,6 @@ KovaPanel {
     implicitWidth: 340
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
 
-    property bool wifiOn: true
-    property bool btOn: false
     property bool muted: false
     property bool nightLight: false
     property bool perfMode: false
@@ -136,26 +134,6 @@ KovaPanel {
             Layout.bottomMargin: Tokens.spaceXs
             Layout.preferredHeight: Tokens.borderWidth
             color: Tokens.cardBorder
-        }
-
-        ToggleRow {
-            label: "Wi-Fi"
-            detail: root.wifiOn ? "RADIO ON" : "RADIO OFF"
-            checked: root.wifiOn
-            onToggled: checked => {
-                root.wifiOn = checked
-                root.runCmd(["nmcli", "radio", "wifi", checked ? "on" : "off"])
-            }
-        }
-
-        ToggleRow {
-            label: "Bluetooth"
-            detail: root.btOn ? "ADAPTER ON" : "ADAPTER OFF"
-            checked: root.btOn
-            onToggled: checked => {
-                root.btOn = checked
-                root.runCmd(["bluetoothctl", "power", checked ? "on" : "off"])
-            }
         }
 
         ToggleRow {

@@ -24,6 +24,22 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${KOVA_DBUS_WRAPPED:-}" ] \
     exec dbus-run-session -- "$0" "$@"
 fi
 
+start_bluetooth_agent() {
+    command -v bluetoothctl >/dev/null 2>&1 || return 0
+    if pgrep -f '[b]luetoothctl --agent NoInputNoOutput' >/dev/null 2>&1; then
+        return 0
+    fi
+    # Keep a permissive BlueZ pairing agent alive for the desktop session so
+    # headless devices (headsets, mice, keyboards) can be paired from the shell.
+    (
+        while true; do
+            tail -f /dev/null | bluetoothctl --agent NoInputNoOutput >/dev/null 2>&1
+            sleep 3
+        done
+    ) &
+}
+start_bluetooth_agent
+
 user_config() {
     # Prefer the user's copy so edits in ~/.config work, falling back to the
     # system config shipped in /usr/share/kova.

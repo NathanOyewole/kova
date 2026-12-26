@@ -26,7 +26,9 @@ mkdir -p \
     "$ROOT/etc/skel/.config/niri" \
     "$ROOT/etc/skel/.config/kitty" \
     "$ROOT/usr/share/wayland-sessions" \
-    "$ROOT/usr/share/applications"
+    "$ROOT/usr/share/applications" \
+    "$ROOT/etc/bluetooth" \
+    "$ROOT/etc/systemd/system/multi-user.target.wants"
 
 echo "[KOVA] Compiling native C++ telemetry and kova CLI..."
 g++ -O2 -std=c++17 $VERSION_DEFINE "$REPO_DIR/core/telemetry.cpp" \
@@ -54,6 +56,13 @@ fi
 install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$ROOT/usr/local/bin/kova-session"
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$ROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$ROOT/usr/local/bin/kova-install"
+
+install -Dm644 "$REPO_DIR/branding/bluetooth-main.conf" "$ROOT/etc/bluetooth/main.conf"
+install -Dm644 "$REPO_DIR/branding/kova-radio-init.service" \
+    "$ROOT/etc/systemd/system/kova-radio-init.service"
+mkdir -p "$ROOT/etc/systemd/system/multi-user.target.wants"
+ln -sf ../kova-radio-init.service \
+    "$ROOT/etc/systemd/system/multi-user.target.wants/kova-radio-init.service"
 
 cp "$REPO_DIR/compositor/hyprland.conf" "$ROOT/etc/skel/.config/hypr/hyprland.conf"
 cp "$REPO_DIR/compositor/niri.kdl" "$ROOT/etc/skel/.config/niri/config.kdl"

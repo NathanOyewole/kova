@@ -97,7 +97,7 @@ while true; do
 done
 
 GROUPS="wheel"
-for g in video audio input seat storage; do
+for g in video audio input seat storage bluetooth; do
     if grep -q "^${g}:" /mnt/etc/group; then
         GROUPS="${GROUPS},${g}"
     fi

@@ -59,6 +59,13 @@ cp "$REPO_DIR/compositor/hyprland.conf" "$AIROOT/etc/skel/.config/hypr/hyprland.
 cp "$REPO_DIR/compositor/niri.kdl" "$AIROOT/etc/skel/.config/niri/config.kdl"
 cp "$REPO_DIR/compositor/kitty.conf" "$AIROOT/etc/skel/.config/kitty/kitty.conf"
 
+install -Dm644 "$REPO_DIR/branding/bluetooth-main.conf" "$AIROOT/etc/bluetooth/main.conf"
+install -Dm644 "$REPO_DIR/branding/kova-radio-init.service" \
+    "$AIROOT/etc/systemd/system/kova-radio-init.service"
+mkdir -p "$AIROOT/etc/systemd/system/multi-user.target.wants"
+ln -sf ../kova-radio-init.service \
+    "$AIROOT/etc/systemd/system/multi-user.target.wants/kova-radio-init.service"
+
 install -Dm644 "$REPO_DIR/branding/update.conf" "$AIROOT/etc/kova/update.conf"
 cp "$REPO_DIR/branding/os-release" "$AIROOT/etc/os-release"
 cp "$REPO_DIR/branding/issue" "$AIROOT/etc/issue"

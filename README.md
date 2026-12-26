@@ -54,6 +54,7 @@ with KOVA's own monochrome/lime palette and typography. See
 - [x] **`SYSTEM / TELEMETRY`** — Live CPU, ZRAM/Memory pressure, Disk, and Network throughput.
 - [x] **`WORKSPACES`** — Minimal Hyprland/Niri workspace indicator with active window state.
 - [x] **`CLOCK & CALENDAR`** — High-hierarchy monospace time and compact monthly grid.
+- [x] **`CONNECTIVITY`** — Wi-Fi picker with password prompt, saved-network auto-connect, and Bluetooth scan/pair/connect.
 - [x] **`DEVELOPMENT / GIT`** — Active terminal directory watcher (branch, modified files, ahead/behind status).
 - [x] **`NOW PLAYING`** — Restrained MPRIS media controller.
 
@@ -68,7 +69,7 @@ kova/
 ├── shell/
 │   ├── theme/          # Tokens.qml (colors, typography, spacing, motion)
 │   ├── components/     # Pond-adapted glass panels, fields, toggles, buttons
-│   └── modules/        # Bar.qml, Drawer.qml, Background.qml, lock screen, widgets
+│   └── modules/        # Bar, Drawer, Connectivity, Background, lock screen, widgets
 ├── compositor/         # Hyprland & Niri configurations
 ├── branding/           # os-release, motd, issue, update.conf, package list
 ├── scripts/            # ISO/update builds, installer, post-install, session
@@ -173,6 +174,34 @@ publishes a GitHub Release containing the ISO, update bundle, manifest, and
 checksums. Installed systems then pick up the change with `kova update`
 without flashing a new ISO.
 
+### Connectivity on live and installed systems
+
+Wi-Fi and Bluetooth are brought up automatically at boot:
+
+- `kova-radio-init.service` unblocks the Wi-Fi/Bluetooth radios with `rfkill`,
+  enables the NetworkManager Wi-Fi radio, and powers on the Bluetooth adapter.
+- BlueZ ships with `AutoEnable=true` and `AlwaysPairable=true`, so adapters power
+  on when `bluetooth.service` starts.
+- The KOVA session starts a permissive BlueZ pairing agent so devices can be
+  paired headlessly from the shell.
+- NetworkManager and `bluetooth.service` are enabled in both the live ISO and
+  installed system.
+
+Open the command drawer (`Super+Space`) and use the **CONNECTIVITY** card:
+
+1. **WI-FI** lists nearby networks (strongest/saved first). Click an open or
+   saved network to connect; click a new secured network, type the password and
+   press **JOIN**. Saved networks reconnect automatically through NetworkManager.
+   **REFRESH** rescans, and **NMTUI** opens the terminal fallback for enterprise,
+   WEP, static IP, or other advanced setups.
+2. **BLUETOOTH** scans for devices, then click a device to pair/connect it.
+   Paired devices are trusted and reconnect on click. **BLUETOOTHCTL** opens the
+   terminal fallback.
+
+The card lives in the drawer alongside the quick actions, telemetry, git, and
+media widgets; the shell auto-enables Wi-Fi and Bluetooth once at session start
+if the hardware is present and the radios are not blocked.
+
 ### Install to disk
 
 1. Flash `iso/out/kova-*.iso` to a USB drive (`dd` or Ventoy) and boot it.
@@ -188,6 +217,14 @@ dual-boot or disk encryption.
 
 ### Test in QEMU
 
+On Arch (including Arch inside WSL2), install QEMU and the UEFI firmware:
+
+```bash
+sudo pacman -S --needed qemu-desktop edk2-ovmf
+```
+
+Then create a virtual disk and boot the ISO:
+
 ```bash
 qemu-img create -f qcow2 /tmp/kova-test.qcow2 20G
 qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 \
@@ -197,7 +234,23 @@ qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 \
   -boot d
 ```
 
-For UEFI testing add OVMF firmware (`edk2-ovmf`).
+If `/dev/kvm` is unavailable (common in WSL2), remove `-enable-kvm` or replace
+it with `-accel tcg`. Software emulation is slower, so the desktop may take a
+while to start; test the ISO in VirtualBox on the Windows host (VMSVGA + 3D
+acceleration, EFI optional) if TCG is too slow. For UEFI testing in QEMU, add
+OVMF firmware (`edk2-ovmf`):
+
+```bash
+qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 \
+  -device virtio-vga-gl -display gtk,gl=on \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd \
+  -drive if=pflash,format=raw,file=/tmp/kova-OVMF_VARS.fd \
+  -drive file=iso/out/kova-*.iso,media=cdrom,readonly=on \
+  -drive file=/tmp/kova-test.qcow2,if=virtio -boot d
+```
+
+Copy `/usr/share/edk2/x64/OVMF_VARS.4m.fd` to `/tmp/kova-OVMF_VARS.fd`
+before the first UEFI boot.
 
 ---
 
