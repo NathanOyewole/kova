@@ -98,7 +98,7 @@ PanelWindow {
       spacing: Tokens.spaceMd
 
       Text {
-        readonly property bool highMem: (Status.memUsed / State.memTotal) > 0.8
+        readonly property bool highMem: (State.memUsed / State.memTotal) > 0.8
         text: "MEM " + State.memUsed.toFixed(1) + "/" + State.memTotal.toFixed(0) + "G"
         color: highMem ? Tokens.statusWarn : Tokens.textSecondary
         font.family: Tokens.fontMono

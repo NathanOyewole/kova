@@ -11,12 +11,12 @@ ShellRoot {
     Drawer {}
 
     // Live C++ Telemetry Streamer
-    Process {
-      id: telemetryProc
-      readonly property string binPath: Qt.resolvedUrl("../core/kova-telemetry").toString().replace("file://", "")
-      readonly property string repoPath: Qt.resolvedUrl("..").toString().replace("file://", "")
-      command: [binPath, repoPath]
-      running: true
+        Process {
+        id: telemetryProc
+        readonly property string home: Quickshell.env("HOME")
+        command: [home + "/kova/core/kova-telemetry", home + "/kova"]
+        running: true
+
 
       stdout: SplitParser {
         onRead: data => {

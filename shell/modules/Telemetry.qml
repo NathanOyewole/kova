@@ -38,7 +38,7 @@ Rectangle {
         text: valueText
         color: Tokens.textPrimary
         font.family: Tokens.fontMono
-        font.pixelSize: token.textXs
+        font.pixelSize: Tokens.textXs
       }
     }
 
