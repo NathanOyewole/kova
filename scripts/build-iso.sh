@@ -2,8 +2,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK_DIR="/tmp/kova-archiso-work"
-PROFILE_DIR="/tmp/kova-archiso-profile"
+WORK_DIR="$HOME/.cache/kova-archiso-work"
+PROFILE_DIR="$HOME/.cache/kova-archiso-profile"
 OUT_DIR="$REPO_DIR/iso/out"
 
 echo "[KOVA] Preparing archiso profile..."
