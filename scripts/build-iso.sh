@@ -9,10 +9,13 @@ OUT_DIR="$REPO_DIR/iso/out"
 echo "[KOVA] Preparing archiso profile..."
 sudo rm -rf "$WORK_DIR" "$PROFILE_DIR"
 mkdir -p "$OUT_DIR"
-cp -r /usr/share/archiso/configs/releng "$PROFILE_DIR"
+
+cp -r /usr/share/archiso/configs/baseline "$PROFILE_DIR"
 
 # 1. Append KOVA packages to the live ISO
 cat <<'EOF' >>"$PROFILE_DIR/packages.x86_64"
+linux
+linux-firmware
 hyprland
 quickshell
 kitty
@@ -24,6 +27,7 @@ pacman-contrib
 ttf-jetbrains-mono-nerd
 seatd
 polkit
+networkmanager
 EOF
 
 # 2. Compile latest C++ telemetry binary
