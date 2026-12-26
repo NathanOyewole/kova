@@ -96,20 +96,20 @@ Rectangle {
 
     MetricRow {
       label: "CPU"
-      valueText: State.cpuUsage + "% " + State.cpuTemp + "°C"
-      ratio: State.cpuUsage / 100.0
+      valueText: KovaState.cpuUsage + "% " + KovaState.cpuTemp + "°C"
+      ratio: KovaState.cpuUsage / 100.0
     }
 
     MetricRow {
       label: "MEM"
-      valueText: State.memUsed.toFixed(1) + " / " + State.memTotal.toFixed(1) + "GB"
-      ratio: State.memUsed / State.memTotal
+      valueText: KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + "GB"
+      ratio: KovaState.memUsed / KovaState.memTotal
     }
 
     MetricRow {
       label: "DISK"
-      valueText: State.memUsed.toFixed(0) + " / " + State.memTotal.toFixed(0) + "GB"
-      ratio: State.diskUsed / State.diskTotal
+      valueText: KovaState.memUsed.toFixed(0) + " / " + KovaState.memTotal.toFixed(0) + "GB"
+      ratio: KovaState.diskUsed / KovaState.diskTotal
     }
 
     // Network & Uptime footer
@@ -132,7 +132,7 @@ Rectangle {
       Item { Layout.fillWidth: true }
 
       Text {
-        text: "↓ " + State.netDown + "  ↑ " + State.netUp
+        text: "↓ " + KovaState.netDown + "  ↑ " + KovaState.netUp
                 color: Tokens.textPrimary
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
@@ -152,7 +152,7 @@ Rectangle {
       Item { Layout.fillWidth: true }
 
       Text {
-        text: State.uptime
+        text: KovaState.uptime
         color: Tokens.textPrimary
         font.family: Tokens.fontMono
         font.pixelSize: Tokens.textXs

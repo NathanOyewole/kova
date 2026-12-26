@@ -1,0 +1,51 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import "theme"
+import "core"
+import "modules"
+
+FloatingWindow {
+    id: win
+    title: "KOVA // UI Preview"
+    implicitWidth: 368
+    implicitHeight: 720
+    color: Tokens.bgBase
+
+    Process {
+        id: telemetryProc
+        readonly property string home: Quickshell.env("HOME")
+        command: [home + "/kova/core/kova-telemetry", home + "/kova"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                try {
+                    const s = JSON.parse(data)
+                    KovaState.cpuUsage = s.cpu; KovaState.cpuTemp = s.cpuTemp
+                    KovaState.memUsed = s.memUsed; KovaState.memTotal = s.memTotal
+                    KovaState.diskUsed = s.diskUsed; KovaState.diskTotal = s.diskTotal
+                    KovaState.netDown = s.netDown; KovaState.netUp = s.netUp
+                    KovaState.uptime = s.uptime; KovaState.gitRepo = s.gitRepo
+                    KovaState.gitBranch = s.gitBranch; KovaState.gitModified = s.gitModified
+                    KovaState.gitAhead = s.gitAhead; KovaState.gitDirty = s.gitDirty
+                } catch (e) {}
+            }
+        }
+    }
+
+    Flickable {
+        anchors { fill: parent; margins: Tokens.spaceMd }
+        contentWidth: width
+        contentHeight: col.implicitHeight
+        ColumnLayout {
+            id: col
+            width: parent.width
+            spacing: Tokens.spaceMd
+            ClockCalendar { Layout.fillWidth: true }
+            Telemetry     { Layout.fillWidth: true }
+            GitWidget     { Layout.fillWidth: true }
+            Media         { Layout.fillWidth: true }
+        }
+    }
+}

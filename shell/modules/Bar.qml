@@ -39,9 +39,9 @@ PanelWindow {
       Layout.preferredHeight: 20
       Layout.preferredWidth: brandRow.implicitHeight + Tokens.spaceMd
       radius: Tokens.radiusSm
-      color: State.drawerOpen ? Tokens.bgElevated : "transparent"
+      color: KovaState.drawerOpen ? Tokens.bgElevated : "transparent"
       border.width: Tokens.borderWidth
-      border.color: State.drawerOpen ? Tokens.borderActive : "transparent"
+      border.color: KovaState.drawerOpen ? Tokens.borderActive : "transparent"
 
       Row {
         id: brandRow
@@ -68,7 +68,7 @@ PanelWindow {
       MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: State.drawerOpen = !State.drawerOpen
+        onClicked: KovaState.drawerOpen = !KovaState.drawerOpen
       }
     }
 
@@ -98,15 +98,15 @@ PanelWindow {
       spacing: Tokens.spaceMd
 
       Text {
-        readonly property bool highMem: (State.memUsed / State.memTotal) > 0.8
-        text: "MEM " + State.memUsed.toFixed(1) + "/" + State.memTotal.toFixed(0) + "G"
+        readonly property bool highMem: (KovaState.memUsed / KovaState.memTotal) > 0.8
+        text: "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G"
         color: highMem ? Tokens.statusWarn : Tokens.textSecondary
         font.family: Tokens.fontMono
         font.pixelSize: Tokens.textXs
       }
 
       Text {
-        text: "CPU " + State.cpuUsage + "%"
+        text: "CPU " + KovaState.cpuUsage + "%"
         color: Tokens.textSecondary
         font.family: Tokens.fontMono
         font.pixelSize: Tokens.textXs

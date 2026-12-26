@@ -1,2 +1,2 @@
 module core
-singleton State 1.0 State.qml
+singleton KovaState 1.0 State.qml

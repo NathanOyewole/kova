@@ -21,7 +21,7 @@ PanelWindow {
 
     implicitWidth: 344
     color: "transparent"
-    visible: State.drawerOpen
+    visible: KovaState.drawerOpen
 
     // Frosted Glass Container
     Rectangle {
@@ -33,7 +33,7 @@ PanelWindow {
         border.color: Tokens.borderSubtle
         clip: true
 
-        opacity: State.drawerOpen ? 1.0 : 0.0
+        opacity: KovaState.drawerOpen ? 1.0 : 0.0
         Behavior on opacity {
             NumberAnimation { duration: Tokens.animFast }
         }

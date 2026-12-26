@@ -22,20 +22,20 @@ ShellRoot {
         onRead: data => {
           try {
             const s = JSON.parse(data)
-            State.cpuUsage = s.cpu
-            State.cpuTemp = s.cpuTemp
-            State.memUsed = s.memUsed
-            State.memTotal = s.memTotal
-            State.diskUsed = s.diskUsed
-            State.diskTotal = s.diskTotal
-            State.uptime = s.uptime
-            State.netDown = s.netDown
-            State.netUp = s.netUp
-            State.gitRepo = s.gitRepo
-            State.gitBranch = s.gitBranch
-            State.gitModified = s.gitModified
-            State.gitAhead = s.gitAhead
-            State.gitDirty = s.gitDirty
+            KovaState.cpuUsage = s.cpu
+            KovaState.cpuTemp = s.cpuTemp
+            KovaState.memUsed = s.memUsed
+            KovaState.memTotal = s.memTotal
+            KovaState.diskUsed = s.diskUsed
+            KovaState.diskTotal = s.diskTotal
+            KovaState.uptime = s.uptime
+            KovaState.netDown = s.netDown
+            KovaState.netUp = s.netUp
+            KovaState.gitRepo = s.gitRepo
+            KovaState.gitBranch = s.gitBranch
+            KovaState.gitModified = s.gitModified
+            KovaState.gitAhead = s.gitAhead
+            KovaState.gitDirty = s.gitDirty
           } catch (e) {
             console.warn("Telemetry parse error", e)
           }
@@ -48,7 +48,7 @@ ShellRoot {
       target: "kova"
 
       function toggleDrawer(): void {
-        State.drawerOpen = !State.drawerOpen
+        KovaState.drawerOpen = !KovaState.drawerOpen
       }
     }
   }
