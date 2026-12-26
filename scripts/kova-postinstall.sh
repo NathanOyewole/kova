@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Apply the KOVA layer to an installed system.
+# Usage: kova-postinstall [TARGET_ROOT]   (default: /)
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "kova-postinstall: must be run as root" >&2
+    exit 1
+fi
+
+TARGET_ARG="${1:-/}"
+if [ "$TARGET_ARG" = "/" ]; then
+    TARGET="/"
+else
+    TARGET="$(realpath -m "$TARGET_ARG")"
+    if [ ! -d "$TARGET/etc" ] || [ ! -d "$TARGET/usr" ]; then
+        echo "kova-postinstall: $TARGET does not look like a Linux root" >&2
+        exit 1
+    fi
+fi
+
+say() { printf '[KOVA] %s\n' "$*"; }
+
+copy_item() {
+    local rel="$1"
+    [ "$TARGET" = "/" ] && return 0
+    local src="/$rel" dst="$TARGET/$rel"
+    [ -e "$src" ] || return 0
+    mkdir -p "$(dirname "$dst")"
+    rm -rf "$dst"
+    cp -a "$src" "$dst"
+}
+
+if [ "$TARGET" != "/" ]; then
+    say "Installing KOVA runtime into $TARGET..."
+    copy_item "usr/share/kova"
+    copy_item "usr/libexec/kova"
+    copy_item "usr/local/bin/kova"
+    copy_item "usr/local/bin/kova-session"
+    copy_item "usr/local/bin/kova-install"
+    copy_item "usr/local/bin/kova-postinstall"
+    copy_item "etc/skel/.config"
+    copy_item "etc/sddm.conf.d/10-kova.conf"
+    copy_item "etc/systemd/zram-generator.conf"
+    copy_item "etc/sysctl.d/99-kova-mem.conf"
+    copy_item "usr/share/wayland-sessions/kova-hyprland.desktop"
+    copy_item "usr/share/wayland-sessions/kova-niri.desktop"
+    copy_item "usr/share/applications/kova-install.desktop"
+fi
+
+BRAND_SRC="/usr/share/kova/branding"
+if [ ! -d "$BRAND_SRC" ]; then
+    echo "kova-postinstall: missing $BRAND_SRC" >&2
+    exit 1
+fi
+
+say "Writing KOVA branding..."
+mkdir -p "$TARGET/etc"
+rm -f "$TARGET/etc/os-release"
+cp "$BRAND_SRC/os-release" "$TARGET/etc/os-release"
+cp "$BRAND_SRC/issue" "$TARGET/etc/issue"
+cp "$BRAND_SRC/motd" "$TARGET/etc/motd"
+printf 'kova\n' > "$TARGET/etc/hostname"
+cat > "$TARGET/etc/hosts" <<'EOF'
+127.0.0.1 localhost
+::1 localhost
+127.0.1.1 kova.localdomain kova
+EOF
+
+say "Configuring ZRAM and sysctl defaults..."
+mkdir -p "$TARGET/etc/systemd" "$TARGET/etc/sysctl.d"
+cat > "$TARGET/etc/systemd/zram-generator.conf" <<'EOF'
+[zram0]
+zram-size = ram
+compression-algorithm = zstd
+swap-priority = 100
+fs-type = swap
+EOF
+cat > "$TARGET/etc/sysctl.d/99-kova-mem.conf" <<'EOF'
+vm.swappiness = 180
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+vm.page-cluster = 0
+EOF
+
+say "Configuring SDDM default session..."
+mkdir -p "$TARGET/var/lib/sddm"
+cat > "$TARGET/var/lib/sddm/state.conf" <<'EOF'
+[Last]
+Session=kova-hyprland.desktop
+EOF
+chmod 644 "$TARGET/var/lib/sddm/state.conf"
+if [ "$TARGET" != "/" ] && command -v arch-chroot >/dev/null 2>&1; then
+    arch-chroot "$TARGET" sh -c 'id sddm >/dev/null 2>&1 && chown -R sddm:sddm /var/lib/sddm' 2>/dev/null || true
+fi
+
+enable_service() {
+    local svc="$1"
+    if [ "$TARGET" = "/" ]; then
+        if [ -f "/usr/lib/systemd/system/$svc" ] || [ -f "/etc/systemd/system/$svc" ]; then
+            systemctl enable "$svc" >/dev/null 2>&1 || true
+        fi
+    else
+        if [ -f "$TARGET/usr/lib/systemd/system/$svc" ] || [ -f "$TARGET/etc/systemd/system/$svc" ]; then
+            arch-chroot "$TARGET" systemctl enable "$svc" >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+say "Enabling system services..."
+for svc in NetworkManager.service bluetooth.service paccache.timer \
+           fstrim.timer systemd-timesyncd.service systemd-resolved.service \
+           sddm.service; do
+    enable_service "$svc"
+done
+
+# Keep resolv.conf pointing at systemd-resolved (used by NetworkManager).
+if [ "$TARGET" != "/" ] || [ -L "$TARGET/etc/resolv.conf" ] || [ ! -e "$TARGET/etc/resolv.conf" ]; then
+    rm -f "$TARGET/etc/resolv.conf"
+    ln -sf /run/systemd/resolve/stub-resolv.conf "$TARGET/etc/resolv.conf"
+fi
+
+if [ -f "$TARGET/etc/default/grub" ]; then
+    say "Branding GRUB defaults..."
+    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="KOVA"/' "$TARGET/etc/default/grub"
+    sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' "$TARGET/etc/default/grub"
+fi
+
+say "KOVA post-install complete."

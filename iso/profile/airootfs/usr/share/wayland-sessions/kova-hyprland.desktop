@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=KOVA (Hyprland)
+Comment=KOVA Linux on Hyprland
+Exec=/usr/local/bin/kova-session hyprland
+TryExec=/usr/local/bin/kova-session
+Type=Application
+DesktopNames=KOVA

@@ -1,0 +1,11 @@
+NAME="KOVA Linux"
+PRETTY_NAME="KOVA Linux (rolling)"
+ID=kova
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;163;230;53"
+HOME_URL="https://github.com/NathanOyewole/kova"
+DOCUMENTATION_URL="https://github.com/NathanOyewole/kova#readme"
+SUPPORT_URL="https://github.com/NathanOyewole/kova/issues"
+BUG_REPORT_URL="https://github.com/NathanOyewole/kova/issues"
+LOGO=kova

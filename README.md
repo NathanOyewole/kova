@@ -18,7 +18,7 @@ Designed from the ground up to run fast on constrained hardware (**8GB RAM / 128
 
 | Layer                | Technology               | Role                                                         |
 | :------------------- | :----------------------- | :----------------------------------------------------------- |
-| **Base**             | Arch Linux (`linux-zen`) | Rolling, zero-bloat core with ZRAM & automated cache cleanup |
+| **Base**             | Arch Linux (`linux`) | Rolling, zero-bloat core with ZRAM & automated cache cleanup |
 | **Compositor**       | Hyprland / Niri          | Dynamic & scrollable Wayland tiling                          |
 | **Shell & UI**       | Quickshell (QML)         | Unified top strip, slide-out command drawer, and widgets     |
 | **Telemetry Core**   | C++ / Bash               | Native `/proc` and Git repository state streamer             |
@@ -56,19 +56,74 @@ Kova follows a strict monochromatic dark palette with high-contrast functional a
 
 ```text
 kova/
-├── core/               # C++ telemetry & git status engine
+├── core/               # C++ telemetry & git status engine + kova CLI
 ├── shell/
 │   ├── theme/          # Tokens.qml (colors, typography, spacing)
 │   └── modules/        # Bar.qml, Drawer.qml, and core widgets
 ├── compositor/         # Hyprland & Niri configurations
-├── scripts/            # ZRAM, Btrfs, paccache, and bootstrap scripts
-└── iso/                # Custom archiso profile (WIP)
+├── branding/           # os-release, motd, issue, installed package list
+├── scripts/            # ISO build, installer, post-install, session, optimize
+└── iso/
+    ├── profile/        # Checked-in archiso profile (live image + boot configs)
+    └── out/            # Built ISOs (gitignored)
 ```
 
 ---
 
-## 06. Deployment Targets
+## 06. Build & Install
 
-1. **Standalone `.iso`** — Custom `archiso` build for bare-metal installation.
-2. **Dual-Boot** — Clean coexistence alongside Windows via GRUB/systemd-boot.
-3. **Windows Launcher (`.exe`)** — Native C++ installer for WSL2 import or automated dual-boot setup.
+### Build locally (Arch Linux)
+
+```bash
+sudo pacman -S --needed archiso syslinux grub gcc git sudo
+git clone git@github.com:NathanOyewole/kova.git
+cd kova
+./scripts/build-iso.sh
+# → iso/out/kova-<date>-x86_64.iso
+```
+
+### Build with GitHub Actions
+
+Push a version tag (or run the workflow manually):
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The workflow builds the ISO, writes `SHA256SUMS`, uploads an artifact, and on
+`v*` tags publishes a GitHub Release with the ISO and checksum.
+
+### Install to disk
+
+1. Flash `iso/out/kova-*.iso` to a USB drive (`dd` or Ventoy) and boot it.
+2. On the live desktop open the KOVA drawer (`Super+Space`) and click
+   **INSTALL**, or open a terminal and run `sudo kova-install`.
+3. Pick a target disk, confirm, and let the installer partition, format
+   (GPT + FAT32 ESP + ext4 root), install packages, create your user, and
+   install GRUB (UEFI or BIOS).
+4. Reboot and log in through SDDM to **KOVA (Hyprland)**.
+
+The alpha installer erases the selected disk and does not yet handle Windows
+dual-boot or disk encryption.
+
+### Test in QEMU
+
+```bash
+qemu-img create -f qcow2 /tmp/kova-test.qcow2 20G
+qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 \
+  -device virtio-vga-gl -display gtk,gl=on \
+  -drive file=iso/out/kova-*.iso,media=cdrom,readonly=on \
+  -drive file=/tmp/kova-test.qcow2,if=virtio \
+  -boot d
+```
+
+For UEFI testing add OVMF firmware (`edk2-ovmf`).
+
+---
+
+## 07. Deployment Targets
+
+1. **Standalone `.iso`** — Checked-in `archiso` profile with live KOVA desktop and disk installer.
+2. **Dual-Boot** — Planned; clean coexistence alongside Windows via GRUB/systemd-boot.
+3. **Windows Launcher (`.exe`)** — Planned; native C++ installer for WSL2 import or automated dual-boot setup.

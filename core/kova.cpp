@@ -62,6 +62,12 @@ bool hasYay() { return std::system("command -v yay >/dev/null 2>&1") == 0; }
 
 void syncKovaCore(const std::string &repo) {
   step("Synchronizing KOVA repository...");
+  std::string gitCheck = "test -d \"" + repo + "/.git\"";
+  if (std::system(gitCheck.c_str()) != 0) {
+    warn("no git checkout at " + repo +
+         " — update KOVA with 'pacman -Syu' or clone the repo there");
+    return;
+  }
   std::string pullCmd = "git -C \"" + repo + "\" pull";
   if (std::system(pullCmd.c_str()) == 0) {
     step("Compiling native C++ telemetry & CLI engines...");
@@ -70,11 +76,16 @@ void syncKovaCore(const std::string &repo) {
                            "/core/kova-telemetry\"";
     std::string buildCli = "g++ -O2 -std=c++17 \"" + repo +
                            "/core/kova.cpp\" -o \"" + repo + "/core/kova\"";
-    std::system(buildTel.c_str());
-    std::system(buildCli.c_str());
-    std::string installCli =
-        "sudo cp \"" + repo + "/core/kova\" /usr/local/bin/kova";
-    std::system(installCli.c_str());
+    if (std::system(buildTel.c_str()) == 0 &&
+        std::system(buildCli.c_str()) == 0) {
+      std::string installTel =
+          "sudo install -Dm755 \"" + repo +
+          "/core/kova-telemetry\" /usr/libexec/kova/kova-telemetry";
+      std::string installCli = "sudo install -Dm755 \"" + repo +
+                               "/core/kova\" /usr/local/bin/kova";
+      std::system(installTel.c_str());
+      std::system(installCli.c_str());
+    }
   }
 }
 
@@ -88,7 +99,8 @@ int main(int argc, char *argv[]) {
   std::string op = args[1];
   const char *homeEnv = std::getenv("HOME");
   std::string home = homeEnv ? homeEnv : "/root";
-  std::string repo = home + "/kova";
+  const char *repoEnv = std::getenv("KOVA_REPO");
+  std::string repo = repoEnv ? repoEnv : home + "/kova";
 
   if (op == "-S") {
     if (args.size() < 3) {

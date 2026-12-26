@@ -38,8 +38,8 @@ layout {
 }
 
 // Autostart KOVA Quickshell & Wayland Environment
-spawn-at-startup "qs" "-p" "/home/bola/kova/shell"
-spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP"
+spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE"
+spawn-at-startup "qs" "-p" "/usr/share/kova/shell"
 
 prefer-no-csd
 
@@ -50,7 +50,7 @@ window-rule {
 
 // Core KOVA Keybinds (Mirrors hyprland.conf)
 binds {
-    Mod+Return { spawn "kitty" "-c" "/home/bola/kova/compositor/kitty.conf"; }
+    Mod+Return { spawn "kitty" "-c" "/usr/share/kova/compositor/kitty.conf"; }
     Mod+Space  { spawn "qs" "ipc" "call" "kova" "toggleDrawer"; }
     Mod+Escape { spawn "qs" "ipc" "call" "kova" "lock"; }
 

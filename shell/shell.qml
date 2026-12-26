@@ -15,7 +15,7 @@ ShellRoot {
         Process {
         id: telemetryProc
         readonly property string home: Quickshell.env("HOME")
-        command: [home + "/kova/core/kova-telemetry", home + "/kova"]
+        command: ["/usr/libexec/kova/kova-telemetry", home || "/"]
         running: true
 
 

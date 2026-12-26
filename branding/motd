@@ -1,0 +1,11 @@
+  ██╗  ██╗ ██████╗ ██╗   ██╗ █████╗
+  ██║ ██╔╝██╔═══██╗██║   ██║██╔══██╗
+  █████╔╝ ██║   ██║██║   ██║███████║
+  ██╔═██╗ ██║   ██║╚██╗ ██╔╝██╔══██║
+  ██║  ██╗╚██████╔╝ ╚████╔╝ ██║  ██║
+  ╚═╝  ╚═╝ ╚═════╝   ╚═══╝  ╚═╝  ╚═╝
+
+  KOVA Linux // Engineered Minimalism
+
+  Run 'kova status' for system telemetry.
+  Run 'sudo kova-install' to install KOVA to disk.

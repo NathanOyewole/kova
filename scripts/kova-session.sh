@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# KOVA session launcher — starts Hyprland or Niri with the KOVA configuration.
+set -euo pipefail
+
+compositor="${1:-hyprland}"
+
+export XDG_CURRENT_DESKTOP="KOVA"
+export XDG_SESSION_DESKTOP="kova"
+export XDG_SESSION_TYPE="wayland"
+export QT_QPA_PLATFORM="wayland"
+export MOZ_ENABLE_WAYLAND="1"
+export ELECTRON_OZONE_PLATFORM_HINT="auto"
+
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    mkdir -p "$XDG_RUNTIME_DIR"
+    chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
+fi
+
+# Ensure a session D-Bus bus exists when launched from a TTY.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${KOVA_DBUS_WRAPPED:-}" ] \
+    && command -v dbus-run-session >/dev/null 2>&1; then
+    export KOVA_DBUS_WRAPPED=1
+    exec dbus-run-session -- "$0" "$@"
+fi
+
+case "$compositor" in
+    niri)
+        exec niri -c /usr/share/kova/compositor/niri.kdl
+        ;;
+    hyprland|*)
+        exec Hyprland -c /usr/share/kova/compositor/hyprland.conf
+        ;;
+esac

@@ -8,10 +8,12 @@ echo "[KOVA] Applying 8GB RAM & 128GB SSD optimizations..."
 # 1. Install ZRAM generator & pacman-contrib
 sudo pacman -S --needed --noconfirm zram-generator pacman-contrib
 
-# 2. Ensure native kova CLI is compiled & installed globally
-if [ -f "$REPO_DIR/core/kova.cpp" ]; then
+# 2. Ensure native kova CLI & telemetry are compiled & installed globally
+if [ -f "$REPO_DIR/core/kova.cpp" ] && command -v g++ >/dev/null 2>&1; then
     g++ -O2 -std=c++17 "$REPO_DIR/core/kova.cpp" -o "$REPO_DIR/core/kova"
+    g++ -O2 -std=c++17 "$REPO_DIR/core/telemetry.cpp" -o "$REPO_DIR/core/kova-telemetry"
     sudo install -Dm755 "$REPO_DIR/core/kova" /usr/local/bin/kova
+    sudo install -Dm755 "$REPO_DIR/core/kova-telemetry" /usr/libexec/kova/kova-telemetry
 fi
 
 # 3. Configure ZRAM (100% of RAM compressed with zstd)

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install KOVA
+Comment=Install KOVA Linux to disk
+Exec=kitty --title "KOVA Installer" -e /usr/local/bin/kova-install
+Icon=drive-harddisk
+Terminal=false
+Categories=System;

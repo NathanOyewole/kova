@@ -2,66 +2,58 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK_DIR="$HOME/.cache/kova-archiso-work"
-PROFILE_DIR="$HOME/.cache/kova-archiso-profile"
+CACHE_DIR="${KOVA_BUILD_DIR:-$HOME/.cache/kova-iso}"
+STAGE_DIR="$CACHE_DIR/profile"
+WORK_DIR="$CACHE_DIR/work"
 OUT_DIR="$REPO_DIR/iso/out"
 
-echo "[KOVA] Preparing lean baseline archiso profile..."
-sudo rm -rf "$WORK_DIR" "$PROFILE_DIR"
-mkdir -p "$OUT_DIR" "$HOME/.cache"
-cp -r /usr/share/archiso/configs/baseline "$PROFILE_DIR"
+echo "[KOVA] Staging archiso profile..."
+rm -rf "$STAGE_DIR" "$WORK_DIR"
+mkdir -p "$CACHE_DIR" "$OUT_DIR"
+cp -a "$REPO_DIR/iso/profile" "$STAGE_DIR"
 
-# 1. Brand ISO as KOVA & use high-ratio zstd compression for smaller download size
-sed -i 's/iso_name="archlinux"/iso_name="kova"/' "$PROFILE_DIR/profiledef.sh"
-sed -i 's/iso_label="ARCH_/iso_label="KOVA_/' "$PROFILE_DIR/profiledef.sh"
-sed -i "s/airootfs_image_tool_options=(.*)/airootfs_image_tool_options=('-zstd' '-Xcompression-level' '15' '-E' 'ztailpacking')/" "$PROFILE_DIR/profiledef.sh"
+AIROOT="$STAGE_DIR/airootfs"
+mkdir -p \
+    "$AIROOT/usr/libexec/kova" \
+    "$AIROOT/usr/local/bin" \
+    "$AIROOT/usr/share/kova" \
+    "$AIROOT/etc/skel/.config/hypr" \
+    "$AIROOT/etc/skel/.config/niri" \
+    "$AIROOT/etc/skel/.config/kitty" \
+    "$AIROOT/etc/sddm.conf.d"
 
-# 2. Append lean KOVA packages (dropped heavy base-devel from live ISO to save ~300MB)
-cat << 'EOF' >> "$PROFILE_DIR/packages.x86_64"
-linux
-linux-firmware-intel
-linux-firmware-amdgpu
-linux-firmware-realtek
-linux-firmware-atheros
-hyprland
-niri
-quickshell
-kitty
-zsh
-git
-zram-generator
-pacman-contrib
-ttf-jetbrains-mono-nerd
-seatd
-polkit
-networkmanager
-EOF
+echo "[KOVA] Compiling native C++ telemetry and kova CLI..."
+g++ -O2 -std=c++17 "$REPO_DIR/core/telemetry.cpp" \
+    -o "$AIROOT/usr/libexec/kova/kova-telemetry"
+g++ -O2 -std=c++17 "$REPO_DIR/core/kova.cpp" \
+    -o "$AIROOT/usr/local/bin/kova"
+chmod 755 "$AIROOT/usr/libexec/kova/kova-telemetry" \
+          "$AIROOT/usr/local/bin/kova"
 
-# 3. Compile & pre-install native C++ telemetry and kova CLI globally
-echo "[KOVA] Compiling kova-telemetry & kova CLI..."
-g++ -O2 -std=c++17 "$REPO_DIR/core/telemetry.cpp" -o "$REPO_DIR/core/kova-telemetry"
-mkdir -p "$PROFILE_DIR/airootfs/usr/local/bin"
-g++ -O2 -std=c++17 "$REPO_DIR/core/kova.cpp" -o "$PROFILE_DIR/airootfs/usr/local/bin/kova"
-chmod +x "$PROFILE_DIR/airootfs/usr/local/bin/kova"
+echo "[KOVA] Installing shell, compositor configs, branding, and scripts..."
+rm -rf "$AIROOT/usr/share/kova/shell" "$AIROOT/usr/share/kova/compositor" \
+       "$AIROOT/usr/share/kova/branding"
+cp -a "$REPO_DIR/shell" "$AIROOT/usr/share/kova/shell"
+cp -a "$REPO_DIR/compositor" "$AIROOT/usr/share/kova/compositor"
+cp -a "$REPO_DIR/branding" "$AIROOT/usr/share/kova/branding"
+cp "$REPO_DIR/branding/packages-installed.txt" \
+   "$AIROOT/usr/share/kova/packages-installed.txt"
 
-# 4. Inject KOVA repo into /etc/skel/kova for every user
-SKEL_DIR="$PROFILE_DIR/airootfs/etc/skel"
-mkdir -p "$SKEL_DIR/kova"
-cp -r "$REPO_DIR"/{core,shell,compositor,scripts,README.md} "$SKEL_DIR/kova/"
+cp "$REPO_DIR/compositor/hyprland.conf" "$AIROOT/etc/skel/.config/hypr/hyprland.conf"
+cp "$REPO_DIR/compositor/niri.kdl" "$AIROOT/etc/skel/.config/niri/config.kdl"
+cp "$REPO_DIR/compositor/kitty.conf" "$AIROOT/etc/skel/.config/kitty/kitty.conf"
 
-# 5. Auto-start Hyprland + KOVA Shell on TTY1 login
-cat << 'EOF' > "$SKEL_DIR/.zprofile"
-if [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ] && [ "${XDG_VTNR:-0}" -eq 1 ]; then
-    exec Hyprland -c "$HOME/kova/compositor/hyprland.conf"
-fi
-EOF
+cp "$REPO_DIR/branding/os-release" "$AIROOT/etc/os-release"
+cp "$REPO_DIR/branding/issue" "$AIROOT/etc/issue"
+cp "$REPO_DIR/branding/motd" "$AIROOT/etc/motd"
 
-# 6. Build the bootable .iso
-echo "[KOVA] Building KOVA ISO..."
-sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$PROFILE_DIR"
+install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$AIROOT/usr/local/bin/kova-session"
+install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$AIROOT/usr/local/bin/kova-postinstall"
+install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$AIROOT/usr/local/bin/kova-install"
 
-# 7. Clean up temporary build files
-sudo rm -rf "$WORK_DIR" "$PROFILE_DIR"
+echo "[KOVA] Building ISO with mkarchiso..."
+sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$STAGE_DIR"
 
+rm -rf "$WORK_DIR" "$STAGE_DIR"
 echo "[KOVA] Done! Bootable ISO ready at:"
 ls -lh "$OUT_DIR"

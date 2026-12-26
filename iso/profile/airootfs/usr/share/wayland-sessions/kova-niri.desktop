@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=KOVA (Niri)
+Comment=KOVA Linux on Niri
+Exec=/usr/local/bin/kova-session niri
+TryExec=/usr/local/bin/kova-session
+Type=Application
+DesktopNames=KOVA

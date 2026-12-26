@@ -186,6 +186,27 @@ Rectangle {
             }
 
             ActionTile {
+                label: "TERMINAL"
+                code: "KITTY"
+                active: false
+                onTriggered: {
+                    KovaState.drawerOpen = false
+                    root.runCmd(["kitty"])
+                }
+            }
+
+            ActionTile {
+                label: "INSTALL"
+                code: "DISK"
+                active: true
+                danger: true
+                onTriggered: {
+                    KovaState.drawerOpen = false
+                    root.runCmd(["kitty", "-e", "/usr/local/bin/kova-install"])
+                }
+            }
+
+            ActionTile {
                 label: "LOCK"
                 code: "SYS"
                 active: true
