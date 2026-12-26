@@ -1,0 +1,88 @@
+// KOVA // Engineered Niri Scrollable-Tiling Configuration
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+    }
+    touchpad {
+        tap
+        natural-scroll
+    }
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+layout {
+    gaps 8
+    center-focused-column "never"
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    default-column-width { proportion 0.5; }
+
+    // Engineered Minimalism Focus Ring (#A3E635 active, #27272A inactive)
+    focus-ring {
+        width 1
+        active-color "#A3E635"
+        inactive-color "#27272A"
+    }
+
+    border {
+        off
+    }
+}
+
+// Autostart KOVA Quickshell & Wayland Environment
+spawn-at-startup "qs" "-p" "/home/bola/kova/shell"
+spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP"
+
+prefer-no-csd
+
+window-rule {
+    geometry-corner-radius 8
+    clip-to-geometry true
+}
+
+// Core KOVA Keybinds (Mirrors hyprland.conf)
+binds {
+    Mod+Return { spawn "kitty" "-c" "/home/bola/kova/compositor/kitty.conf"; }
+    Mod+Space  { spawn "qs" "ipc" "call" "kova" "toggleDrawer"; }
+    Mod+L      { spawn "qs" "ipc" "call" "kova" "lock"; }
+
+    Mod+Q { close-window; }
+    Mod+M { quit; }
+    Mod+F { maximize-column; }
+    Mod+V { toggle-window-floating; }
+
+    // Scrollable Column Navigation
+    Mod+Left  { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up    { focus-window-up; }
+    Mod+Down  { focus-window-down; }
+
+    Mod+H { focus-column-left; }
+    Mod+J { focus-window-down; }
+    Mod+K { focus-window-up; }
+    Mod+L { focus-column-right; }
+
+    Mod+R { switch-preset-column-width; }
+
+    // Workspace Switching (Matches Bar [01]..[05])
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+}
+
