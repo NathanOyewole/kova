@@ -58,8 +58,16 @@ say "Writing KOVA branding..."
 mkdir -p "$TARGET/etc"
 rm -f "$TARGET/etc/os-release"
 cp "$BRAND_SRC/os-release" "$TARGET/etc/os-release"
+KOVA_VERSION="$(tr -d '[:space:]' < "$TARGET/usr/share/kova/version" 2>/dev/null || true)"
+if [ -n "$KOVA_VERSION" ]; then
+    sed -i "s/^VERSION_ID=.*/VERSION_ID=\"$KOVA_VERSION\"/" "$TARGET/etc/os-release"
+fi
 cp "$BRAND_SRC/issue" "$TARGET/etc/issue"
 cp "$BRAND_SRC/motd" "$TARGET/etc/motd"
+mkdir -p "$TARGET/etc/kova"
+if [ ! -e "$TARGET/etc/kova/update.conf" ]; then
+    install -m 644 "$BRAND_SRC/update.conf" "$TARGET/etc/kova/update.conf"
+fi
 printf 'kova\n' > "$TARGET/etc/hostname"
 cat > "$TARGET/etc/hosts" <<'EOF'
 127.0.0.1 localhost

@@ -1,4 +1,4 @@
-name: Build KOVA ISO
+name: Release KOVA
 
 on:
   workflow_dispatch:
@@ -9,8 +9,12 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: kova-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build-iso:
+  build-release:
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
@@ -19,42 +23,77 @@ jobs:
     steps:
       - name: Checkout KOVA repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release version
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "Tag $TAG is not a valid vMAJOR.MINOR.PATCH release tag" >&2
+              exit 1
+            fi
+            if [ "$TAG" != "v$VERSION" ]; then
+              echo "Tag $TAG does not match VERSION file v$VERSION" >&2
+              exit 1
+            fi
+          fi
+          echo "Building KOVA v$VERSION"
+          echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Free up runner disk space
         run: |
           rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
 
-      - name: Initialize keyring & install archiso dependencies
+      - name: Initialize keyring & install build dependencies
         run: |
           pacman-key --init
           pacman-key --populate archlinux
-          pacman -Syu --noconfirm archiso syslinux grub gcc git sed sudo
+          pacman -Syu --noconfirm archiso syslinux grub gcc git sed sudo curl jq
 
       - name: Build KOVA ISO
         run: |
           chmod +x scripts/*.sh
           ./scripts/build-iso.sh
 
-      - name: Generate checksums
+      - name: Build KOVA platform update bundle
+        shell: bash
         run: |
-          cd iso/out
-          sha256sum *.iso > SHA256SUMS
-          cat SHA256SUMS
+          ISO_PATH="$(ls iso/out/*.iso | head -n 1)"
+          KOVA_ISO="$ISO_PATH" ./scripts/build-update.sh
+          cp "$ISO_PATH" dist/
+          (
+            cd dist
+            sha256sum ./*.iso ./*.tar.gz latest.json > SHA256SUMS
+            cat SHA256SUMS
+          )
 
-      - name: Upload KOVA ISO artifact
+      - name: Smoke-test release artifacts
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          WORK="$(mktemp -d)"
+          tar -xzf "dist/kova-update-$VERSION.tar.gz" -C "$WORK"
+          "$WORK/usr/local/bin/kova" --version | grep -q "$VERSION"
+          test -f "$WORK/usr/share/kova/shell/shell.qml"
+          test -x "$WORK/usr/libexec/kova/kova-telemetry"
+          rm -rf "$WORK"
+          jq -e --arg v "$VERSION" '.version == $v and (.sha256 | length > 0) and (.bundle | length > 0)' dist/latest.json >/dev/null
+
+      - name: Upload KOVA release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kova-x86_64-iso
-          path: |
-            iso/out/*.iso
-            iso/out/SHA256SUMS
-          retention-days: 7
+          name: kova-x86_64-${{ env.KOVA_VERSION }}
+          path: dist/*
+          retention-days: 14
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            iso/out/*.iso
-            iso/out/SHA256SUMS
+          files: dist/*
           generate_release_notes: true
+          fail_on_unmatched_files: true

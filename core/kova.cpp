@@ -1,5 +1,8 @@
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -14,6 +17,10 @@
 
 namespace fs = std::filesystem;
 
+#ifndef KOVA_VERSION
+#define KOVA_VERSION "dev"
+#endif
+
 // KOVA 24-bit ANSI Design Tokens
 const std::string LIME = "\033[38;2;163;230;53m";
 const std::string WHITE = "\033[38;2;237;237;237m";
@@ -21,6 +28,8 @@ const std::string MUTED = "\033[38;2;133;133;141m";
 const std::string WARN = "\033[38;2;245;158;11m";
 const std::string BOLD = "\033[1m";
 const std::string RESET = "\033[0m";
+
+const std::string DEFAULT_UPDATE_REPO = "NathanOyewole/kova";
 
 void step(const std::string &msg) {
   std::cout << LIME << BOLD << ":: " << RESET << WHITE << BOLD << msg << RESET
@@ -35,6 +44,18 @@ void warn(const std::string &msg) {
 void printDivider() {
   std::cout << MUTED << "──────────────────────────────────────────" << RESET
             << "\n";
+}
+
+std::string trim(const std::string &value) {
+  size_t start = 0;
+  while (start < value.size() &&
+         std::isspace(static_cast<unsigned char>(value[start])))
+    ++start;
+  size_t end = value.size();
+  while (end > start &&
+         std::isspace(static_cast<unsigned char>(value[end - 1])))
+    --end;
+  return value.substr(start, end - start);
 }
 
 bool isRoot() { return geteuid() == 0; }
@@ -88,6 +109,51 @@ int runCommand(const std::vector<std::string> &args) {
   return 1;
 }
 
+bool runCapture(const std::vector<std::string> &args, std::string &output) {
+  if (args.empty())
+    return false;
+
+  int pipefd[2];
+  if (pipe(pipefd) != 0) {
+    std::perror("pipe");
+    return false;
+  }
+
+  pid_t pid = fork();
+  if (pid < 0) {
+    std::perror("fork");
+    close(pipefd[0]);
+    close(pipefd[1]);
+    return false;
+  }
+  if (pid == 0) {
+    close(pipefd[0]);
+    dup2(pipefd[1], STDOUT_FILENO);
+    dup2(pipefd[1], STDERR_FILENO);
+    close(pipefd[1]);
+    std::vector<char *> argv;
+    argv.reserve(args.size() + 1);
+    for (const auto &arg : args)
+      argv.push_back(const_cast<char *>(arg.c_str()));
+    argv.push_back(nullptr);
+    execvp(argv[0], argv.data());
+    _exit(127);
+  }
+
+  close(pipefd[1]);
+  output.clear();
+  char buffer[4096];
+  ssize_t count = 0;
+  while ((count = read(pipefd[0], buffer, sizeof(buffer))) > 0)
+    output.append(buffer, static_cast<size_t>(count));
+  close(pipefd[0]);
+
+  int status = 0;
+  if (waitpid(pid, &status, 0) < 0)
+    return false;
+  return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
 std::vector<std::string> privileged(const std::vector<std::string> &cmd) {
   if (isRoot() || cmd.empty() || !hasCommand("sudo"))
     return cmd;
@@ -96,6 +162,15 @@ std::vector<std::string> privileged(const std::vector<std::string> &cmd) {
   out.push_back("sudo");
   out.insert(out.end(), cmd.begin(), cmd.end());
   return out;
+}
+
+std::string readFile(const std::string &path) {
+  std::ifstream file(path);
+  if (!file)
+    return "";
+  std::ostringstream ss;
+  ss << file.rdbuf();
+  return ss.str();
 }
 
 std::string readOsPrettyName() {
@@ -111,6 +186,475 @@ std::string readOsPrettyName() {
     }
   }
   return "KOVA Linux";
+}
+
+std::string installRoot() {
+  const char *env = std::getenv("KOVA_UPDATE_ROOT");
+  if (!env || !*env)
+    return "";
+  std::string root = env;
+  while (root.size() > 1 && root.back() == '/')
+    root.pop_back();
+  if (root == "/")
+    return "";
+  return root;
+}
+
+std::string rooted(const std::string &path) {
+  const std::string root = installRoot();
+  if (root.empty())
+    return path;
+  if (!path.empty() && path.front() == '/')
+    return root + path;
+  return root + "/" + path;
+}
+
+std::string configValue(const std::string &key) {
+  std::ifstream file(rooted("/etc/kova/update.conf"));
+  std::string line;
+  while (std::getline(file, line)) {
+    line = trim(line);
+    if (line.empty() || line[0] == '#')
+      continue;
+    const size_t eq = line.find('=');
+    if (eq == std::string::npos)
+      continue;
+    if (trim(line.substr(0, eq)) != key)
+      continue;
+    std::string value = trim(line.substr(eq + 1));
+    if (value.size() >= 2 &&
+        ((value.front() == '"' && value.back() == '"') ||
+         (value.front() == '\'' && value.back() == '\'')))
+      value = value.substr(1, value.size() - 2);
+    return value;
+  }
+  return "";
+}
+
+std::string envOrEmpty(const char *name) {
+  const char *value = std::getenv(name);
+  return value ? value : "";
+}
+
+std::string installedKovaVersion() {
+  const std::string fromFile =
+      trim(readFile(rooted("/usr/share/kova/version")));
+  if (!fromFile.empty())
+    return fromFile;
+  return KOVA_VERSION;
+}
+
+std::string githubToken() {
+  for (const char *name :
+       {"KOVA_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"}) {
+    std::string token = trim(envOrEmpty(name));
+    if (!token.empty())
+      return token;
+  }
+  const std::string configured = trim(configValue("github_token"));
+  if (!configured.empty())
+    return configured;
+  if (hasCommand("gh")) {
+    std::string out;
+    if (runCapture({"gh", "auth", "token"}, out)) {
+      std::string token = trim(out);
+      if (!token.empty())
+        return token;
+    }
+  }
+  return "";
+}
+
+bool isLocalSource(const std::string &source) {
+  return source.rfind("http://", 0) != 0 &&
+         source.rfind("https://", 0) != 0;
+}
+
+std::string localSourcePath(const std::string &source) {
+  if (source.rfind("file://", 0) == 0)
+    return source.substr(7);
+  return source;
+}
+
+std::string urlDirname(const std::string &source) {
+  if (isLocalSource(source))
+    return fs::path(localSourcePath(source)).parent_path().string();
+  const size_t slash = source.find_last_of('/');
+  if (slash == std::string::npos)
+    return source;
+  return source.substr(0, slash);
+}
+
+std::string resolveSource(const std::string &manifestSource,
+                          const std::string &reference) {
+  if (reference.rfind("http://", 0) == 0 ||
+      reference.rfind("https://", 0) == 0 ||
+      reference.rfind("file://", 0) == 0)
+    return reference;
+  if (manifestSource.rfind("http://", 0) == 0 ||
+      manifestSource.rfind("https://", 0) == 0) {
+    if (!reference.empty() && reference.front() == '/')
+      return manifestSource.substr(0, manifestSource.find("://") + 3) +
+             reference.substr(1);
+    return urlDirname(manifestSource) + "/" + reference;
+  }
+  return (fs::path(urlDirname(manifestSource)) / reference).string();
+}
+
+struct TempDir {
+  fs::path path;
+
+  TempDir() {
+    std::error_code ec;
+    fs::path base = fs::temp_directory_path(ec);
+    if (ec)
+      base = "/tmp";
+    std::string pattern = (base / "kova-update-XXXXXX").string();
+    std::vector<char> buffer(pattern.begin(), pattern.end());
+    buffer.push_back('\0');
+    char *created = mkdtemp(buffer.data());
+    if (created)
+      path = created;
+  }
+
+  ~TempDir() {
+    if (!path.empty()) {
+      std::error_code ec;
+      fs::remove_all(path, ec);
+    }
+  }
+};
+
+bool downloadFile(const std::string &source, const fs::path &destination,
+                  const std::string &token, bool githubAsset) {
+  if (isLocalSource(source)) {
+    std::error_code ec;
+    const fs::path local = localSourcePath(source);
+    if (fs::equivalent(local, destination, ec)) {
+      return fs::exists(local, ec);
+    }
+    fs::copy_file(local, destination, fs::copy_options::overwrite_existing,
+                  ec);
+    return !ec;
+  }
+
+  if (!hasCommand("curl")) {
+    warn("curl is required for KOVA network updates");
+    return false;
+  }
+
+  std::vector<std::string> cmd = {"curl", "-fsSL", "--retry", "2",
+                                  "--connect-timeout", "15", "-o",
+                                  destination.string()};
+  if (!token.empty()) {
+    cmd.push_back("-H");
+    cmd.push_back("Authorization: Bearer " + token);
+  }
+  if (githubAsset) {
+    cmd.push_back("-H");
+    cmd.push_back("Accept: application/octet-stream");
+  } else {
+    cmd.push_back("-H");
+    cmd.push_back("Accept: application/vnd.github+json");
+  }
+  cmd.push_back(source);
+  return runCommand(cmd) == 0;
+}
+
+std::string jsonString(const std::string &json, const std::string &key) {
+  const std::string needle = "\"" + key + "\"";
+  size_t pos = 0;
+  while ((pos = json.find(needle, pos)) != std::string::npos) {
+    size_t cursor = pos + needle.size();
+    while (cursor < json.size() &&
+           std::isspace(static_cast<unsigned char>(json[cursor])))
+      ++cursor;
+    if (cursor >= json.size() || json[cursor] != ':') {
+      pos = cursor;
+      continue;
+    }
+    ++cursor;
+    while (cursor < json.size() &&
+           std::isspace(static_cast<unsigned char>(json[cursor])))
+      ++cursor;
+    if (cursor >= json.size() || json[cursor] != '"')
+      return "";
+    ++cursor;
+    std::string value;
+    bool escaped = false;
+    for (; cursor < json.size(); ++cursor) {
+      const char c = json[cursor];
+      if (escaped) {
+        escaped = false;
+        switch (c) {
+        case 'n':
+          value.push_back('\n');
+          break;
+        case 'r':
+          value.push_back('\r');
+          break;
+        case 't':
+          value.push_back('\t');
+          break;
+        case '"':
+        case '\\':
+        case '/':
+          value.push_back(c);
+          break;
+        default:
+          value.push_back(c);
+          break;
+        }
+        continue;
+      }
+      if (c == '\\') {
+        escaped = true;
+        continue;
+      }
+      if (c == '"')
+        return value;
+      value.push_back(c);
+    }
+    return value;
+  }
+  return "";
+}
+
+struct Asset {
+  std::string name;
+  std::string apiUrl;
+  std::string browserUrl;
+};
+
+std::vector<Asset> releaseAssets(const std::string &json) {
+  std::vector<Asset> assets;
+  const size_t assetsKey = json.find("\"assets\"");
+  if (assetsKey == std::string::npos)
+    return assets;
+  const size_t arrStart = json.find('[', assetsKey);
+  if (arrStart == std::string::npos)
+    return assets;
+
+  size_t i = arrStart + 1;
+  while (i < json.size()) {
+    while (i < json.size() &&
+           (std::isspace(static_cast<unsigned char>(json[i])) ||
+            json[i] == ','))
+      ++i;
+    if (i >= json.size() || json[i] == ']')
+      break;
+    if (json[i] != '{') {
+      ++i;
+      continue;
+    }
+
+    const size_t start = i;
+    int depth = 0;
+    bool inString = false;
+    bool escaped = false;
+    for (; i < json.size(); ++i) {
+      const char c = json[i];
+      if (inString) {
+        if (escaped)
+          escaped = false;
+        else if (c == '\\')
+          escaped = true;
+        else if (c == '"')
+          inString = false;
+        continue;
+      }
+      if (c == '"') {
+        inString = true;
+      } else if (c == '{') {
+        ++depth;
+      } else if (c == '}') {
+        --depth;
+        if (depth == 0) {
+          ++i;
+          break;
+        }
+      }
+    }
+
+    const std::string object = json.substr(start, i - start);
+    Asset asset;
+    asset.name = jsonString(object, "name");
+    asset.apiUrl = jsonString(object, "url");
+    asset.browserUrl = jsonString(object, "browser_download_url");
+    if (!asset.name.empty())
+      assets.push_back(asset);
+  }
+  return assets;
+}
+
+const Asset *findAsset(const std::vector<Asset> &assets,
+                       const std::string &name) {
+  for (const auto &asset : assets) {
+    if (asset.name == name)
+      return &asset;
+  }
+  return nullptr;
+}
+
+struct UpdateManifest {
+  std::string version;
+  std::string tag;
+  std::string bundle;
+  std::string bundleUrl;
+  std::string sha256;
+  std::string iso;
+  std::string isoSha256;
+  std::string released;
+  std::string token;
+  bool githubAsset = false;
+};
+
+UpdateManifest parseManifest(const std::string &json) {
+  UpdateManifest manifest;
+  manifest.version = jsonString(json, "version");
+  manifest.tag = jsonString(json, "tag");
+  manifest.bundle = jsonString(json, "bundle");
+  manifest.bundleUrl = jsonString(json, "bundle_url");
+  manifest.sha256 = jsonString(json, "sha256");
+  manifest.iso = jsonString(json, "iso");
+  manifest.isoSha256 = jsonString(json, "iso_sha256");
+  manifest.released = jsonString(json, "released");
+  return manifest;
+}
+
+bool readManifestSource(const std::string &source, const TempDir &tmp,
+                        std::string &json, const std::string &token,
+                        bool githubAsset) {
+  if (isLocalSource(source)) {
+    json = readFile(localSourcePath(source));
+    return !json.empty();
+  }
+  const fs::path manifestFile = tmp.path / "manifest.json";
+  if (!downloadFile(source, manifestFile, token, githubAsset))
+    return false;
+  json = readFile(manifestFile.string());
+  return !json.empty();
+}
+
+bool resolveUpdateManifest(UpdateManifest &manifest, std::string &error) {
+  TempDir tmp;
+
+  std::string directSource = trim(envOrEmpty("KOVA_UPDATE_URL"));
+  if (directSource.empty())
+    directSource = configValue("manifest_url");
+
+  if (!directSource.empty()) {
+    std::string json;
+    if (!readManifestSource(directSource, tmp, json, "", false)) {
+      error = "could not fetch KOVA update manifest: " + directSource;
+      return false;
+    }
+    manifest = parseManifest(json);
+    if (manifest.version.empty() || manifest.bundle.empty()) {
+      error = "KOVA update manifest is missing version or bundle information";
+      return false;
+    }
+    if (manifest.bundleUrl.empty())
+      manifest.bundleUrl = resolveSource(directSource, manifest.bundle);
+    return true;
+  }
+
+  std::string repo = trim(envOrEmpty("KOVA_UPDATE_REPO"));
+  if (repo.empty())
+    repo = configValue("github_repo");
+  if (repo.empty())
+    repo = DEFAULT_UPDATE_REPO;
+
+  const std::string token = githubToken();
+  const std::string apiUrl =
+      "https://api.github.com/repos/" + repo + "/releases/latest";
+  const fs::path releaseFile = tmp.path / "release.json";
+  if (!downloadFile(apiUrl, releaseFile, token, false)) {
+    error = "could not query KOVA releases for " + repo +
+            " (set KOVA_GITHUB_TOKEN for a private repository, or "
+            "KOVA_UPDATE_URL for a custom update channel)";
+    return false;
+  }
+
+  const std::string releaseJson = readFile(releaseFile.string());
+  const std::vector<Asset> assets = releaseAssets(releaseJson);
+  const Asset *manifestAsset = findAsset(assets, "latest.json");
+  if (!manifestAsset) {
+    error = "latest GitHub release has no latest.json update manifest";
+    return false;
+  }
+
+  const std::string manifestUrl =
+      !token.empty() ? manifestAsset->apiUrl : manifestAsset->browserUrl;
+  std::string manifestJson;
+  if (!readManifestSource(manifestUrl, tmp, manifestJson, token,
+                          !token.empty())) {
+    error = "could not download KOVA update manifest from release assets";
+    return false;
+  }
+
+  manifest = parseManifest(manifestJson);
+  if (manifest.version.empty() || manifest.bundle.empty()) {
+    error = "KOVA update manifest is missing version or bundle information";
+    return false;
+  }
+  if (manifest.tag.empty())
+    manifest.tag = jsonString(releaseJson, "tag_name");
+
+  const Asset *bundleAsset = findAsset(assets, manifest.bundle);
+  if (!bundleAsset) {
+    error = "KOVA release is missing update bundle " + manifest.bundle;
+    return false;
+  }
+
+  manifest.token = token;
+  if (!token.empty()) {
+    manifest.bundleUrl = bundleAsset->apiUrl;
+    manifest.githubAsset = true;
+  } else {
+    manifest.bundleUrl = bundleAsset->browserUrl;
+  }
+  return true;
+}
+
+std::vector<int> versionParts(const std::string &version) {
+  std::vector<int> parts;
+  int current = 0;
+  bool hasDigit = false;
+  for (char c : version) {
+    if (std::isdigit(static_cast<unsigned char>(c))) {
+      current = current * 10 + (c - '0');
+      hasDigit = true;
+    } else if (c == '.') {
+      parts.push_back(hasDigit ? current : 0);
+      current = 0;
+      hasDigit = false;
+    } else {
+      break;
+    }
+  }
+  if (hasDigit || parts.empty())
+    parts.push_back(current);
+  while (parts.size() < 3)
+    parts.push_back(0);
+  return parts;
+}
+
+int compareVersions(const std::string &left, const std::string &right) {
+  const std::vector<int> a = versionParts(left);
+  const std::vector<int> b = versionParts(right);
+  const size_t count = std::max(a.size(), b.size());
+  for (size_t i = 0; i < count; ++i) {
+    const int av = i < a.size() ? a[i] : 0;
+    const int bv = i < b.size() ? b[i] : 0;
+    if (av != bv)
+      return av < bv ? -1 : 1;
+  }
+  const bool aPre = left.find('-') != std::string::npos;
+  const bool bPre = right.find('-') != std::string::npos;
+  if (aPre != bPre)
+    return aPre ? -1 : 1;
+  return 0;
 }
 
 std::string humanBytes(unsigned long long bytes) {
@@ -130,8 +674,9 @@ std::string humanBytes(unsigned long long bytes) {
 void printVersion() {
   std::cout << LIME << BOLD << "KOVA" << RESET << " CLI"
             << MUTED << " // " << RESET << readOsPrettyName() << "\n"
-            << MUTED << "Native C++ system & package interface (rolling)"
-            << RESET << "\n";
+            << MUTED << "Version " << RESET << WHITE << BOLD
+            << installedKovaVersion() << RESET << MUTED
+            << " · Arch Linux rolling base" << RESET << "\n";
 }
 
 void printHelp() {
@@ -148,7 +693,9 @@ void printHelp() {
             << "  " << LIME << "search <term>" << RESET
             << "      Search official + AUR repositories\n"
             << "  " << LIME << "update" << RESET
-            << "             Full system upgrade + sync KOVA checkout\n"
+            << "             Arch package upgrade + latest KOVA release\n"
+            << "  " << LIME << "check-update" << RESET
+            << "       Check for a newer KOVA release without installing\n"
             << "  " << LIME << "clean" << RESET
             << "              Prune package caches & reclaim disk space\n"
             << MUTED << "  Also accepts pacman-style flags: -S, -Rns, -Ss, "
@@ -160,13 +707,16 @@ void printHelp() {
             << "  " << LIME << "doctor" << RESET
             << "             Check KOVA runtime, desktop, and package health\n"
             << "  " << LIME << "sync" << RESET
-            << "               Pull & recompile KOVA from a git checkout\n"
+            << "               Pull & recompile KOVA from a local git checkout\n"
             << "  " << LIME << "drawer" << RESET
             << "             Toggle the KOVA command drawer\n"
             << "  " << LIME << "lock" << RESET
             << "               Engage the KOVA session lockscreen\n"
             << "  " << LIME << "version" << RESET
-            << "            Show KOVA CLI & distro version\n";
+            << "            Show KOVA CLI & distro version\n\n"
+            << RESET << MUTED
+            << "Update flags: --system-only, --kova-only, --force\n"
+            << "Update channel: KOVA_UPDATE_URL or /etc/kova/update.conf\n";
 }
 
 bool isExecutable(const std::string &path) {
@@ -188,7 +738,8 @@ void printCheck(const std::string &label, bool ok, const std::string &detail) {
 void printDoctor() {
   std::cout << LIME << BOLD << "KOVA // SYSTEM CHECK" << RESET << "\n";
   printDivider();
-  std::cout << WHITE << "DISTRO : " << RESET << readOsPrettyName() << "\n";
+  std::cout << WHITE << "DISTRO  : " << RESET << readOsPrettyName() << "\n";
+  std::cout << WHITE << "VERSION : " << RESET << installedKovaVersion() << "\n";
   printDivider();
 
   printCheck("package manager", hasCommand("pacman"),
@@ -209,6 +760,12 @@ void printDoctor() {
              "/usr/share/kova/compositor/niri.kdl");
   printCheck("ZRAM config", isReadable("/etc/systemd/zram-generator.conf"),
              "/etc/systemd/zram-generator.conf");
+  printCheck("curl updater", hasCommand("curl"),
+             hasCommand("curl") ? "curl" : "curl not found");
+  const bool rootOverride = !installRoot().empty();
+  printCheck("version file",
+             isReadable(rooted("/usr/share/kova/version")) || rootOverride,
+             rooted("/usr/share/kova/version"));
 
   const bool wayland = std::getenv("WAYLAND_DISPLAY") != nullptr ||
                        std::getenv("HYPRLAND_INSTANCE_SIGNATURE") != nullptr;
@@ -249,13 +806,19 @@ bool syncKovaCore(const std::string &repo) {
     return false;
   }
 
+  std::string version = trim(readFile((repoPath / "VERSION").string()));
+  if (version.empty())
+    version = "dev";
+  const std::string versionDefine = "-DKOVA_VERSION=\"" + version + "\"";
+
   step("Compiling native C++ telemetry & CLI engines...");
   const fs::path core = repoPath / "core";
-  if (runCommand({"g++", "-O2", "-std=c++17",
+  if (runCommand({"g++", "-O2", "-std=c++17", versionDefine,
                   (core / "telemetry.cpp").string(), "-o",
                   (core / "kova-telemetry").string()}) != 0 ||
-      runCommand({"g++", "-O2", "-std=c++17", (core / "kova.cpp").string(),
-                  "-o", (core / "kova").string()}) != 0) {
+      runCommand({"g++", "-O2", "-std=c++17", versionDefine,
+                  (core / "kova.cpp").string(), "-o",
+                  (core / "kova").string()}) != 0) {
     warn("compilation failed");
     return false;
   }
@@ -276,11 +839,12 @@ bool syncKovaCore(const std::string &repo) {
 void printStatus() {
   std::cout << LIME << BOLD << "KOVA // SYSTEM TELEMETRY" << RESET << "\n";
   printDivider();
-  std::cout << WHITE << "DISTRO : " << RESET << readOsPrettyName() << "\n";
+  std::cout << WHITE << "DISTRO  : " << RESET << readOsPrettyName() << "\n";
+  std::cout << WHITE << "KOVA    : " << RESET << installedKovaVersion() << "\n";
 
   struct utsname uts {};
   if (uname(&uts) == 0)
-    std::cout << WHITE << "KERNEL : " << RESET << uts.release << "\n";
+    std::cout << WHITE << "KERNEL  : " << RESET << uts.release << "\n";
 
   std::ifstream meminfo("/proc/meminfo");
   std::string key, unit;
@@ -293,7 +857,7 @@ void printStatus() {
   }
   if (memTotal > 0) {
     const unsigned long long used = memTotal - memAvail;
-    std::cout << WHITE << "MEMORY : " << RESET << humanBytes(used * 1024)
+    std::cout << WHITE << "MEMORY  : " << RESET << humanBytes(used * 1024)
               << " / " << humanBytes(memTotal * 1024) << "\n";
   }
 
@@ -303,7 +867,7 @@ void printStatus() {
         static_cast<unsigned long long>(st.f_blocks) * st.f_frsize;
     const unsigned long long avail =
         static_cast<unsigned long long>(st.f_bavail) * st.f_frsize;
-    std::cout << WHITE << "DISK   : " << RESET
+    std::cout << WHITE << "DISK    : " << RESET
               << humanBytes(total - avail) << " / " << humanBytes(total)
               << "\n";
   }
@@ -311,17 +875,17 @@ void printStatus() {
   std::ifstream zramStat("/sys/block/zram0/mm_stat");
   unsigned long long orig = 0, compr = 0;
   if (zramStat >> orig >> compr && orig > 0) {
-    std::cout << WHITE << "ZRAM   : " << RESET << "/dev/zram0 ("
+    std::cout << WHITE << "ZRAM    : " << RESET << "/dev/zram0 ("
               << humanBytes(compr) << " compressed / " << humanBytes(orig)
               << " data)\n";
   } else {
-    std::cout << WHITE << "ZRAM   : " << RESET << "inactive\n";
+    std::cout << WHITE << "ZRAM    : " << RESET << "inactive\n";
   }
 
   std::ifstream tempFile("/sys/class/thermal/thermal_zone0/temp");
   long milliC = 0;
   if (tempFile >> milliC && milliC > 0)
-    std::cout << WHITE << "CPU    : " << RESET << (milliC / 1000) << "°C\n";
+    std::cout << WHITE << "CPU     : " << RESET << (milliC / 1000) << "°C\n";
 
   std::ifstream uptimeFile("/proc/uptime");
   double upSec = 0;
@@ -330,10 +894,121 @@ void printStatus() {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%02dD %02dH %02dM", totalMin / 1440,
                   (totalMin / 60) % 24, totalMin % 60);
-    std::cout << WHITE << "UPTIME : " << RESET << buf << "\n";
+    std::cout << WHITE << "UPTIME  : " << RESET << buf << "\n";
   }
 
   printDivider();
+}
+
+int checkKovaUpdate() {
+  UpdateManifest manifest;
+  std::string error;
+  if (!resolveUpdateManifest(manifest, error)) {
+    warn(error);
+    return 2;
+  }
+
+  const std::string current = installedKovaVersion();
+  const int cmp = compareVersions(manifest.version, current);
+  std::cout << LIME << BOLD << "KOVA // UPDATE CHECK" << RESET << "\n";
+  printDivider();
+  std::cout << WHITE << "INSTALLED : " << RESET << current << "\n";
+  std::cout << WHITE << "AVAILABLE : " << RESET << manifest.version;
+  if (!manifest.tag.empty())
+    std::cout << MUTED << "  (" << manifest.tag << ")" << RESET;
+  std::cout << "\n";
+  if (cmp > 0) {
+    std::cout << LIME << BOLD << "STATUS    : " << RESET << LIME
+              << "update available" << RESET << "\n";
+    std::cout << MUTED << "Run 'kova update' to install it." << RESET << "\n";
+  } else {
+    std::cout << LIME << BOLD << "STATUS    : " << RESET << WHITE
+              << "up to date" << RESET << "\n";
+  }
+  printDivider();
+  return 0;
+}
+
+int applyKovaUpdate(bool force) {
+  UpdateManifest manifest;
+  std::string error;
+  if (!resolveUpdateManifest(manifest, error)) {
+    warn(error);
+    return 2;
+  }
+
+  const std::string current = installedKovaVersion();
+  if (!force && compareVersions(manifest.version, current) <= 0) {
+    step("KOVA platform is already up to date (v" + current + ").");
+    return 0;
+  }
+
+  TempDir tmp;
+  if (tmp.path.empty()) {
+    warn("could not create temporary update directory");
+    return 1;
+  }
+  const fs::path bundleName =
+      fs::path(manifest.bundle).filename();
+  const fs::path bundlePath = tmp.path / bundleName;
+  step("Downloading KOVA " + manifest.version + " update bundle...");
+  if (!downloadFile(manifest.bundleUrl, bundlePath, manifest.token,
+                    manifest.githubAsset)) {
+    warn("failed to download KOVA update bundle");
+    return 1;
+  }
+
+  if (!manifest.sha256.empty()) {
+    std::string output;
+    if (!runCapture({"sha256sum", bundlePath.string()}, output) ||
+        output.empty()) {
+      warn("could not verify update bundle checksum");
+      return 1;
+    }
+    std::string actual = output.substr(0, output.find_first_of(" \t\n"));
+    std::string expected = manifest.sha256;
+    std::transform(actual.begin(), actual.end(), actual.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    std::transform(expected.begin(), expected.end(), expected.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    if (actual != expected) {
+      warn("update bundle checksum mismatch");
+      return 1;
+    }
+  } else {
+    warn("update manifest has no checksum; continuing without verification");
+  }
+
+  const std::string targetRoot = installRoot().empty() ? "/" : installRoot();
+  if (targetRoot != "/" && !fs::exists(targetRoot)) {
+    warn("update target root does not exist: " + targetRoot);
+    return 1;
+  }
+
+  step("Installing KOVA " + manifest.version + " platform layer...");
+  std::vector<std::string> extractCmd = {
+      "tar", "-xzf", bundlePath.string(), "-C", targetRoot,
+      "--no-same-owner"};
+  if (targetRoot == "/")
+    extractCmd = privileged(extractCmd);
+  if (runCommand(extractCmd) != 0) {
+    warn("failed to apply KOVA update bundle");
+    return 1;
+  }
+
+  const std::string installedAfter =
+      trim(readFile(rooted("/usr/share/kova/version")));
+  if (!installedAfter.empty() && installedAfter != manifest.version) {
+    warn("installed version marker (" + installedAfter +
+         ") does not match release manifest (" + manifest.version + ")");
+  }
+
+  step("KOVA updated: " + current + " -> " + manifest.version);
+  std::cout << MUTED
+            << "Restart Quickshell (or sign out and back in) to load updated "
+               "shell/components."
+            << RESET << "\n";
+  return 0;
 }
 
 int main(int argc, char *argv[]) {
@@ -363,6 +1038,8 @@ int main(int argc, char *argv[]) {
     op = "-Ss";
   else if (op == "update" || op == "upgrade")
     op = "-Syu";
+  else if (op == "check-update" || op == "check_update")
+    op = "check-update";
   else if (op == "clean")
     op = "-Scc";
 
@@ -417,23 +1094,63 @@ int main(int argc, char *argv[]) {
   }
 
   if (op == "-Syu") {
-    std::vector<std::string> cmd = packageRunner();
-    const bool useYay = cmd[0] == "yay";
-    cmd.push_back("-Syu");
-    for (size_t i = 2; i < args.size(); ++i)
-      cmd.push_back(args[i]);
-    if (!useYay)
-      cmd = privileged(cmd);
-    step("Synchronizing system packages...");
-    const int rc = runCommand(cmd);
-    if (rc != 0) {
-      warn("package upgrade returned an error");
-      return rc;
+    bool systemOnly = false;
+    bool kovaOnly = false;
+    bool forceKova = false;
+    std::vector<std::string> passthrough;
+    for (size_t i = 2; i < args.size(); ++i) {
+      if (args[i] == "--system-only" || args[i] == "--no-kova")
+        systemOnly = true;
+      else if (args[i] == "--kova-only")
+        kovaOnly = true;
+      else if (args[i] == "--force")
+        forceKova = true;
+      else
+        passthrough.push_back(args[i]);
     }
-    if (fs::exists(fs::path(repo) / ".git"))
-      syncKovaCore(repo);
+
+    if (!kovaOnly) {
+      std::vector<std::string> cmd = packageRunner();
+      const bool useYay = cmd[0] == "yay";
+      cmd.push_back("-Syu");
+      cmd.insert(cmd.end(), passthrough.begin(), passthrough.end());
+      if (!useYay)
+        cmd = privileged(cmd);
+      step("Synchronizing Arch Linux packages...");
+      const int rc = runCommand(cmd);
+      if (rc != 0) {
+        warn("package upgrade returned an error");
+        return rc;
+      }
+    }
+
+    if (!systemOnly) {
+      const int rc = applyKovaUpdate(forceKova);
+      if (rc == 2) {
+        // Release channel unavailable (for example an offline dev machine).
+        if (fs::exists(fs::path(repo) / ".git")) {
+          if (!kovaOnly)
+            step("Falling back to local KOVA checkout...");
+          const bool ok = syncKovaCore(repo);
+          if (kovaOnly && !ok)
+            return 1;
+        } else if (kovaOnly) {
+          return 1;
+        } else {
+          warn("KOVA platform update skipped (no release channel available)");
+        }
+      } else if (rc != 0) {
+        return rc;
+      }
+    }
+
     step("KOVA system is up to date.");
     return 0;
+  }
+
+  if (op == "check-update") {
+    const int rc = checkKovaUpdate();
+    return rc == 2 ? 1 : rc;
   }
 
   if (op == "-Scc" || op == "clean-cache") {

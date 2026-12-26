@@ -6,11 +6,16 @@ CACHE_DIR="${KOVA_BUILD_DIR:-$HOME/.cache/kova-iso}"
 STAGE_DIR="$CACHE_DIR/profile"
 WORK_DIR="$CACHE_DIR/work"
 OUT_DIR="$REPO_DIR/iso/out"
+VERSION="${KOVA_VERSION:-$(tr -d '[:space:]' < "$REPO_DIR/VERSION")}"
+VERSION_DEFINE="-DKOVA_VERSION=\"$VERSION\""
 
-echo "[KOVA] Staging archiso profile..."
+echo "[KOVA] Staging archiso profile (v$VERSION)..."
 rm -rf "$STAGE_DIR" "$WORK_DIR"
 mkdir -p "$CACHE_DIR" "$OUT_DIR"
 cp -a "$REPO_DIR/iso/profile" "$STAGE_DIR"
+
+# Stamp the release version into the archiso profile used for this build.
+sed -i "s/^iso_version=.*/iso_version=\"$VERSION\"/" "$STAGE_DIR/profiledef.sh"
 
 AIROOT="$STAGE_DIR/airootfs"
 mkdir -p \
@@ -23,33 +28,42 @@ mkdir -p \
     "$AIROOT/etc/sddm.conf.d"
 
 echo "[KOVA] Compiling native C++ telemetry and kova CLI..."
-g++ -O2 -std=c++17 "$REPO_DIR/core/telemetry.cpp" \
+g++ -O2 -std=c++17 $VERSION_DEFINE "$REPO_DIR/core/telemetry.cpp" \
     -o "$AIROOT/usr/libexec/kova/kova-telemetry"
-g++ -O2 -std=c++17 "$REPO_DIR/core/kova.cpp" \
+g++ -O2 -std=c++17 $VERSION_DEFINE "$REPO_DIR/core/kova.cpp" \
     -o "$AIROOT/usr/local/bin/kova"
 chmod 755 "$AIROOT/usr/libexec/kova/kova-telemetry" \
           "$AIROOT/usr/local/bin/kova"
 
 # Fail early if the preinstalled CLI cannot run on the build host.
-"$AIROOT/usr/local/bin/kova" --version >/dev/null
+"$AIROOT/usr/local/bin/kova" --version | grep -q "$VERSION"
 test -x "$AIROOT/usr/libexec/kova/kova-telemetry"
 
 echo "[KOVA] Installing shell, compositor configs, branding, and scripts..."
 rm -rf "$AIROOT/usr/share/kova/shell" "$AIROOT/usr/share/kova/compositor" \
-       "$AIROOT/usr/share/kova/branding"
+       "$AIROOT/usr/share/kova/branding" "$AIROOT/usr/share/kova/licenses"
 cp -a "$REPO_DIR/shell" "$AIROOT/usr/share/kova/shell"
 cp -a "$REPO_DIR/compositor" "$AIROOT/usr/share/kova/compositor"
 cp -a "$REPO_DIR/branding" "$AIROOT/usr/share/kova/branding"
 cp "$REPO_DIR/branding/packages-installed.txt" \
    "$AIROOT/usr/share/kova/packages-installed.txt"
+printf '%s\n' "$VERSION" > "$AIROOT/usr/share/kova/version"
+if [ -d "$REPO_DIR/licenses" ]; then
+    cp -a "$REPO_DIR/licenses" "$AIROOT/usr/share/kova/licenses"
+fi
+if [ -f "$REPO_DIR/THIRD_PARTY_NOTICES.md" ]; then
+    cp "$REPO_DIR/THIRD_PARTY_NOTICES.md" "$AIROOT/usr/share/kova/"
+fi
 
 cp "$REPO_DIR/compositor/hyprland.conf" "$AIROOT/etc/skel/.config/hypr/hyprland.conf"
 cp "$REPO_DIR/compositor/niri.kdl" "$AIROOT/etc/skel/.config/niri/config.kdl"
 cp "$REPO_DIR/compositor/kitty.conf" "$AIROOT/etc/skel/.config/kitty/kitty.conf"
 
+install -Dm644 "$REPO_DIR/branding/update.conf" "$AIROOT/etc/kova/update.conf"
 cp "$REPO_DIR/branding/os-release" "$AIROOT/etc/os-release"
 cp "$REPO_DIR/branding/issue" "$AIROOT/etc/issue"
 cp "$REPO_DIR/branding/motd" "$AIROOT/etc/motd"
+sed -i "s/^VERSION_ID=.*/VERSION_ID=\"$VERSION\"/" "$AIROOT/etc/os-release"
 
 install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$AIROOT/usr/local/bin/kova-session"
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$AIROOT/usr/local/bin/kova-postinstall"

@@ -17,6 +17,7 @@ parted
 gptfdisk
 sudo
 git
+curl
 zsh
 networkmanager
 wpa_supplicant
@@ -45,6 +46,7 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
 hyprpolkitagent
 qt6-wayland
+inter-font
 ttf-jetbrains-mono-nerd
 noto-fonts
 noto-fonts-emoji
