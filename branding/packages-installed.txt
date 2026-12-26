@@ -19,6 +19,7 @@ networkmanager
 wpa_supplicant
 bluez
 bluez-utils
+iptables
 zram-generator
 pacman-contrib
 polkit
@@ -41,8 +42,8 @@ xdg-desktop-portal-hyprland
 hyprpolkitagent
 qt6-wayland
 inter-font
-ttf-jetbrains-mono-nerd
-noto-fonts
+ttf-jetbrains-mono
+ttf-liberation
 noto-fonts-emoji
 grim
 slurp

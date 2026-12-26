@@ -157,6 +157,30 @@ cd kova
 ./scripts/build-iso.sh        # → iso/out/kova-<version>-x86_64.iso
 ```
 
+### ISO size and compression
+
+The live image is an EROFS image compressed with LZMA level 9 and an 8 MiB
+dictionary (`-zlzma,level=9,dictsize=8388608 -E ztailpacking`). To keep
+downloads smaller, the live profile ships the firmware sets needed for
+Wi-Fi/Bluetooth and AMD/Intel desktop graphics, but leaves out optional
+server/embedded firmware and NVIDIA nouveau firmware
+(`linux-firmware-nvidia`, ~104 MB). The installed system still receives the
+full `linux-firmware` meta package from `branding/packages-installed.txt`. If
+you need NVIDIA live boot before installing, add `linux-firmware-nvidia` to
+`iso/profile/packages.x86_64`; that adds roughly 104 MB to the ISO. The live
+image also uses regular `ttf-jetbrains-mono` (the Nerd Font variant adds
+~224 MB for unused icon glyphs), omits the base Noto fonts (emoji support
+stays), omits `archinstall` (KOVA has its own installer), and omits `grub`/`vim`
+from the live image because GRUB is installed into the target system and
+`nano` is available live.
+
+LZMA gives the smallest image of the EROFS compressors and is a good fit for
+release builds; Zstd (`-zzstd,level=15`) decompresses faster at boot but
+produces a larger ISO. Package trimming is the larger size win either way.
+
+The live profile also explicitly includes `syslinux` for the BIOS boot mode;
+the installed system still uses GRUB from `branding/packages-installed.txt`.
+
 ### Build with GitHub Actions
 
 Push a version tag (or run the workflow manually to test artifacts without

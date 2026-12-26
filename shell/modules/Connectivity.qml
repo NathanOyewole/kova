@@ -560,7 +560,7 @@ KovaPanel {
             spacing: Tokens.spaceSm
 
             Text {
-                text: btRow.device && btRow.device.icon === "audio-card" ? "♪" : "◆"
+                text: btRow.device && btRow.device.icon === "audio-card" ? "◉" : "◆"
                 color: btRow.connected ? Tokens.accent
                      : btRow.paired ? Tokens.textSecondary
                      : Tokens.textMuted

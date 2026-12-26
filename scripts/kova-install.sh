@@ -18,7 +18,6 @@ PKG_FILE="/usr/share/kova/packages-installed.txt"
 [ -f "$PKG_FILE" ] || die "missing $PKG_FILE"
 command -v pacstrap >/dev/null 2>&1 || die "arch-install-scripts is not installed"
 command -v sgdisk >/dev/null 2>&1 || die "gptfdisk is not installed"
-command -v grub-install >/dev/null 2>&1 || die "grub is not installed"
 
 printf '\n\033[1;32mKOVA LINUX INSTALLER\033[0m\n\n'
 warn "This will ERASE the selected disk completely."
@@ -66,6 +65,7 @@ mount "$P2" /mnt/boot
 say "Installing packages (this takes a few minutes)..."
 mapfile -t PKGS < <(grep -vE '^[[:space:]]*(#|$)' "$PKG_FILE")
 pacstrap -K /mnt "${PKGS[@]}"
+[ -x /mnt/usr/bin/grub-install ] || die "grub was not installed into the target"
 
 say "Generating fstab..."
 genfstab -U /mnt >> /mnt/etc/fstab

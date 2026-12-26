@@ -103,7 +103,7 @@ KovaPanel {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "♪"
+                    text: "◉"
                     color: Tokens.textMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textLg
