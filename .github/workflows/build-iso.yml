@@ -2,42 +2,42 @@ name: Build KOVA ISO
 
 on:
   workflow_dispatch:
-    push:
-      tags:
-        - "v*"
+  push:
+    tags:
+      - 'v*'
 
-      permissions:
-        contents: write
+permissions:
+  contents: write
 
-        jobs:
-          build-iso:
-            runs-on: ubuntu-latest
-            container:
-              image: archlinux:latest
-              options: --privileged
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
 
-              steps:
-                - name: Checkout KOVA repository
-                  uses: actions/checkout@v4
+    steps:
+      - name: Checkout KOVA repository
+        uses: actions/checkout@v4
 
-                - name: Free up runner disk space
-                  run: |
-                    rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+      - name: Free up runner disk space
+        run: |
+          rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
 
-                - name: Initialize keyring & install archiso dependencies
-                  run: |
-                    pacman-key --init 
-                    pacman-key --populate archlinux
-                    pacman -Syu --noconfirm archiso grub gcc git sed sudo
+      - name: Initialize keyring & install archiso dependencies
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm archiso grub gcc git sed sudo
 
-                - name: Build KOVA ISO
-                  run: |
-                    chmod +x scripts/build-iso.sh
-                    ./scripts/build-iso.sh 
+      - name: Build KOVA ISO
+        run: |
+          chmod +x scripts/build-iso.sh
+          ./scripts/build-iso.sh
 
-                - name: Upload KOVA ISO Artifact
-                  uses: actions/upload-artifact@v4
-                  with:
-                    name: kova-x86_64-iso
-                    path: iso/out/*.iso
-                    retention-days: 7
+      - name: Upload KOVA ISO Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kova-x86_64-iso
+          path: iso/out/*.iso
+          retention-days: 7
