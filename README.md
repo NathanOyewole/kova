@@ -183,20 +183,25 @@ the installed system still uses GRUB from `branding/packages-installed.txt`.
 
 ### Build with GitHub Actions
 
-Push a version tag (or run the workflow manually to test artifacts without
-publishing):
+Push a version tag for a stable release, or run the workflow manually for a
+test pre-release:
 
 ```bash
 git tag v0.1.1
 git push origin v0.1.1
+
+# Or build a test pre-release from main without creating a stable tag:
+gh workflow run build-iso.yml --ref main
 ```
 
 The release workflow validates that the tag matches `VERSION`, builds the ISO
 and the lightweight platform update bundle, writes `latest.json` and
-`SHA256SUMS`, smoke-tests the bundle, uploads artifacts, and on `v*` tags
-publishes a GitHub Release containing the ISO, update bundle, manifest, and
-checksums. Installed systems then pick up the change with `kova update`
-without flashing a new ISO.
+`SHA256SUMS`, and smoke-tests the bundle. On `v*` tags it publishes a GitHub
+Release, and on manual runs it publishes a `v<version>-test` pre-release; both
+attach the `.iso`, update bundle, manifest, and checksums directly as release
+assets, so users download the `.iso` file without unpacking a zip archive.
+Installed systems pick up new releases with `kova update` without flashing a
+new ISO.
 
 ### Connectivity on live and installed systems
 
