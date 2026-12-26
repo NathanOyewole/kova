@@ -13,7 +13,7 @@ Rectangle {
   border.color: Tokens.borderSubtle
 
   property date now: new Date()
-  property int currentDate: now.getDate()
+  property int currentDay: now.getDate()
   property int currentMonth: now.getMonth()
   property int currentYear: now.getFullYear()
 

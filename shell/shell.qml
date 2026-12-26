@@ -9,6 +9,7 @@ ShellRoot {
 
     // Frosted glass slide-out command drawer
     Drawer {}
+    LockScreen {}
 
     // Live C++ Telemetry Streamer
         Process {
