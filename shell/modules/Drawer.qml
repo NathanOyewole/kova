@@ -52,7 +52,9 @@ PanelWindow {
                 width: parent.width
                 spacing: Tokens.spaceMd
 
-                ClockCalendar { Layout.fillWidth: true }
+		ClockCalendar { Layout.fillWidth: true }
+		WorkspaceNavigator { Layout.fillWidth: true }
+		QuickActions { Layout.fillWidth: true }
                 Telemetry     { Layout.fillWidth: true }
                 GitWidget     { Layout.fillWidth: true }
                 Media         { Layout.fillWidth: true }

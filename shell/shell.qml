@@ -50,6 +50,11 @@ ShellRoot {
       function toggleDrawer(): void {
         KovaState.drawerOpen = !KovaState.drawerOpen
       }
+
+      function lock(): void {
+        KovaState.drawerOpen = false
+        KovaState.locked = true
+      }
     }
   }
 
