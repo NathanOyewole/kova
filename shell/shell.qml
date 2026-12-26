@@ -4,10 +4,13 @@ import "modules"
 import "core"
 
 ShellRoot {
-    // Persistent 30px top status strip
+    // Desktop backdrop on the Wayland background layer.
+    Background {}
+
+    // Floating translucent top status strip.
     Bar {}
 
-    // Frosted glass slide-out command drawer
+    // Pond-inspired floating command drawer.
     Drawer {}
     LockScreen {}
 

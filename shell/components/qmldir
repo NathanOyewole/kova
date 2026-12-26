@@ -1,0 +1,10 @@
+module components
+GradientFill 1.0 GradientFill.qml
+PanelBorder 1.0 PanelBorder.qml
+KovaShadow 1.0 KovaShadow.qml
+KovaPanel 1.0 KovaPanel.qml
+KovaCard 1.0 KovaCard.qml
+KovaButton 1.0 KovaButton.qml
+KovaToggle 1.0 KovaToggle.qml
+KovaField 1.0 KovaField.qml
+KovaMotion 1.0 KovaMotion.qml

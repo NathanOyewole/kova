@@ -2,113 +2,125 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Hyprland
 import "../theme"
+import "../components"
 
-Rectangle {
-  id: root
+KovaPanel {
+    id: root
 
-  implicitWidth: 320
-  implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
-  color: Tokens.bgSurface
-  radius: Tokens.radiusMd
-  border.width: Tokens.borderWidth
-  border.color: Tokens.borderSubtle
+    implicitWidth: 340
+    implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
 
-  readonly property var slotNames: ["TERMINAL", "DEVELOPMENT", "BROWSER", "RESEARCH", "SYSTEM"]
-  readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property var slotNames: ["TERMINAL", "DEVELOPMENT", "BROWSER", "RESEARCH", "SYSTEM"]
+    readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
 
-  function hasWindows(wsId) {
-    const list = Hyprland.workspaces.values
-    for (let i = 0; i < list.length; i++) {
-      if (list[i].id === wsId) return true
+    function hasWindows(wsId) {
+        const list = Hyprland.workspaces.values
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === wsId)
+                return true
+        }
+        return false
     }
-    return false
-  }
 
-  ColumnLayout {
-    id: contentCol
-    anchors {
-      top: parent.top
-      left: parent.left
-      right: parent.right
-      margins: Tokens.spaceLg
-    }
-    spacing: Tokens.spaceSm
+    ColumnLayout {
+        id: contentCol
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            margins: Tokens.spaceLg
+        }
+        spacing: Tokens.spaceSm
 
-    // Header
-    RowLayout {
-      Layout.fillWidth: true
+        RowLayout {
+            Layout.fillWidth: true
 
-      Text {
-        text: "WORKSPACES"
-        color: Tokens.textMuted
-        font.family: Tokens.fontMono
-        font.pixelSize: Tokens.textXs
-        font.bold: true
-      }
+            Text {
+                text: "WORKSPACES"
+                color: Tokens.textMuted
+                font.family: Tokens.fontMono
+                font.pixelSize: Tokens.textXs
+                font.bold: true
+                font.letterSpacing: 0.6
+            }
 
-      Item { Layout.fillWidth: true }
+            Item { Layout.fillWidth: true }
 
-      Text {
-        text: "0" + root.activeId + " / 05"
-        color: Tokens.textMuted
-        font.family: Tokens.fontMono
-        font.pixelSize: Tokens.textXs
-        font.bold: true
-      }
-    }
-  }
+            Text {
+                text: "0" + root.activeId + " / 05"
+                color: Tokens.textMuted
+                font.family: Tokens.fontMono
+                font.pixelSize: Tokens.textXs
+            }
+        }
 
-  Rectangle {
-    Layout.fillWidth: true
-    height: Tokens.borderWidth
-    color: Tokens.borderSubtle
-  }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Tokens.borderWidth
+            color: Tokens.cardBorder
+        }
 
-  // 5 Named Workspace Rows
-  Repeater {
+        Repeater {
             model: 5
+
             Rectangle {
+                id: row
                 readonly property int wsId: index + 1
                 readonly property bool isActive: root.activeId === wsId
                 readonly property bool isOccupied: root.hasWindows(wsId)
 
                 Layout.fillWidth: true
-                height: 26
-                radius: Tokens.radiusSm
-                color: isActive ? Tokens.bgElevated : (rowArea.containsMouse ? Tokens.bgElevated : "transparent")
+                Layout.preferredHeight: 34
+                radius: 10
+                color: isActive ? Tokens.accentSoft
+                                : rowArea.containsMouse ? Tokens.controlFill
+                                : "transparent"
                 border.width: Tokens.borderWidth
-                border.color: isActive ? Tokens.borderActive : "transparent"
+                border.color: isActive ? Tokens.accentGlow : "transparent"
+
+                Behavior on color {
+                    ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                }
+                Behavior on border.color {
+                    ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                }
 
                 RowLayout {
                     anchors {
                         fill: parent
-                        leftMargin: Tokens.spaceSm
-                        rightMargin: Tokens.spaceSm
+                        leftMargin: Tokens.spaceMd
+                        rightMargin: Tokens.spaceMd
                     }
                     spacing: Tokens.spaceSm
 
                     Text {
-                        text: "[0" + wsId + "]"
-                        color: isActive ? Tokens.accent : Tokens.textMuted
+                        text: "[0" + row.wsId + "]"
+                        color: row.isActive ? Tokens.accent : Tokens.textMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
-                        font.bold: isActive
+                        font.bold: row.isActive
                     }
 
                     Text {
                         text: root.slotNames[index]
-                        color: isActive ? Tokens.textPrimary : (isOccupied ? Tokens.textSecondary : Tokens.textMuted)
-                        font.family: Tokens.fontMono
-                        font.pixelSize: Tokens.textXs
+                        color: row.isActive ? Tokens.textPrimary
+                                            : row.isOccupied ? Tokens.textSecondary
+                                            : Tokens.textMuted
+                        font.family: Tokens.fontSans
+                        font.pixelSize: Tokens.textSm
+                        font.weight: row.isActive ? Font.Medium : Font.Normal
                     }
 
                     Item { Layout.fillWidth: true }
 
                     Text {
-                        text: isActive ? "ACTIVE" : (isOccupied ? "•" : "EMPTY")
-                        color: isActive ? Tokens.accent : Tokens.textMuted
+                        text: row.isActive ? "ACTIVE" : (row.isOccupied ? "OPEN" : "EMPTY")
+                        color: row.isActive ? Tokens.accent
+                                            : row.isOccupied ? Tokens.textSecondary
+                                            : Tokens.textMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
+                        font.bold: row.isActive
                     }
                 }
 
@@ -117,7 +129,7 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Hyprland.dispatch("workspace " + wsId)
+                    onClicked: Hyprland.dispatch("workspace " + row.wsId)
                 }
             }
         }

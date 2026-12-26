@@ -5,13 +5,35 @@ import Quickshell.Io
 import "theme"
 import "core"
 import "modules"
+import "components"
 
 FloatingWindow {
     id: win
     title: "KOVA // UI Preview"
-    implicitWidth: 368
-    implicitHeight: 720
+    implicitWidth: 380
+    implicitHeight: 760
     color: Tokens.bgBase
+
+    // Small preview backdrop matching the desktop layer.
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#0E0E12" }
+            GradientStop { position: 0.55; color: "#09090B" }
+            GradientStop { position: 1.0; color: "#060607" }
+        }
+    }
+
+    Rectangle {
+        width: parent.height * 0.8
+        height: width
+        radius: width / 2
+        x: parent.width - width * 0.55
+        y: -height * 0.5
+        color: Tokens.accent
+        opacity: 0.035
+        antialiasing: true
+    }
 
     Process {
         id: telemetryProc
@@ -51,15 +73,19 @@ FloatingWindow {
         }
         contentWidth: width
         contentHeight: col.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: false
 
         ColumnLayout {
             id: col
             width: parent.width
-            spacing: Tokens.spaceMd
+            spacing: 10
+
             ClockCalendar { Layout.fillWidth: true }
-            Telemetry     { Layout.fillWidth: true }
-            GitWidget     { Layout.fillWidth: true }
-            Media         { Layout.fillWidth: true }
+            QuickActions { Layout.fillWidth: true }
+            Telemetry { Layout.fillWidth: true }
+            GitWidget { Layout.fillWidth: true }
+            Media { Layout.fillWidth: true }
         }
     }
 }

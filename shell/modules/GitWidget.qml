@@ -2,18 +2,14 @@ import QtQuick
 import QtQuick.Layouts
 import "../theme"
 import "../core"
+import "../components"
 
-Rectangle {
+KovaPanel {
     id: root
 
-    implicitWidth: 320
+    implicitWidth: 340
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
-    color: Tokens.bgSurface
-    radius: Tokens.radiusMd
-    border.width: Tokens.borderWidth
-    border.color: Tokens.borderSubtle
 
-    // Reusable key-value telemetry row
     component DataRow: RowLayout {
         property string keyText: ""
         property string valText: ""
@@ -23,7 +19,7 @@ Rectangle {
 
         Text {
             text: keyText
-            color: Tokens.textSecondary
+            color: Tokens.textMuted
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textXs
         }
@@ -48,7 +44,6 @@ Rectangle {
         }
         spacing: Tokens.spaceSm
 
-        // Header
         RowLayout {
             Layout.fillWidth: true
 
@@ -58,22 +53,69 @@ Rectangle {
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
+                font.letterSpacing: 0.6
             }
 
             Item { Layout.fillWidth: true }
 
-            Text {
-                text: KovaState.gitDirty ? "DIRTY" : "CLEAN"
-                color: KovaState.gitDirty ? Tokens.statusWarn : Tokens.accent
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.textXs
+            Rectangle {
+                implicitWidth: dirtyText.implicitWidth + Tokens.spaceMd
+                implicitHeight: 22
+                radius: 7
+                color: KovaState.gitDirty ? Tokens.statusWarnSoft : Tokens.accentSoft
+                border.width: Tokens.borderWidth
+                border.color: KovaState.gitDirty ? Tokens.statusWarn : Tokens.accentGlow
+
+                Text {
+                    id: dirtyText
+                    anchors.centerIn: parent
+                    text: KovaState.gitDirty ? "DIRTY" : "CLEAN"
+                    color: KovaState.gitDirty ? Tokens.statusWarn : Tokens.accent
+                    font.family: Tokens.fontMono
+                    font.pixelSize: 9
+                    font.bold: true
+                }
             }
         }
 
         Rectangle {
             Layout.fillWidth: true
-            height: Tokens.borderWidth
-            color: Tokens.borderSubtle
+            Layout.preferredHeight: Tokens.borderWidth
+            color: Tokens.cardBorder
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            Text {
+                Layout.fillWidth: true
+                text: KovaState.gitRepo
+                color: Tokens.textPrimary
+                font.family: Tokens.fontSans
+                font.pixelSize: Tokens.textMd
+                font.weight: Font.Medium
+                elide: Text.ElideRight
+            }
+
+            Rectangle {
+                implicitWidth: branchText.implicitWidth + Tokens.spaceMd
+                implicitHeight: 24
+                radius: 8
+                color: Tokens.controlFill
+                border.width: Tokens.borderWidth
+                border.color: Tokens.cardBorder
+
+                Text {
+                    id: branchText
+                    anchors.centerIn: parent
+                    text: KovaState.gitBranch
+                    color: Tokens.accent
+                    font.family: Tokens.fontMono
+                    font.pixelSize: Tokens.textXs
+                    font.weight: Font.Medium
+                }
+            }
         }
 
         DataRow {

@@ -2,31 +2,34 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Mpris
 import "../theme"
+import "../components"
 
-Rectangle {
+KovaPanel {
     id: root
 
-    implicitWidth: 320
+    implicitWidth: 340
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
-    color: Tokens.bgSurface
-    radius: Tokens.radiusMd
-    border.width: Tokens.borderWidth
-    border.color: Tokens.borderSubtle
 
     readonly property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
     readonly property bool isPlaying: player !== null && player.playbackState === MprisPlaybackState.Playing
 
-    // Reusable minimalist control button
     component ControlBtn: Rectangle {
         property string label: ""
         signal clicked()
 
-        width: 36
-        height: 24
-        radius: Tokens.radiusSm
-        color: btnArea.containsMouse ? Tokens.bgElevated : "transparent"
+        width: 40
+        height: 34
+        radius: 10
+        color: btnArea.containsMouse ? Tokens.controlHover : Tokens.controlFill
         border.width: Tokens.borderWidth
-        border.color: Tokens.borderSubtle
+        border.color: btnArea.containsMouse ? Tokens.panelBorder : Tokens.cardBorder
+
+        Behavior on color {
+            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        }
+        Behavior on border.color {
+            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        }
 
         Text {
             anchors.centerIn: parent
@@ -34,6 +37,7 @@ Rectangle {
             color: Tokens.textPrimary
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textXs
+            font.bold: true
         }
 
         MouseArea {
@@ -55,7 +59,6 @@ Rectangle {
         }
         spacing: Tokens.spaceMd
 
-        // Header
         RowLayout {
             Layout.fillWidth: true
 
@@ -65,6 +68,7 @@ Rectangle {
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
+                font.letterSpacing: 0.6
             }
 
             Item { Layout.fillWidth: true }
@@ -77,18 +81,17 @@ Rectangle {
             }
         }
 
-        // Album Art + Track Metadata
         RowLayout {
             Layout.fillWidth: true
             spacing: Tokens.spaceMd
 
             Rectangle {
-                width: 44
-                height: 44
-                radius: Tokens.radiusSm
+                Layout.preferredWidth: 52
+                Layout.preferredHeight: 52
+                radius: Tokens.radiusMd
                 color: Tokens.bgElevated
                 border.width: Tokens.borderWidth
-                border.color: Tokens.borderSubtle
+                border.color: Tokens.cardBorder
                 clip: true
 
                 Image {
@@ -103,7 +106,7 @@ Rectangle {
                     text: "♪"
                     color: Tokens.textMuted
                     font.family: Tokens.fontMono
-                    font.pixelSize: Tokens.textMd
+                    font.pixelSize: Tokens.textLg
                     visible: !root.player || root.player.trackArtUrl === ""
                 }
             }
@@ -118,7 +121,7 @@ Rectangle {
                     color: Tokens.textPrimary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textSm
-                    font.bold: true
+                    font.weight: Font.Medium
                     elide: Text.ElideRight
                 }
 
@@ -133,12 +136,12 @@ Rectangle {
             }
         }
 
-        // Transport Controls
         RowLayout {
             Layout.fillWidth: true
+            spacing: Tokens.spaceSm
 
             ControlBtn {
-                label: "◀"
+                label: "◀◀"
                 onClicked: if (root.player && root.player.canGoPrevious) root.player.previous()
             }
 
@@ -158,4 +161,3 @@ Rectangle {
         }
     }
 }
-

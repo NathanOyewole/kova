@@ -3,25 +3,20 @@ import QtQuick.Layouts
 import Quickshell.Io
 import "../theme"
 import "../core"
+import "../components"
 
-Rectangle {
+KovaPanel {
     id: root
 
-    implicitWidth: 320
+    implicitWidth: 340
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
-    color: Tokens.bgSurface
-    radius: Tokens.radiusMd
-    border.width: Tokens.borderWidth
-    border.color: Tokens.borderSubtle
 
-    // Toggle States
     property bool wifiOn: true
     property bool btOn: false
     property bool muted: false
     property bool nightLight: false
     property bool perfMode: false
 
-    // Helper runner for system toggles
     Process {
         id: cmdRunner
     }
@@ -31,60 +26,73 @@ Rectangle {
         cmdRunner.running = true
     }
 
-    // Compact Engineered Toggle Tile
-    component ActionTile: Rectangle {
-        property string code: ""
+    component ToggleRow: Rectangle {
+        id: row
         property string label: ""
-        property bool active: false
-        property bool danger: false
-        signal triggered()
+        property string detail: ""
+        property bool checked: false
+        property bool warning: false
+        signal toggled(bool checked)
 
         Layout.fillWidth: true
-        height: 34
-        radius: Tokens.radiusSm
-        color: active ? Tokens.bgElevated : (tileArea.containsMouse ? Tokens.bgElevated : "transparent")
-        border.width: Tokens.borderWidth
-        border.color: active ? (danger ? Tokens.statusWarn : Tokens.accent) : Tokens.borderSubtle
+        implicitHeight: 42
+        radius: Tokens.radiusMd
+        color: rowArea.containsMouse ? Tokens.controlFill : "transparent"
+
+        Behavior on color {
+            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        }
 
         RowLayout {
             anchors {
                 fill: parent
-                leftMargin: Tokens.spaceSm
-                rightMargin: Tokens.spaceSm
+                leftMargin: 10
+                rightMargin: 8
             }
             spacing: Tokens.spaceSm
 
             Rectangle {
-                width: 6
-                height: 6
+                Layout.preferredWidth: 6
+                Layout.preferredHeight: 6
                 radius: 3
-                color: active ? (danger ? Tokens.statusWarn : Tokens.accent) : Tokens.textMuted
+                color: row.checked ? (row.warning ? Tokens.statusWarn : Tokens.accent)
+                                   : Tokens.textMuted
             }
 
-            Text {
-                text: label
-                color: active ? Tokens.textPrimary : Tokens.textSecondary
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.textXs
-                font.bold: active
+            ColumnLayout {
+                spacing: 0
+
+                Text {
+                    text: row.label
+                    color: row.checked ? Tokens.textPrimary : Tokens.textSecondary
+                    font.family: Tokens.fontSans
+                    font.pixelSize: Tokens.textSm
+                    font.weight: Font.Medium
+                }
+
+                Text {
+                    text: row.detail
+                    color: Tokens.textMuted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: 9
+                }
             }
 
             Item { Layout.fillWidth: true }
 
-            Text {
-                text: code
-                color: Tokens.textMuted
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.textXs
+            KovaToggle {
+                checked: row.checked
+                onToggled: checked => row.toggled(checked)
             }
         }
 
         MouseArea {
-            id: tileArea
+            id: rowArea
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: parent.triggered()
+            acceptedButtons: Qt.LeftButton
+            onClicked: row.toggled(!row.checked)
+            z: -1
         }
     }
 
@@ -96,11 +104,11 @@ Rectangle {
             right: parent.right
             margins: Tokens.spaceLg
         }
-        spacing: Tokens.spaceSm
+        spacing: Tokens.spaceXs
 
-        // Header
         RowLayout {
             Layout.fillWidth: true
+            Layout.bottomMargin: Tokens.spaceXs
 
             Text {
                 text: "QUICK ACTIONS"
@@ -108,110 +116,134 @@ Rectangle {
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
+                font.letterSpacing: 0.6
             }
 
             Item { Layout.fillWidth: true }
 
             Text {
-                text: perfMode ? "PERF" : "BALANCED"
-                color: perfMode ? Tokens.statusWarn : Tokens.textSecondary
+                text: root.perfMode ? "PERFORMANCE" : "BALANCED"
+                color: root.perfMode ? Tokens.statusWarn : Tokens.accent
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
+                font.bold: true
             }
         }
 
         Rectangle {
             Layout.fillWidth: true
-            height: Tokens.borderWidth
-            color: Tokens.borderSubtle
+            Layout.topMargin: Tokens.spaceXs
+            Layout.bottomMargin: Tokens.spaceXs
+            Layout.preferredHeight: Tokens.borderWidth
+            color: Tokens.cardBorder
         }
 
-        // 2-Column Precision Control Grid
+        ToggleRow {
+            label: "Wi-Fi"
+            detail: root.wifiOn ? "RADIO ON" : "RADIO OFF"
+            checked: root.wifiOn
+            onToggled: checked => {
+                root.wifiOn = checked
+                root.runCmd(["nmcli", "radio", "wifi", checked ? "on" : "off"])
+            }
+        }
+
+        ToggleRow {
+            label: "Bluetooth"
+            detail: root.btOn ? "ADAPTER ON" : "ADAPTER OFF"
+            checked: root.btOn
+            onToggled: checked => {
+                root.btOn = checked
+                root.runCmd(["bluetoothctl", "power", checked ? "on" : "off"])
+            }
+        }
+
+        ToggleRow {
+            label: "Audio Output"
+            detail: root.muted ? "MUTED" : "LIVE"
+            checked: !root.muted
+            onToggled: checked => {
+                root.muted = !checked
+                root.runCmd(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", checked ? "0" : "1"])
+            }
+        }
+
+        ToggleRow {
+            label: "Night Shift"
+            detail: root.nightLight ? "WARM 4000K" : "NEUTRAL 6500K"
+            checked: root.nightLight
+            onToggled: checked => {
+                root.nightLight = checked
+                if (checked)
+                    root.runCmd(["hyprsunset", "-t", "4000"])
+                else
+                    root.runCmd(["pkill", "hyprsunset"])
+            }
+        }
+
+        ToggleRow {
+            label: "Power Profile"
+            detail: root.perfMode ? "PERFORMANCE" : "POWER SAVER"
+            checked: root.perfMode
+            warning: true
+            onToggled: checked => {
+                root.perfMode = checked
+                root.runCmd(["powerprofilesctl", "set", checked ? "performance" : "power-saver"])
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spaceSm
+            Layout.bottomMargin: Tokens.spaceSm
+            Layout.preferredHeight: Tokens.borderWidth
+            color: Tokens.cardBorder
+        }
+
         GridLayout {
             Layout.fillWidth: true
             columns: 2
             rowSpacing: Tokens.spaceSm
             columnSpacing: Tokens.spaceSm
 
-            ActionTile {
-                label: "WI-FI"
-                code: root.wifiOn ? "ON" : "OFF"
-                active: root.wifiOn
-                onTriggered: {
-                    root.wifiOn = !root.wifiOn
-                    root.runCmd(["nmcli", "radio", "wifi", root.wifiOn ? "on" : "off"])
-                }
-            }
-
-            ActionTile {
-                label: "BLUETOOTH"
-                code: root.btOn ? "ON" : "OFF"
-                active: root.btOn
-                onTriggered: {
-                    root.btOn = !root.btOn
-                    root.runCmd(["bluetoothctl", "power", root.btOn ? "on" : "off"])
-                }
-            }
-
-            ActionTile {
-                label: "AUDIO"
-                code: root.muted ? "MUTE" : "LIVE"
-                active: !root.muted
-                onTriggered: {
-                    root.muted = !root.muted
-                    root.runCmd(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
-                }
-            }
-
-            ActionTile {
-                label: "NIGHTSHIFT"
-                code: root.nightLight ? "4000K" : "6500K"
-                active: root.nightLight
-                onTriggered: {
-                    root.nightLight = !root.nightLight
-                    if (root.nightLight) root.runCmd(["hyprsunset", "-t", "4000"])
-                    else root.runCmd(["pkill", "hyprsunset"])
-                }
-            }
-
-            ActionTile {
-                label: "PROFILE"
-                code: root.perfMode ? "MAX" : "ECO"
-                active: root.perfMode
-                danger: true
-                onTriggered: {
-                    root.perfMode = !root.perfMode
-                    root.runCmd(["powerprofilesctl", "set", root.perfMode ? "performance" : "power-saver"])
-                }
-            }
-
-            ActionTile {
-                label: "TERMINAL"
-                code: "KITTY"
-                active: false
-                onTriggered: {
+            KovaButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 38
+                text: "TERMINAL"
+                onClicked: {
                     KovaState.drawerOpen = false
                     root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf"])
                 }
             }
 
-            ActionTile {
-                label: "INSTALL"
-                code: "DISK"
-                active: true
-                danger: true
-                onTriggered: {
+            KovaButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 38
+                text: "INSTALL"
+                accent: true
+                onClicked: {
                     KovaState.drawerOpen = false
                     root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "/usr/local/bin/kova-install"])
                 }
             }
 
-            ActionTile {
-                label: "LOCK"
-                code: "SYS"
-                active: true
+            KovaButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 38
+                text: "UPDATE"
+                accent: true
+                onClicked: {
+                    KovaState.drawerOpen = false
+                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "/usr/local/bin/kova", "update"])
+                }
+            }
+
+            KovaButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 38
+                text: "LOCK"
                 danger: true
-                onTriggered: {
+                onClicked: {
                     KovaState.drawerOpen = false
                     KovaState.locked = true
                 }

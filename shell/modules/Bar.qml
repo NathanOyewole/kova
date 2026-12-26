@@ -2,8 +2,10 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import "../theme"
 import "../core"
+import "../components"
 
 PanelWindow {
     id: bar
@@ -14,142 +16,224 @@ PanelWindow {
         right: true
     }
 
-    implicitHeight: 30
-    color: Tokens.bgBase
+    implicitHeight: 52
+    color: "transparent"
+    BackgroundEffect.blurRegion: barCard.blurRegion
 
     readonly property int activeWs: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
 
-    // Subtle bottom hairline border
-    Rectangle {
+    KovaPanel {
+        id: barCard
         anchors {
-            bottom: parent.bottom
+            top: parent.top
             left: parent.left
             right: parent.right
+            topMargin: 8
+            leftMargin: 10
+            rightMargin: 10
         }
-        height: Tokens.borderWidth
-        color: Tokens.borderSubtle
-    }
+        height: 34
+        radius: Tokens.radiusLg
 
-    RowLayout {
-        anchors {
-            fill: parent
-            leftMargin: Tokens.spaceMd
-            rightMargin: Tokens.spaceMd
-        }
-        spacing: Tokens.spaceSm
+        RowLayout {
+            anchors {
+                fill: parent
+                leftMargin: 6
+                rightMargin: 6
+            }
+            spacing: Tokens.spaceSm
 
-        // LEFT: Brand & Drawer Trigger
-        Rectangle {
-            Layout.preferredHeight: 20
-            Layout.preferredWidth: brandRow.implicitWidth + Tokens.spaceMd
-            radius: Tokens.radiusSm
-            color: KovaState.drawerOpen ? Tokens.bgElevated : "transparent"
-            border.width: Tokens.borderWidth
-            border.color: KovaState.drawerOpen ? Tokens.borderActive : "transparent"
+            // LEFT: Brand & Drawer Trigger
+            Rectangle {
+                id: brandButton
+                Layout.preferredHeight: 24
+                Layout.preferredWidth: brandRow.implicitWidth + Tokens.spaceMd
+                radius: 12
+                color: brandArea.containsMouse ? Tokens.controlHover
+                                               : KovaState.drawerOpen ? Tokens.controlFill
+                                               : "transparent"
+                border.width: Tokens.borderWidth
+                border.color: KovaState.drawerOpen ? Tokens.accentGlow : "transparent"
 
-            Row {
-                id: brandRow
-                anchors.centerIn: parent
-                spacing: Tokens.spaceSm
-
-                Rectangle {
-                    width: 6
-                    height: 6
-                    radius: 3
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Tokens.accent
+                Behavior on color {
+                    ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                }
+                Behavior on border.color {
+                    ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
                 }
 
-                Text {
-                    text: "KOVA"
-                    color: Tokens.textPrimary
-                    font.family: Tokens.fontMono
-                    font.pixelSize: Tokens.textXs
-                    font.bold: true
-                }
-            }
+                Row {
+                    id: brandRow
+                    anchors.centerIn: parent
+                    spacing: Tokens.spaceSm
 
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: KovaState.drawerOpen = !KovaState.drawerOpen
-            }
-        }
-
-        // Live Workspace Pills [01]..[05]
-        Row {
-            spacing: 2
-
-            Repeater {
-                model: 5
-                Rectangle {
-                    readonly property int wsId: index + 1
-                    readonly property bool isActive: bar.activeWs === wsId
-
-                    width: 28
-                    height: 20
-                    radius: Tokens.radiusSm
-                    color: isActive ? Tokens.bgElevated : "transparent"
-                    border.width: Tokens.borderWidth
-                    border.color: isActive ? Tokens.borderActive : "transparent"
+                    Rectangle {
+                        width: 7
+                        height: 7
+                        radius: 3.5
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Tokens.accent
+                    }
 
                     Text {
-                        anchors.centerIn: parent
-                        text: "0" + wsId
-                        color: isActive ? Tokens.accent : Tokens.textMuted
+                        text: "KOVA"
+                        color: Tokens.textPrimary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
-                        font.bold: isActive
+                        font.bold: true
+                        font.letterSpacing: 0.8
                     }
+                }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Hyprland.dispatch("workspace " + wsId)
+                MouseArea {
+                    id: brandArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: KovaState.drawerOpen = !KovaState.drawerOpen
+                }
+            }
+
+            // Live workspace pills [01]..[05]
+            Row {
+                spacing: 2
+
+                Repeater {
+                    model: 5
+                    Rectangle {
+                        id: wsPill
+                        readonly property int wsId: index + 1
+                        readonly property bool isActive: bar.activeWs === wsId
+
+                        width: 30
+                        height: 24
+                        radius: 10
+                        color: isActive ? Tokens.controlHover
+                                        : wsArea.containsMouse ? Tokens.controlFill
+                                        : "transparent"
+                        border.width: Tokens.borderWidth
+                        border.color: isActive ? Tokens.accentGlow : "transparent"
+
+                        Behavior on color {
+                            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                        }
+                        Behavior on border.color {
+                            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "0" + wsPill.wsId
+                            color: wsPill.isActive ? Tokens.accent
+                                                   : wsArea.containsMouse ? Tokens.textSecondary
+                                                   : Tokens.textMuted
+                            font.family: Tokens.fontMono
+                            font.pixelSize: Tokens.textXs
+                            font.bold: wsPill.isActive
+                        }
+
+                        MouseArea {
+                            id: wsArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Hyprland.dispatch("workspace " + wsPill.wsId)
+                        }
                     }
                 }
             }
-        }
 
-        Item { Layout.fillWidth: true }
+            Item { Layout.fillWidth: true }
 
-        // CENTER: Precision Clock
-        Text {
-            id: clockText
-            color: Tokens.textPrimary
-            font.family: Tokens.fontMono
-            font.pixelSize: Tokens.textSm
-            text: Qt.formatTime(new Date(), "HH:mm:ss")
+            // CENTER: Precision Clock
+            Row {
+                spacing: Tokens.spaceSm
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 5
+                    height: 5
+                    radius: 2.5
+                    color: Tokens.accent
+                    opacity: 0.75
+                }
+                Text {
+                    id: clockText
+                    color: Tokens.textPrimary
+                    font.family: Tokens.fontMono
+                    font.pixelSize: Tokens.textSm
+                    font.weight: Font.Medium
+                    text: Qt.formatTime(new Date(), "HH:mm:ss")
 
-            Timer {
-                interval: 1000
-                running: true
-                repeat: true
-                onTriggered: clockText.text = Qt.formatTime(new Date(), "HH:mm:ss")
-            }
-        }
-
-        Item { Layout.fillWidth: true }
-
-        // RIGHT: 8GB RAM & CPU Telemetry Strip
-        Row {
-            spacing: Tokens.spaceMd
-
-            Text {
-                readonly property bool highMem: (KovaState.memUsed / KovaState.memTotal) > 0.8
-                text: "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G"
-                color: highMem ? Tokens.statusWarn : Tokens.textSecondary
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.textXs
+                    Timer {
+                        interval: 1000
+                        running: true
+                        repeat: true
+                        onTriggered: clockText.text = Qt.formatTime(new Date(), "HH:mm:ss")
+                    }
+                }
             }
 
-            Text {
-                text: "CPU " + KovaState.cpuUsage + "%"
-                color: Tokens.textSecondary
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.textXs
+            Item { Layout.fillWidth: true }
+
+            // RIGHT: Compact telemetry strip
+            Row {
+                spacing: Tokens.spaceMd
+
+                Row {
+                    spacing: 5
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 4
+                        height: 12
+                        radius: 2
+                        color: Tokens.sliderTrack
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: Math.max(2, parent.height * Math.min(1, KovaState.memTotal > 0 ? KovaState.memUsed / KovaState.memTotal : 0))
+                            radius: 2
+                            color: (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.accent
+                        }
+                    }
+
+                    Text {
+                        readonly property bool highMem: (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8
+                        text: "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G"
+                        color: highMem ? Tokens.statusWarn : Tokens.textSecondary
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.textXs
+                    }
+                }
+
+                Row {
+                    spacing: 5
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 4
+                        height: 12
+                        radius: 2
+                        color: Tokens.sliderTrack
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: Math.max(2, parent.height * Math.min(1, KovaState.cpuUsage / 100))
+                            radius: 2
+                            color: Tokens.accent
+                        }
+                    }
+
+                    Text {
+                        text: "CPU " + KovaState.cpuUsage + "%"
+                        color: Tokens.textSecondary
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.textXs
+                    }
+                }
             }
         }
     }
 }
-

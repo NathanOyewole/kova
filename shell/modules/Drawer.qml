@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import "../theme"
 import "../core"
+import "../components"
 
 PanelWindow {
     id: drawer
@@ -14,52 +16,162 @@ PanelWindow {
     }
 
     margins {
-        top: 38
-        left: Tokens.spaceSm
-        bottom: Tokens.spaceSm
+        top: 54
+        left: 10
+        bottom: 10
     }
 
-    implicitWidth: 344
+    implicitWidth: 378
     color: "transparent"
     visible: KovaState.drawerOpen
+    BackgroundEffect.blurRegion: drawerBlur
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "kova-drawer"
 
-    // Frosted Glass Container
-    Rectangle {
-        id: container
+    Region {
+        id: drawerBlur
+        regions: [
+            headerCard.blurRegion,
+            clockCard.blurRegion,
+            workspaceCard.blurRegion,
+            quickCard.blurRegion,
+            telemetryCard.blurRegion,
+            gitCard.blurRegion,
+            mediaCard.blurRegion
+        ]
+    }
+
+    Flickable {
+        id: flick
         anchors.fill: parent
-        color: Tokens.bgGlass
-        radius: Tokens.radiusLg
-        border.width: Tokens.borderWidth
-        border.color: Tokens.borderSubtle
-        clip: true
+        contentWidth: width
+        contentHeight: widgetStack.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: false
+        opacity: KovaState.drawerOpen ? 1 : 0
 
-        opacity: KovaState.drawerOpen ? 1.0 : 0.0
         Behavior on opacity {
-            NumberAnimation { duration: Tokens.animFast }
+            NumberAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
 
-        Flickable {
-            anchors {
-                fill: parent
-                margins: Tokens.spaceMd
+        ColumnLayout {
+            id: widgetStack
+            width: parent.width
+            spacing: 10
+
+            KovaPanel {
+                id: headerCard
+                Layout.fillWidth: true
+                implicitHeight: 52
+
+                RowLayout {
+                    anchors {
+                        fill: parent
+                        leftMargin: Tokens.spaceLg
+                        rightMargin: 10
+                    }
+                    spacing: Tokens.spaceSm
+
+                    Rectangle {
+                        Layout.preferredWidth: 7
+                        Layout.preferredHeight: 7
+                        radius: 3.5
+                        color: Tokens.accent
+                    }
+
+                    ColumnLayout {
+                        spacing: 0
+                        Text {
+                            text: "KOVA // COMMAND DRAWER"
+                            color: Tokens.textPrimary
+                            font.family: Tokens.fontMono
+                            font.pixelSize: Tokens.textXs
+                            font.bold: true
+                            font.letterSpacing: 0.5
+                        }
+                        Text {
+                            text: "ARCH LINUX / ENGINEERED SESSION"
+                            color: Tokens.textMuted
+                            font.family: Tokens.fontMono
+                            font.pixelSize: 9
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    KovaButton {
+                        Layout.preferredWidth: 58
+                        Layout.preferredHeight: 28
+                        text: "LOCK"
+                        onClicked: {
+                            KovaState.drawerOpen = false
+                            KovaState.locked = true
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+                        radius: 9
+                        color: closeArea.containsMouse ? Tokens.controlHover : "transparent"
+                        border.width: Tokens.borderWidth
+                        border.color: closeArea.containsMouse ? Tokens.cardBorder : "transparent"
+
+                        Behavior on color {
+                            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "×"
+                            color: closeArea.containsMouse ? Tokens.textPrimary : Tokens.textSecondary
+                            font.family: Tokens.fontSans
+                            font.pixelSize: 18
+                        }
+
+                        MouseArea {
+                            id: closeArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: KovaState.drawerOpen = false
+                        }
+                    }
+                }
             }
-            contentWidth: width
-            contentHeight: widgetStack.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
 
-            ColumnLayout {
-                id: widgetStack
-                width: parent.width
-                spacing: Tokens.spaceMd
+            ClockCalendar {
+                id: clockCard
+                Layout.fillWidth: true
+            }
 
-                ClockCalendar { Layout.fillWidth: true }
-                WorkspaceNavigator { Layout.fillWidth: true }
-                QuickActions { Layout.fillWidth: true }
-                Telemetry     { Layout.fillWidth: true }
-                GitWidget     { Layout.fillWidth: true }
-                Media         { Layout.fillWidth: true }
+            WorkspaceNavigator {
+                id: workspaceCard
+                Layout.fillWidth: true
+            }
+
+            QuickActions {
+                id: quickCard
+                Layout.fillWidth: true
+            }
+
+            Telemetry {
+                id: telemetryCard
+                Layout.fillWidth: true
+            }
+
+            GitWidget {
+                id: gitCard
+                Layout.fillWidth: true
+            }
+
+            Media {
+                id: mediaCard
+                Layout.fillWidth: true
             }
         }
     }
 }
-

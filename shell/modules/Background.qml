@@ -1,0 +1,86 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import "../theme"
+
+// KOVA desktop backdrop rendered on the background layer (no wallpaper daemon needed).
+Variants {
+    model: Quickshell.screens
+
+    delegate: PanelWindow {
+        required property var modelData
+
+        screen: modelData
+        anchors {
+            top: true
+            left: true
+            right: true
+            bottom: true
+        }
+        color: Tokens.bgBase
+        WlrLayershell.layer: WlrLayer.Background
+        WlrLayershell.exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "kova-background"
+        mask: Region {}
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#0E0E12" }
+                GradientStop { position: 0.52; color: "#09090B" }
+                GradientStop { position: 1.0; color: "#060607" }
+            }
+        }
+
+        // Broad, soft accent ambient behind the grid.
+        Rectangle {
+            width: parent.height * 0.95
+            height: width
+            radius: width / 2
+            x: parent.width - width * 0.62
+            y: -height * 0.48
+            color: Tokens.accent
+            opacity: 0.035
+            antialiasing: true
+        }
+
+        // Engineered grid lines keep the desktop intentionally technical.
+        Item {
+            anchors.fill: parent
+            opacity: 0.7
+
+            Repeater {
+                model: 13
+                Rectangle {
+                    required property int index
+                    x: parent.width * index / 12
+                    width: 1
+                    height: parent.height
+                    color: Tokens.borderSubtle
+                    opacity: 0.16
+                }
+            }
+
+            Repeater {
+                model: 9
+                Rectangle {
+                    required property int index
+                    y: parent.height * index / 8
+                    width: parent.width
+                    height: 1
+                    color: Tokens.borderSubtle
+                    opacity: 0.13
+                }
+            }
+        }
+
+        Rectangle {
+            x: parent.width * 0.08
+            y: parent.height * 0.5
+            width: parent.width * 0.84
+            height: 1
+            color: Tokens.accent
+            opacity: 0.16
+        }
+    }
+}
