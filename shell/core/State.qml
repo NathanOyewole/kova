@@ -4,6 +4,7 @@ import QtQuick
 QtObject {
   // the UI State
   property bool drawerOpen: false
+  property bool locked: false
 
   // the System Telemetry (my 8GB RAM / 128GB SSD baseline)
   property int cpuUsage: 24
