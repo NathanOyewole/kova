@@ -233,9 +233,14 @@ if the hardware is present and the radios are not blocked.
 
 ### Install to disk
 
+The live ISO auto-logs in on TTY1 as the unprivileged `kova` user with
+passwordless sudo (Hyprland refuses to run as root); a root shell remains
+available on TTY2 for recovery.
+
 1. Flash `iso/out/kova-*.iso` to a USB drive (`dd` or Ventoy) and boot it.
 2. On the live desktop open the KOVA drawer (`Super+Space`) and click
-   **INSTALL**, or open a terminal and run `sudo kova-install`.
+   **INSTALL**, or open a terminal and run `kova-install` (it elevates through
+   sudo).
 3. Pick a target disk, confirm, and let the installer partition, format
    (GPT + FAT32 ESP + ext4 root), install packages, create your user, and
    install GRUB (UEFI or BIOS).
