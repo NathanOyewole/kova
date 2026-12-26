@@ -5,9 +5,9 @@ import "../theme"
 import "../core"
 
 Rectangle {
-  id: root
+    id: root
 
-  implicitWidth: 320
+    implicitWidth: 320
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
     color: Tokens.bgSurface
     radius: Tokens.radiusMd
@@ -191,7 +191,7 @@ Rectangle {
                 active: false
                 onTriggered: {
                     KovaState.drawerOpen = false
-                    root.runCmd(["kitty"])
+                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf"])
                 }
             }
 
@@ -202,7 +202,7 @@ Rectangle {
                 danger: true
                 onTriggered: {
                     KovaState.drawerOpen = false
-                    root.runCmd(["kitty", "-e", "/usr/local/bin/kova-install"])
+                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "/usr/local/bin/kova-install"])
                 }
             }
 

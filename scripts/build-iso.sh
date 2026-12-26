@@ -30,6 +30,10 @@ g++ -O2 -std=c++17 "$REPO_DIR/core/kova.cpp" \
 chmod 755 "$AIROOT/usr/libexec/kova/kova-telemetry" \
           "$AIROOT/usr/local/bin/kova"
 
+# Fail early if the preinstalled CLI cannot run on the build host.
+"$AIROOT/usr/local/bin/kova" --version >/dev/null
+test -x "$AIROOT/usr/libexec/kova/kova-telemetry"
+
 echo "[KOVA] Installing shell, compositor configs, branding, and scripts..."
 rm -rf "$AIROOT/usr/share/kova/shell" "$AIROOT/usr/share/kova/compositor" \
        "$AIROOT/usr/share/kova/branding"

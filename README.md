@@ -44,11 +44,11 @@ Kova follows a strict monochromatic dark palette with high-contrast functional a
 
 ## 04. V1 Widget Roadmap
 
-- [ ] **`SYSTEM / TELEMETRY`** — Live CPU, ZRAM/Memory pressure, Disk, and Network throughput.
-- [ ] **`WORKSPACES`** — Minimal Hyprland/Niri workspace indicator with active window state.
-- [ ] **`CLOCK & CALENDAR`** — High-hierarchy monospace time and compact monthly grid.
-- [ ] **`DEVELOPMENT / GIT`** — Active terminal directory watcher (branch, modified files, ahead/behind status).
-- [ ] **`NOW PLAYING`** — Restrained MPRIS media controller.
+- [x] **`SYSTEM / TELEMETRY`** — Live CPU, ZRAM/Memory pressure, Disk, and Network throughput.
+- [x] **`WORKSPACES`** — Minimal Hyprland/Niri workspace indicator with active window state.
+- [x] **`CLOCK & CALENDAR`** — High-hierarchy monospace time and compact monthly grid.
+- [x] **`DEVELOPMENT / GIT`** — Active terminal directory watcher (branch, modified files, ahead/behind status).
+- [x] **`NOW PLAYING`** — Restrained MPRIS media controller.
 
 ---
 
@@ -70,7 +70,34 @@ kova/
 
 ---
 
-## 06. Build & Install
+## 06. KOVA CLI
+
+The native C++ `kova` tool is compiled into the ISO at `/usr/local/bin/kova`
+and copied into installed systems by the installer. It wraps pacman/yay instead
+of replacing them:
+
+```bash
+kova status                 # live RAM, ZRAM, disk, kernel, and uptime
+kova doctor                 # verify runtime, desktop, and package-manager health
+kova version                # CLI and distro version
+kova install <pkg...>       # pacman, or yay when installed and not root
+kova remove <pkg...>        # pacman -Rns
+kova search <term>          # pacman -Ss / yay -Ss
+kova update                 # full system upgrade + sync KOVA checkout if present
+kova clean                  # prune old package caches (paccache -rk1)
+kova sync                   # pull + recompile from a local git checkout
+kova drawer                 # toggle the KOVA command drawer
+kova lock                   # lock the KOVA session
+```
+
+Pacman-style aliases `-S`, `-Rns`, `-Ss`, `-Syu`, and `-Scc` are also accepted.
+`yay` stays optional: if it is absent (as on a fresh KOVA install), package
+operations fall back to `pacman` with `sudo` as needed. Run as a normal user so
+AUR helpers can run safely; root disables yay and uses pacman directly.
+
+---
+
+## 07. Build & Install
 
 ### Build locally (Arch Linux)
 
@@ -122,7 +149,7 @@ For UEFI testing add OVMF firmware (`edk2-ovmf`).
 
 ---
 
-## 07. Deployment Targets
+## 08. Deployment Targets
 
 1. **Standalone `.iso`** — Checked-in `archiso` profile with live KOVA desktop and disk installer.
 2. **Dual-Boot** — Planned; clean coexistence alongside Windows via GRUB/systemd-boot.

@@ -108,9 +108,9 @@ Rectangle {
 
 
     MetricRow {
-            label: "DISK"
-            valueText: KovaState.diskUsed.toFixed(0) + " / " + KovaState.diskTotal.toFixed(0) + "GB"
-            ratio: KovaState.diskUsed / KovaState.diskTotal
+      label: "DISK"
+      valueText: KovaState.diskUsed.toFixed(0) + " / " + KovaState.diskTotal.toFixed(0) + "GB"
+      ratio: KovaState.diskUsed / KovaState.diskTotal
     }
 
      // Network & Uptime footer
@@ -134,9 +134,9 @@ Rectangle {
 
       Text {
         text: "↓ " + KovaState.netDown + "  ↑ " + KovaState.netUp
-                color: Tokens.textPrimary
-                font.family: Tokens.fontMono
-                font.pixelSize: Tokens.textXs
+        color: Tokens.textPrimary
+        font.family: Tokens.fontMono
+        font.pixelSize: Tokens.textXs
       }
     }
 

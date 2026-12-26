@@ -39,6 +39,7 @@ layout {
 
 // Autostart KOVA Quickshell & Wayland Environment
 spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE"
+spawn-at-startup "/usr/lib/hyprpolkitagent/hyprpolkitagent"
 spawn-at-startup "qs" "-p" "/usr/share/kova/shell"
 
 prefer-no-csd

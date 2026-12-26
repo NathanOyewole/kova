@@ -24,11 +24,22 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${KOVA_DBUS_WRAPPED:-}" ] \
     exec dbus-run-session -- "$0" "$@"
 fi
 
+user_config() {
+    # Prefer the user's copy so edits in ~/.config work, falling back to the
+    # system config shipped in /usr/share/kova.
+    local user_path="$1" system_path="$2"
+    if [ -n "${HOME:-}" ] && [ -f "$HOME/$user_path" ]; then
+        printf '%s\n' "$HOME/$user_path"
+    else
+        printf '%s\n' "$system_path"
+    fi
+}
+
 case "$compositor" in
     niri)
-        exec niri -c /usr/share/kova/compositor/niri.kdl
+        exec niri -c "$(user_config .config/niri/config.kdl /usr/share/kova/compositor/niri.kdl)"
         ;;
     hyprland|*)
-        exec Hyprland -c /usr/share/kova/compositor/hyprland.conf
+        exec Hyprland -c "$(user_config .config/hypr/hyprland.conf /usr/share/kova/compositor/hyprland.conf)"
         ;;
 esac
