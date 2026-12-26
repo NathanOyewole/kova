@@ -1,0 +1,116 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import "../theme"
+import "../core"
+
+PanelWindow {
+  id: bar
+
+  anchors {
+    top: true
+    left: true
+    right: true
+  }
+
+  implicitHeight: 30
+  color: Tokens.bgBase
+
+  // Subtle bottom hairline border
+  Rectangle {
+    anchors {
+      bottom: parent.bottom
+      left: parent.left
+      right: parent.right
+    }
+    height: Tokens.borderWidth
+    color: Tokens.borderSubtle
+  }
+
+  RowLayout {
+    anchors {
+      fill: parent
+      leftMargin: Tokens.spaceMd
+      rightMargin: Tokens.spaceMd
+    }
+
+    // LEFT: Brand & Drawer Trigger
+    Rectangle {
+      Layout.preferredHeight: 20
+      Layout.preferredWidth: brandRow.implicitHeight + Tokens.spaceMd
+      radius: Tokens.radiusSm
+      color: State.drawerOpen ? Tokens.bgElevated : "transparent"
+      border.width: Tokens.borderWidth
+      border.color: State.drawerOpen ? Tokens.borderActive : "transparent"
+
+      Row {
+        id: brandRow
+        anchors.centerIn: parent
+        spacing: Tokens.spaceSm
+
+        Rectangle {
+          width: 6
+          height: 6
+          radius: 3
+          anchors.verticalCenter: parent.verticalCenter
+          color: Tokens.accent
+        }
+
+        Text {
+          text: "KOVA // 01"
+          color: Tokens.textPrimary
+          font.family: Tokens.fontMono
+          font.pixelSize: Tokens.textXs
+          font.bold: true
+        }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: State.drawerOpen = !State.drawerOpen
+      }
+    }
+
+    Item { Layout.fillWidth: true}
+
+
+    // CENTER: Precision Clock
+    Text: {
+      id: clockText
+      color: Tokens.textPrimary
+      font.family: Tokens.fontMono
+      font.pixelSize: Tokens.textSm
+      text: Qt.formatTime(new Date(), "HH:mm:ss")
+
+      Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: clockText.text = Qt.formatTime(new Date(), "HH:mm:ss")
+      }
+    }
+
+    Item { Layout.fillWidth: true}
+
+    // Right: 8GB RAM & CPU Telemetry Strip
+    Row {
+      spacing: Tokens.spaceMd
+
+      Text {
+        readonly property bool highMem: (Status.memUsed / State.memTotal) > 0.8
+        text: "MEM " + State.memUsed.toFixed(1) + "/" + State.memTotal.toFixed(0) + "G"
+        color: highMem ? Tokens.statusWarn : Tokens.textSecondary
+        font.family: Tokens.fontMono
+        font.pixelSize: Tokens.textXs
+      }
+
+      Text {
+        text: "CPU " + State.cpuUsage + "%"
+        color: Tokens.textSecondary
+        font.family: Tokens.fontMono
+        font.pixelSize: Tokens.textXs
+      }
+    }
+  }
+}
