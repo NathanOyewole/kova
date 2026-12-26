@@ -37,8 +37,15 @@ Kova follows a strict monochromatic dark palette with high-contrast functional a
 - **Primary Text:** `#EDEDED`
 - **Secondary Text:** `#85858D`
 - **Accent:** `#A3E635` (Operational / Active states)
-- **Typography:** `Geist` (UI) & `JetBrains Mono` (Telemetry / Technical data)
-- **Geometry:** `6px–10px` radius · `120–200ms` transitions
+- **Typography:** `Inter` (UI) & `JetBrains Mono` (Telemetry / Technical data)
+- **Geometry:** `8px–22px` radii · soft floating glass panels
+- **Motion:** `120–320ms` Bezier-spline transitions
+
+The shell follows the visual patterns of
+[Pond Interface](https://github.com/bflycomputer/pond-interface) — frosted glass
+cards, layered soft shadows, fading gradient borders, and rounded controls —
+with KOVA's own monochrome/lime palette and typography. See
+[Third-party notices](#09-third-party-notices).
 
 ---
 
@@ -56,16 +63,20 @@ Kova follows a strict monochromatic dark palette with high-contrast functional a
 
 ```text
 kova/
+├── VERSION             # Release version source (e.g. 0.1.1)
 ├── core/               # C++ telemetry & git status engine + kova CLI
 ├── shell/
-│   ├── theme/          # Tokens.qml (colors, typography, spacing)
-│   └── modules/        # Bar.qml, Drawer.qml, and core widgets
+│   ├── theme/          # Tokens.qml (colors, typography, spacing, motion)
+│   ├── components/     # Pond-adapted glass panels, fields, toggles, buttons
+│   └── modules/        # Bar.qml, Drawer.qml, Background.qml, lock screen, widgets
 ├── compositor/         # Hyprland & Niri configurations
-├── branding/           # os-release, motd, issue, installed package list
-├── scripts/            # ISO build, installer, post-install, session, optimize
-└── iso/
-    ├── profile/        # Checked-in archiso profile (live image + boot configs)
-    └── out/            # Built ISOs (gitignored)
+├── branding/           # os-release, motd, issue, update.conf, package list
+├── scripts/            # ISO/update builds, installer, post-install, session
+├── licenses/           # Third-party license texts
+├── iso/
+│   ├── profile/        # Checked-in archiso profile (live image + boot configs)
+│   └── out/            # Built ISOs (gitignored)
+└── dist/               # Update bundles, latest.json, checksums (gitignored)
 ```
 
 ---
@@ -83,7 +94,8 @@ kova version                # CLI and distro version
 kova install <pkg...>       # pacman, or yay when installed and not root
 kova remove <pkg...>        # pacman -Rns
 kova search <term>          # pacman -Ss / yay -Ss
-kova update                 # full system upgrade + sync KOVA checkout if present
+kova update                 # Arch package upgrade + latest KOVA platform release
+kova check-update           # check whether a newer KOVA release is available
 kova clean                  # prune old package caches (paccache -rk1)
 kova sync                   # pull + recompile from a local git checkout
 kova drawer                 # toggle the KOVA command drawer
@@ -95,31 +107,71 @@ Pacman-style aliases `-S`, `-Rns`, `-Ss`, `-Syu`, and `-Scc` are also accepted.
 operations fall back to `pacman` with `sudo` as needed. Run as a normal user so
 AUR helpers can run safely; root disables yay and uses pacman directly.
 
+`kova update` is release-driven, not ISO-driven:
+
+1. Upgrade Arch packages with `yay -Syu` (or `sudo pacman -Syu`).
+2. Fetch the latest release manifest (`latest.json`).
+3. Download the lightweight `kova-update-<version>.tar.gz` platform bundle,
+   verify its SHA-256 checksum, and extract the KOVA OS layer (CLI, telemetry
+   core, shell, compositor defaults, branding, license notices) into `/`.
+4. Restart Quickshell or sign out/in to load the updated shell.
+
+Useful flags: `--system-only`, `--kova-only`, `--force`. If no release channel
+is reachable and a local KOVA git checkout exists (`~/kova` or `$KOVA_REPO`),
+`kova update` falls back to pulling and rebuilding it.
+
+### Update channel configuration
+
+`/etc/kova/update.conf` (seeded by the installer) accepts:
+
+```ini
+manifest_url=https://example.com/kova/latest.json
+github_repo=NathanOyewole/kova
+# github_token=...
+```
+
+Environment overrides: `KOVA_UPDATE_URL` (direct manifest URL, including a
+local file path), `KOVA_UPDATE_REPO`, and `KOVA_GITHUB_TOKEN` / `GH_TOKEN` /
+`GITHUB_TOKEN` (falling back to `gh auth token`). For a private repository,
+set a token or log in with `gh` so the updater can read release assets through
+the GitHub API. If you must store a token in `/etc/kova/update.conf`, keep the
+file mode `600`.
+
 ---
 
-## 07. Build & Install
+## 07. Build, Versioning & Release
+
+`VERSION` is the single source of truth for both the ISO and the update
+bundle. Bump it, commit, and tag the matching `v<version>` (for example
+`0.1.2` → `v0.1.2`). Pushes to `main` and ordinary feature commits do **not**
+build or publish anything; only version tags (or a manual workflow run) do.
 
 ### Build locally (Arch Linux)
 
 ```bash
-sudo pacman -S --needed archiso syslinux grub gcc git sudo
+sudo pacman -S --needed archiso syslinux grub gcc git sudo curl
 git clone git@github.com:NathanOyewole/kova.git
 cd kova
-./scripts/build-iso.sh
-# → iso/out/kova-<date>-x86_64.iso
+./scripts/build-update.sh     # → dist/kova-update-<version>.tar.gz + latest.json
+./scripts/build-iso.sh        # → iso/out/kova-<version>-x86_64.iso
 ```
 
 ### Build with GitHub Actions
 
-Push a version tag (or run the workflow manually):
+Push a version tag (or run the workflow manually to test artifacts without
+publishing):
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
-The workflow builds the ISO, writes `SHA256SUMS`, uploads an artifact, and on
-`v*` tags publishes a GitHub Release with the ISO and checksum.
+The release workflow validates that the tag matches `VERSION`, builds the ISO
+and the lightweight platform update bundle, writes `latest.json` and
+`SHA256SUMS`, smoke-tests the bundle, uploads artifacts, and on `v*` tags
+publishes a GitHub Release containing the ISO, update bundle, manifest, and
+checksums. Installed systems then pick up the change with `kova update`
+without flashing a new ISO.
 
 ### Install to disk
 
@@ -152,5 +204,22 @@ For UEFI testing add OVMF firmware (`edk2-ovmf`).
 ## 08. Deployment Targets
 
 1. **Standalone `.iso`** — Checked-in `archiso` profile with live KOVA desktop and disk installer.
-2. **Dual-Boot** — Planned; clean coexistence alongside Windows via GRUB/systemd-boot.
-3. **Windows Launcher (`.exe`)** — Planned; native C++ installer for WSL2 import or automated dual-boot setup.
+2. **Update bundles** — Release-tagged KOVA OS layer consumed by `kova update`.
+3. **Dual-Boot** — Planned; clean coexistence alongside Windows via GRUB/systemd-boot.
+4. **Windows Launcher (`.exe`)** — Planned; native C++ installer for WSL2 import or automated dual-boot setup.
+
+---
+
+## 09. Third-party Notices
+
+### Pond Interface
+
+KOVA's shell visual language (floating glass panels, soft shadows, rounded
+controls, motion curves, and panel/field primitives) is adapted from
+[Pond Interface](https://github.com/bflycomputer/pond-interface) by Butterfly
+Interaction, Inc., licensed under the BSD 3-Clause License. The full license
+text is in `licenses/BSD-3-Clause-Pond-Interface.txt` and is packaged at
+`/usr/share/kova/licenses/`. See also `THIRD_PARTY_NOTICES.md`.
+
+KOVA does not redistribute Pond's fonts (Pond Gramercy) or brand assets; it
+uses Inter and JetBrains Mono with its own monochrome + lime tokens.
