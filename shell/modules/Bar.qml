@@ -76,7 +76,7 @@ PanelWindow {
 
 
     // CENTER: Precision Clock
-    Text: {
+    Text {
       id: clockText
       color: Tokens.textPrimary
       font.family: Tokens.fontMono

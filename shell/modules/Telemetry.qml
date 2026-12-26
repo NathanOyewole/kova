@@ -55,7 +55,7 @@ Rectangle {
         radius: 1
         color: ratio > 0.8 ? Tokens.statusWarn : Tokens.accent
 
-        Behaviour on width {
+        Behavior on width {
           NumberAnimation { duration: Tokens.animNormal }
         }
       }

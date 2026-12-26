@@ -18,7 +18,7 @@ Rectangle {
   property int currentYear: now.getFullYear()
 
   // calculate Monday-first offset and days in month
-  property int firstWeekday {
+  property int firstWeekday: {
     let d = new Date(currentYear, currentMonth, 1).getDay()
     return d === 0 ? 6 : d - 1
   }
@@ -37,7 +37,7 @@ Rectangle {
       top: parent.top
       left: parent.left
       right: parent.right
-      margin: Tokens.spaceLg
+      margins: Tokens.spaceLg
     }
     spacing: Tokens.spaceMd
 
@@ -59,14 +59,14 @@ Rectangle {
     }
 
     Rectangle {
-      Layout.fillwidth: true
+      Layout.fillWidth: true
       height: Tokens.borderWidth
       color: Tokens.borderSubtle
     }
 
     // Weekday Header
     GridLayout {
-      Layout.fillwidth: true
+      Layout.fillWidth: true
       columns: 7
       rowSpacing: Tokens.spaceXs
       columnSpacing: Tokens.spaceXs
@@ -74,7 +74,7 @@ Rectangle {
       Repeater {
         model: ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
         Text {
-          Laout.fillwidth: true
+          Layout.fillWidth: true
           horizontalAlignment: Text.AlignHCenter
           text: modelData
           color: Tokens.textMuted

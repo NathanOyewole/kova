@@ -19,7 +19,7 @@ Rectangle {
     property string valText: ""
     property color valColor: Tokens.textPrimary
 
-    Layout.fillwidth: true
+    Layout.fillWidth: true
 
     Text {
       text: keyText
@@ -28,7 +28,7 @@ Rectangle {
       font.pixelSize: Tokens.textXs
     }
 
-    Item { Layout.fillwidth: true }
+    Item { Layout.fillWidth: true }
 
     Text {
       text: valText
@@ -44,13 +44,13 @@ Rectangle {
       top: parent.top
       left: parent.left
       right: parent.right
-      margin: Tokens.spaceLg
+      margins: Tokens.spaceLg
     }
     spacing: Tokens.spaceSm
 
     // Header
     RowLayout {
-      Layout.fillwidth: true
+      Layout.fillWidth: true
 
       Text {
         text: "DEVELOPMENT / GIT"
@@ -60,7 +60,7 @@ Rectangle {
         font.bold: true
       }
 
-      Item { Layout.fillwidth: true }
+      Item { Layout.fillWidth: true }
 
       Text {
         text: State.gitDirty ? "DIRTY" : "CLEAN"
@@ -71,7 +71,7 @@ Rectangle {
     }
 
     Rectangle {
-      Layout.fillwidth: true
+      Layout.fillWidth: true
       height: Tokens.borderWidth
       color: Tokens.borderSubtle
     }
