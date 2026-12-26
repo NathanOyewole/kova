@@ -1,0 +1,100 @@
+import QtQuick
+import QtQuick.Layouts
+import "../theme"
+import "../core"
+
+Rectangle {
+  id: root
+
+  implicitWidth: 320
+  implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
+  color: Tokens.bgSurface
+  radius: Tokens.radiusMd
+  border.width: Tokens.borderWidth
+  border.color: Tokens.borderSubtle
+
+  // Reusable key-value telemetry row
+  component DataRow: RowLayout {
+    property string keyText: ""
+    property string valText: ""
+    property color valColor: Tokens.textPrimary
+
+    Layout.fillwidth: true
+
+    Text {
+      text: keyText
+      color: Tokens.textSecondary
+      font.family: Tokens.fontMono
+      font.pixelSize: Tokens.textXs
+    }
+
+    Item { Layout.fillwidth: true }
+
+    Text {
+      text: valText
+      color: valColor
+      font.family: Tokens.fontMono
+      font.pixelSize: Tokens.textXs
+    }
+  }
+
+  ColumnLayout {
+    id: contentCol
+    anchors {
+      top: parent.top
+      left: parent.left
+      right: parent.right
+      margin: Tokens.spaceLg
+    }
+    spacing: Tokens.spaceSm
+
+    // Header
+    RowLayout {
+      Layout.fillwidth: true
+
+      Text {
+        text: "DEVELOPMENT / GIT"
+        color: Tokens.textMuted
+        font.family: Tokens.fontMono
+        font.pixelSize: Tokens.textXs
+        font.bold: true
+      }
+
+      Item { Layout.fillwidth: true }
+
+      Text {
+        text: State.gitDirty ? "DIRTY" : "CLEAN"
+        color: State.gitDirty ? Tokens.statusWarn : Tokens.accent
+        font.family: Tokens.fontMono
+        font.pixelSize: Tokens.textXs
+      }
+    }
+
+    Rectangle {
+      Layout.fillwidth: true
+      height: Tokens.borderWidth
+      color: Tokens.borderSubtle
+    }
+
+    DataRow {
+      keyText: "Repository"
+      valText: State.gitRepo
+    }
+
+    DataRow {
+      keyText: "Repository"
+      valText: State.gitBranch
+      valColor: Tokens.accent
+    }
+
+    DataRow {
+      keyText: "Repository"
+      valText: State.gitModified + " MODIFIED"
+    }
+
+    DataRow {
+      keyText: "Repository"
+      valText: State.gitAhead + " AHEAD"
+    }
+  }
+}
