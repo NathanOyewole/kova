@@ -21,7 +21,7 @@ ShellRoot {
       stdout: SplitParser {
         onRead: data => {
           try {
-            const stats = JSON.parse(data)
+            const s = JSON.parse(data)
             State.cpuUsage = s.cpu
             State.cpuTemp = s.cpuTemp
             State.memUsed = s.memUsed
