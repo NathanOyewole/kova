@@ -7,7 +7,7 @@ import "../core"
 Rectangle {
   id: root
 
-  iimplicitWidth: 320
+  implicitWidth: 320
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
     color: Tokens.bgSurface
     radius: Tokens.radiusMd

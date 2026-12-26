@@ -18,7 +18,7 @@ Rectangle {
 
   function hasWindows(wsId) {
     const list = Hyprland.workspaces.values
-    for (let i = 0; 1 < list.length; 1++) {
+    for (let i = 0; i < list.length; i++) {
       if (list[i].id === wsId) return true
     }
     return false

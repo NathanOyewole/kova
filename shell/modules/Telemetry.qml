@@ -106,13 +106,14 @@ Rectangle {
       ratio: KovaState.memUsed / KovaState.memTotal
     }
 
+
     MetricRow {
-      label: "DISK"
-      valueText: KovaState.memUsed.toFixed(0) + " / " + KovaState.memTotal.toFixed(0) + "GB"
-      ratio: KovaState.diskUsed / KovaState.diskTotal
+            label: "DISK"
+            valueText: KovaState.diskUsed.toFixed(0) + " / " + KovaState.diskTotal.toFixed(0) + "GB"
+            ratio: KovaState.diskUsed / KovaState.diskTotal
     }
 
-    // Network & Uptime footer
+     // Network & Uptime footer
     Rectangle {
       Layout.fillWidth: true
       height: Tokens.borderWidth

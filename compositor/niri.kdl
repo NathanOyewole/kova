@@ -52,7 +52,7 @@ window-rule {
 binds {
     Mod+Return { spawn "kitty" "-c" "/home/bola/kova/compositor/kitty.conf"; }
     Mod+Space  { spawn "qs" "ipc" "call" "kova" "toggleDrawer"; }
-    Mod+L      { spawn "qs" "ipc" "call" "kova" "lock"; }
+    Mod+Escape { spawn "qs" "ipc" "call" "kova" "lock"; }
 
     Mod+Q { close-window; }
     Mod+M { quit; }
