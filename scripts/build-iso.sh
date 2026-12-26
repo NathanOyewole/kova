@@ -8,7 +8,7 @@ OUT_DIR="$REPO_DIR/iso/out"
 
 echo "[KOVA] Preparing lean baseline archiso profile..."
 sudo rm -rf "$WORK_DIR" "$PROFILE_DIR"
-mkdir -p "$OUT_DIR"
+mkdir -p "$OUT_DIR" "$HOME/.cache"
 cp -r /usr/share/archiso/configs/baseline "$PROFILE_DIR"
 
 # 1. Brand the ISO as KOVA & switch to fast/low-RAM lz4hc compression
