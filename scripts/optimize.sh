@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "[KOVA] Applying 8GB RAM & 128GB optimizations..."
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# 1. Install ZRAM generator & pacman-contrib (for paccache)
+echo "[KOVA] Applying 8GB RAM & 128GB SSD optimizations..."
+
+# 1. Install ZRAM generator & pacman-contrib
 sudo pacman -S --needed --noconfirm zram-generator pacman-contrib
 
-# 2. Configure ZRAM (100% of RAM compressed with zstd)
+# 2. Ensure native kova CLI is compiled & installed globally
+if [ -f "$REPO_DIR/core/kova.cpp" ]; then
+    g++ -O2 -std=c++17 "$REPO_DIR/core/kova.cpp" -o "$REPO_DIR/core/kova"
+    sudo install -Dm755 "$REPO_DIR/core/kova" /usr/local/bin/kova
+fi
+
+# 3. Configure ZRAM (100% of RAM compressed with zstd)
 sudo mkdir -p /etc/systemd
-cat <<'EOF' | sudo tee /etc/systemd/zram-generator.conf >/dev/null
+cat << 'EOF' | sudo tee /etc/systemd/zram-generator.conf > /dev/null
 [zram0]
 zram-size = ram
 compression-algorithm = zstd
@@ -16,21 +24,20 @@ swap-priority = 100
 fs-type = swap
 EOF
 
-# 3. Tune kernel virtual memory for ZRAM efficiency
-cat <<'EOF' | sudo tee /etc/sysctl.d/99-kova-mem.conf >/dev/null
+# 4. Tune kernel virtual memory for ZRAM efficiency
+cat << 'EOF' | sudo tee /etc/sysctl.d/99-kova-mem.conf > /dev/null
 vm.swappiness = 180
 vm.watermark_boost_factor = 0
 vm.watermark_scale_factor = 125
 vm.page-cluster = 0
 EOF
 
-# 4. Reload systemd & activate ZRAM immediately
-sudo sysctl --system >/dev/null
+# 5. Reload systemd & activate ZRAM immediately
+sudo sysctl --system > /dev/null
 sudo systemctl daemon-reload
 sudo systemctl start systemd-zram-setup@zram0.service
 
-# 5. Enable weekly automated pacman cache cleanup (keeps only latest 1 version)
-sudo mkdir -p /etc/systemd/system/paccache.timer.d
+# 6. Enable weekly automated pacman cache cleanup
 sudo systemctl enable --now paccache.timer
 
 echo "[KOVA] Optimization complete. Active ZRAM status:"
