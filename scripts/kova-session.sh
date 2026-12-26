@@ -4,6 +4,36 @@ set -euo pipefail
 
 compositor="${1:-hyprland}"
 
+if [ "$(id -u)" -eq 0 ]; then
+    printf 'kova-session: refusing to start the Wayland desktop as root; log in as a regular user.\n' >&2
+    exit 1
+fi
+
+is_virtualbox() {
+    if command -v systemd-detect-virt >/dev/null 2>&1; then
+        [ "$(systemd-detect-virt 2>/dev/null || true)" = "oracle" ] && return 0
+    fi
+    grep -qi 'virtualbox' /sys/class/dmi/id/product_name /sys/class/dmi/id/sys_vendor 2>/dev/null
+}
+
+# VirtualBox's VMSVGA 3D path is unreliable with Wayland/Hyprland. Prefer
+# Mesa's software rasterizer there, and allow manual override from the TTY.
+if [ "${KOVA_SOFTWARE_RENDER:-auto}" != "0" ] && is_virtualbox; then
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export GALLIUM_DRIVER=llvmpipe
+    export QT_QUICK_BACKEND=software
+fi
+
+# Without a KMS device neither Hyprland nor Niri can create an output. Fail
+# with an actionable message so the tty1 launcher can return to a shell.
+if ! compgen -G '/dev/dri/card*' >/dev/null; then
+    printf 'kova-session: no DRM/KMS device (/dev/dri/card*) found.\n' >&2
+    if is_virtualbox; then
+        printf 'kova-session: VirtualBox VMSVGA may have failed to initialize; set Graphics Controller to VBoxSVGA (3D Acceleration off) and reboot, or use this TTY shell.\n' >&2
+    fi
+    exit 1
+fi
+
 export XDG_CURRENT_DESKTOP="KOVA"
 export XDG_SESSION_DESKTOP="kova"
 export XDG_SESSION_TYPE="wayland"

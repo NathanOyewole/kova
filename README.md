@@ -235,7 +235,13 @@ if the hardware is present and the radios are not blocked.
 
 The live ISO auto-logs in on TTY1 as the unprivileged `kova` user with
 passwordless sudo (Hyprland refuses to run as root); a root shell remains
-available on TTY2 for recovery.
+available on TTY2 for recovery. If the compositor cannot start (for example a
+VM without usable GPU acceleration), the session returns to a normal tty1 zsh
+shell instead of looping on a blank screen. On VirtualBox the session launcher
+automatically selects Mesa software rendering; set `KOVA_SOFTWARE_RENDER=0` in
+the environment to override that. If VirtualBox's VMSVGA controller still cannot
+create a DRM/KMS device, set **Graphics Controller** to **VBoxSVGA** and disable
+**3D Acceleration**, then reboot. A root recovery shell is available on TTY2.
 
 1. Flash `iso/out/kova-*.iso` to a USB drive (`dd` or Ventoy) and boot it.
 2. On the live desktop open the KOVA drawer (`Super+Space`) and click
