@@ -34,8 +34,14 @@ is_virtualbox() {
 }
 
 # VirtualBox's VMSVGA 3D path is unreliable with Wayland/Hyprland. Prefer
-# Mesa's software rasterizer there, and allow manual override from the TTY.
-if [ "${KOVA_SOFTWARE_RENDER:-auto}" != "0" ] && is_virtualbox; then
+# Mesa's software rasterizer there, and respect the Settings panel toggle
+# (~/.config/kova/software-render). KOVA_SOFTWARE_RENDER=0 disables forcing.
+software_requested=0
+if [ -n "${HOME:-}" ] && [ -f "$HOME/.config/kova/software-render" ]; then
+    software_requested=1
+fi
+if [ "${KOVA_SOFTWARE_RENDER:-auto}" != "0" ] \
+    && { is_virtualbox || [ "$software_requested" -eq 1 ]; }; then
     export LIBGL_ALWAYS_SOFTWARE=1
     export GALLIUM_DRIVER=llvmpipe
     export QT_QUICK_BACKEND=software

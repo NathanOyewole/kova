@@ -39,6 +39,7 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/local/bin/kova-session"
     copy_item "usr/local/bin/kova-install"
     copy_item "usr/local/bin/kova-postinstall"
+    copy_item "usr/local/bin/kova-screenshot"
     copy_item "etc/skel/.config"
     copy_item "etc/sddm.conf.d/10-kova.conf"
     copy_item "etc/systemd/zram-generator.conf"

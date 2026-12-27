@@ -14,6 +14,9 @@ Rectangle {
     property alias active: editor.activeFocus
     signal accepted()
     signal edited()
+    signal escapePressed()
+    signal upPressed()
+    signal downPressed()
 
     readonly property bool hovered: fieldHover.hovered
     readonly property bool focused: editor.activeFocus
@@ -72,6 +75,18 @@ Rectangle {
         clip: true
         onTextChanged: root.edited()
         onAccepted: root.accepted()
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_Escape) {
+                root.escapePressed()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Up) {
+                root.upPressed()
+                event.accepted = true
+            } else if (event.key === Qt.Key_Down) {
+                root.downPressed()
+                event.accepted = true
+            }
+        }
     }
 
     HoverHandler {

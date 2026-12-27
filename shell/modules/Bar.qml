@@ -93,6 +93,43 @@ PanelWindow {
                 }
             }
 
+            // Launcher trigger
+            Rectangle {
+                id: launcherButton
+                Layout.preferredHeight: 24
+                Layout.preferredWidth: 42
+                radius: 10
+                color: launcherArea.containsMouse || KovaState.launcherOpen
+                       ? Tokens.controlHover : "transparent"
+                border.width: Tokens.borderWidth
+                border.color: KovaState.launcherOpen ? Tokens.accentGlow : "transparent"
+
+                Behavior on color {
+                    ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "APPS"
+                    color: KovaState.launcherOpen ? Tokens.accent : Tokens.textMuted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: 9
+                    font.bold: true
+                }
+
+                MouseArea {
+                    id: launcherArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        KovaState.drawerOpen = false
+                        KovaState.settingsOpen = false
+                        KovaState.launcherOpen = !KovaState.launcherOpen
+                    }
+                }
+            }
+
             // Live workspace pills [01]..[05]
             Row {
                 spacing: 2
@@ -177,6 +214,68 @@ PanelWindow {
             // RIGHT: Compact telemetry strip
             Row {
                 spacing: Tokens.spaceMd
+
+                Row {
+                    spacing: 5
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: KovaState.battery > 0
+
+                    Text {
+                        text: KovaState.battery <= 15 ? "!" : "▮"
+                        color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.accent
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.textXs
+                    }
+
+                    Text {
+                        text: KovaState.battery + "%"
+                        color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.textSecondary
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.textXs
+                    }
+                }
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 6
+                    height: 6
+                    radius: 3
+                    visible: KovaState.updateAvailable
+                    color: Tokens.accent
+                }
+
+                Rectangle {
+                    id: settingsButton
+                    Layout.alignment: Qt.AlignVCenter
+                    width: 34
+                    height: 24
+                    radius: 10
+                    color: settingsArea.containsMouse || KovaState.settingsOpen
+                           ? Tokens.controlHover : "transparent"
+                    border.width: Tokens.borderWidth
+                    border.color: KovaState.settingsOpen ? Tokens.accentGlow : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "SYS"
+                        color: KovaState.settingsOpen ? Tokens.accent : Tokens.textMuted
+                        font.family: Tokens.fontMono
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+
+                    MouseArea {
+                        id: settingsArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            KovaState.drawerOpen = false
+                            KovaState.launcherOpen = false
+                            KovaState.settingsOpen = !KovaState.settingsOpen
+                        }
+                    }
+                }
 
                 Row {
                     spacing: 5

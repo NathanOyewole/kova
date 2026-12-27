@@ -14,6 +14,11 @@ ShellRoot {
     Drawer {}
     LockScreen {}
 
+    // Overlay surfaces: toast/OSD, app launcher, settings.
+    Osd {}
+    Launcher {}
+    Settings {}
+
     // Live C++ Telemetry Streamer
     Process {
         id: telemetryProc
@@ -56,17 +61,92 @@ ShellRoot {
         }
     }
 
-    // Keybind IPC hook (trigger via: qs ipc call kova toggleDrawer)
+    // Lightweight update check (silent when offline or unauthenticated).
+    Process {
+        id: updateProc
+        command: ["/usr/local/bin/kova", "check-update"]
+        stdout: SplitParser {
+            onRead: data => {
+                const clean = String(data).replace(/\x1b\[[0-9;]*m/g, "")
+                if (clean.includes("AVAILABLE :")) {
+                    const part = clean.split("AVAILABLE :")[1].trim()
+                    const tokens = part.split(/\s+/)
+                    KovaState.availableVersion = tokens[0] || ""
+                    const open = part.indexOf("(")
+                    const close = part.lastIndexOf(")")
+                    if (open >= 0 && close > open)
+                        KovaState.availableTag = part.substring(open + 1, close)
+                } else if (clean.includes("update available")) {
+                    const wasAvailable = KovaState.updateAvailable
+                    KovaState.updateAvailable = true
+                    if (!wasAvailable) {
+                        KovaState.notify("KOVA UPDATE AVAILABLE",
+                                         "Version " + KovaState.availableVersion +
+                                         (KovaState.availableTag ? " (" + KovaState.availableTag + ")" : ""),
+                                         "accent")
+                    }
+                }
+            }
+        }
+    }
+
+    function checkUpdates() {
+        if (updateProc.running)
+            return
+        KovaState.updateAvailable = false
+        updateProc.running = true
+    }
+
+    Timer {
+        interval: 4000
+        running: true
+        repeat: false
+        onTriggered: checkUpdates()
+    }
+
+    Timer {
+        interval: 6 * 60 * 60 * 1000
+        running: true
+        repeat: true
+        onTriggered: checkUpdates()
+    }
+
+    // Keybind IPC hook (trigger via: qs ipc call kova <function>)
     IpcHandler {
         target: "kova"
 
         function toggleDrawer(): void {
+            KovaState.launcherOpen = false
+            KovaState.settingsOpen = false
             KovaState.drawerOpen = !KovaState.drawerOpen
+        }
+
+        function toggleLauncher(): void {
+            KovaState.drawerOpen = false
+            KovaState.settingsOpen = false
+            KovaState.launcherOpen = !KovaState.launcherOpen
+        }
+
+        function toggleSettings(): void {
+            KovaState.drawerOpen = false
+            KovaState.launcherOpen = false
+            KovaState.settingsOpen = !KovaState.settingsOpen
         }
 
         function lock(): void {
             KovaState.drawerOpen = false
+            KovaState.launcherOpen = false
+            KovaState.settingsOpen = false
             KovaState.locked = true
+        }
+
+        function checkUpdate(): void {
+            checkUpdates()
+            KovaState.notify("CHECKING UPDATES", "Querying Arch and KOVA update channels")
+        }
+
+        function notify(title: string, detail: string): void {
+            KovaState.notify(title, detail)
         }
     }
 }

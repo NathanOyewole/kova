@@ -56,6 +56,7 @@ fi
 install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$ROOT/usr/local/bin/kova-session"
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$ROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$ROOT/usr/local/bin/kova-install"
+install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$ROOT/usr/local/bin/kova-screenshot"
 
 install -Dm644 "$REPO_DIR/branding/bluetooth-main.conf" "$ROOT/etc/bluetooth/main.conf"
 install -Dm644 "$REPO_DIR/branding/kova-radio-init.service" \

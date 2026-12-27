@@ -5,6 +5,8 @@ QtObject {
   // the UI State
   property bool drawerOpen: false
   property bool locked: false
+  property bool launcherOpen: false
+  property bool settingsOpen: false
 
   // the System Telemetry (my 8GB RAM / 128GB SSD baseline)
   property int cpuUsage: 24
@@ -48,4 +50,13 @@ QtObject {
   property string osdTitle: ""
   property string osdDetail: ""
   property string osdTone: "accent"
+  property int osdSerial: 0
+
+  function notify(title, detail, tone) {
+    osdTitle = String(title || "")
+    osdDetail = String(detail || "")
+    osdTone = String(tone || "accent")
+    osdVisible = true
+    osdSerial += 1
+  }
 }

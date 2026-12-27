@@ -75,6 +75,7 @@ sed -i "s/^VERSION_ID=.*/VERSION_ID=\"$VERSION\"/" "$AIROOT/etc/os-release"
 install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$AIROOT/usr/local/bin/kova-session"
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$AIROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$AIROOT/usr/local/bin/kova-install"
+install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$AIROOT/usr/local/bin/kova-screenshot"
 
 echo "[KOVA] Building ISO with mkarchiso..."
 sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$STAGE_DIR"
