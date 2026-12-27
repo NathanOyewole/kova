@@ -1,0 +1,75 @@
+name: Publish main update bundle
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kova-main-update
+  cancel-in-progress: true
+
+jobs:
+  update-bundle:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+
+    steps:
+      - name: Checkout KOVA repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm gcc tar gzip curl
+
+      - name: Build KOVA platform update bundle
+        shell: bash
+        run: |
+          chmod +x scripts/*.sh
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          KOVA_RELEASE_TAG="main-latest" ./scripts/build-update.sh
+          test -f "dist/kova-update-$VERSION.tar.gz"
+          test -f dist/latest.json
+          (
+            cd dist
+            sha256sum ./*.tar.gz latest.json > SHA256SUMS
+            cat SHA256SUMS
+          )
+
+      - name: Smoke-test update bundle
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          WORK="$(mktemp -d)"
+          tar -xzf "dist/kova-update-$VERSION.tar.gz" -C "$WORK"
+          "$WORK/usr/local/bin/kova" --version | grep -q "$VERSION"
+          test -f "$WORK/usr/share/kova/shell/shell.qml"
+          test -x "$WORK/usr/libexec/kova/kova-telemetry"
+          rm -rf "$WORK"
+
+      - name: Publish main-latest pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: main-latest
+          name: KOVA main rolling update
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          body: |
+            Rolling KOVA platform layer from `main` at commit
+            `${{ github.sha }}`.
+
+            This is a lightweight update bundle for `kova update`, not an ISO.
+            Boot-critical changes still require a tagged or manually built ISO.
+          files: |
+            dist/kova-update-*.tar.gz
+            dist/latest.json
+            dist/SHA256SUMS
+          fail_on_unmatched_files: true

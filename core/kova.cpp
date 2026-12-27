@@ -236,6 +236,21 @@ std::string envOrEmpty(const char *name) {
   return value ? value : "";
 }
 
+std::string urlEncode(const std::string &value) {
+  static const char *hex = "0123456789ABCDEF";
+  std::string out;
+  for (unsigned char c : value) {
+    if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+      out.push_back(static_cast<char>(c));
+    } else {
+      out.push_back('%');
+      out.push_back(hex[c >> 4]);
+      out.push_back(hex[c & 0x0F]);
+    }
+  }
+  return out;
+}
+
 std::string installedKovaVersion() {
   const std::string fromFile =
       trim(readFile(rooted("/usr/share/kova/version")));
@@ -565,12 +580,20 @@ bool resolveUpdateManifest(UpdateManifest &manifest, std::string &error) {
   if (repo.empty())
     repo = DEFAULT_UPDATE_REPO;
 
+  std::string releaseTag = trim(envOrEmpty("KOVA_UPDATE_TAG"));
+  if (releaseTag.empty())
+    releaseTag = trim(configValue("release_tag"));
+
   const std::string token = githubToken();
+  const std::string apiBase = "https://api.github.com/repos/" + repo;
   const std::string apiUrl =
-      "https://api.github.com/repos/" + repo + "/releases/latest";
+      releaseTag.empty()
+          ? apiBase + "/releases/latest"
+          : apiBase + "/releases/tags/" + urlEncode(releaseTag);
   const fs::path releaseFile = tmp.path / "release.json";
   if (!downloadFile(apiUrl, releaseFile, token, false)) {
     error = "could not query KOVA releases for " + repo +
+            (releaseTag.empty() ? "" : " (tag " + releaseTag + ")") +
             " (set KOVA_GITHUB_TOKEN for a private repository, or "
             "KOVA_UPDATE_URL for a custom update channel)";
     return false;

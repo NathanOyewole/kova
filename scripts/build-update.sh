@@ -102,7 +102,7 @@ fi
 cat > "$OUT_DIR/latest.json" <<EOF
 {
   "version": "$VERSION",
-  "tag": "v$VERSION",
+  "tag": "${KOVA_RELEASE_TAG:-v$VERSION}",
   "bundle": "$BUNDLE_NAME",
   "sha256": "$BUNDLE_SHA",
   "size": $BUNDLE_SIZE,

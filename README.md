@@ -128,15 +128,34 @@ is reachable and a local KOVA git checkout exists (`~/kova` or `$KOVA_REPO`),
 ```ini
 manifest_url=https://example.com/kova/latest.json
 github_repo=NathanOyewole/kova
+# release_tag=main-latest
 # github_token=...
 ```
 
 Environment overrides: `KOVA_UPDATE_URL` (direct manifest URL, including a
-local file path), `KOVA_UPDATE_REPO`, and `KOVA_GITHUB_TOKEN` / `GH_TOKEN` /
-`GITHUB_TOKEN` (falling back to `gh auth token`). For a private repository,
-set a token or log in with `gh` so the updater can read release assets through
-the GitHub API. If you must store a token in `/etc/kova/update.conf`, keep the
-file mode `600`.
+local file path), `KOVA_UPDATE_REPO`, `KOVA_UPDATE_TAG` (GitHub release tag),
+and `KOVA_GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_TOKEN` (falling back to
+`gh auth token`). For a private repository, set a token or log in with `gh` so
+the updater can read release assets through the GitHub API. If you must store
+a token in `/etc/kova/update.conf`, keep the file mode `600`.
+
+### Rolling main-branch updates (no ISO download)
+
+Every push to `main` publishes a small `main-latest` pre-release containing only
+the KOVA platform update bundle, manifest, and checksums — not an ISO. To apply
+the latest KOVA layer to an installed system without downloading another image:
+
+```bash
+export KOVA_GITHUB_TOKEN=...   # or authenticate with gh
+export KOVA_UPDATE_TAG=main-latest
+kova update --kova-only --force
+```
+
+`--force` is needed because rolling builds keep the current `VERSION` until a
+release tag is cut. This updates the KOVA shell, CLI, telemetry, session
+scripts, compositor defaults, and branding. Boot-critical changes such as
+kernel packages, the live autologin user, or installer partitioning still
+require a new ISO.
 
 ---
 
@@ -201,7 +220,9 @@ Release, and on manual runs it publishes a `v<version>-test` pre-release; both
 attach the `.iso`, update bundle, manifest, and checksums directly as release
 assets, so users download the `.iso` file without unpacking a zip archive.
 Installed systems pick up new releases with `kova update` without flashing a
-new ISO.
+new ISO. Separately, `.github/workflows/update-main.yml` publishes the rolling
+`main-latest` update bundle on every push to `main` for testing KOVA-layer
+changes without waiting for an ISO build.
 
 ### Connectivity on live and installed systems
 
