@@ -89,6 +89,12 @@ if not manifest.get("bundle") or not manifest.get("sha256"):
 PY
 pass "update bundle smoke test"
 
+echo "[KOVA] Checking shell IPC invocations..."
+if grep -RIn --exclude-dir=.git --exclude=check.sh 'qs ipc' compositor scripts shell core; then
+    fail "qs ipc without -p /usr/share/kova/shell breaks keybind IPC"
+fi
+pass "shell IPC path"
+
 echo "[KOVA] Checking working tree whitespace..."
 git diff --check
 pass "git diff --check"

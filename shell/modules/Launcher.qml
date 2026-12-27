@@ -21,6 +21,7 @@ PanelWindow {
     visible: KovaState.launcherOpen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "kova-launcher"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
 
     property string query: ""
@@ -37,11 +38,11 @@ PanelWindow {
     }
 
     readonly property var builtins: [
-        { name: "KOVA Settings", detail: "Open system control panel", cmd: "qs ipc call kova toggleSettings" },
+        { name: "KOVA Settings", detail: "Open system control panel", cmd: "qs -p /usr/share/kova/shell ipc call kova toggleSettings" },
         { name: "Take Screenshot", detail: "Capture a region with grim + slurp", cmd: "kova-screenshot" },
-        { name: "Check Updates", detail: "Check Arch and KOVA update channels", cmd: "qs ipc call kova checkUpdate" },
+        { name: "Check Updates", detail: "Check Arch and KOVA update channels", cmd: "qs -p /usr/share/kova/shell ipc call kova checkUpdate" },
         { name: "Terminal", detail: "Open kitty", cmd: "kitty -c /usr/share/kova/compositor/kitty.conf" },
-        { name: "Lock Session", detail: "Lock the KOVA desktop", cmd: "qs ipc call kova lock" }
+        { name: "Lock Session", detail: "Lock the KOVA desktop", cmd: "qs -p /usr/share/kova/shell ipc call kova lock" }
     ]
 
     readonly property var filtered: {

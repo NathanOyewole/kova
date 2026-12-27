@@ -1,3 +1,4 @@
+import QtQuick
 import Quickshell
 import Quickshell.Io
 import "modules"
@@ -85,6 +86,8 @@ ShellRoot {
                                          (KovaState.availableTag ? " (" + KovaState.availableTag + ")" : ""),
                                          "accent")
                     }
+                } else if (clean.includes("up to date")) {
+                    KovaState.updateAvailable = false
                 }
             }
         }
@@ -111,7 +114,7 @@ ShellRoot {
         onTriggered: checkUpdates()
     }
 
-    // Keybind IPC hook (trigger via: qs ipc call kova <function>)
+    // Keybind IPC hook (trigger via: qs -p /usr/share/kova/shell ipc call kova <function>)
     IpcHandler {
         target: "kova"
 

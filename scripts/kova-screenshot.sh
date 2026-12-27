@@ -22,6 +22,6 @@ else
 fi
 
 if command -v qs >/dev/null 2>&1; then
-    qs ipc call kova notify "SCREENSHOT SAVED" "$FILE" >/dev/null 2>&1 || true
+    qs -p /usr/share/kova/shell ipc call kova notify "SCREENSHOT SAVED" "$FILE" >/dev/null 2>&1 || true
 fi
 printf '%s\n' "$FILE"

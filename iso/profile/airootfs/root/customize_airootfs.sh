@@ -15,7 +15,8 @@ if ! id "$LIVE_USER" >/dev/null 2>&1; then
         ${LIVE_GROUPS:+--groups "$LIVE_GROUPS"} \
         --shell /usr/bin/zsh "$LIVE_USER"
 fi
-passwd -d "$LIVE_USER" >/dev/null
+# Documented live-session password so the lock screen can authenticate.
+printf '%s:%s\n' "$LIVE_USER" "kova" | chpasswd >/dev/null
 
 install -d -m 0750 /etc/sudoers.d
 printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$LIVE_USER" \

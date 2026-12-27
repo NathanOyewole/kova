@@ -27,6 +27,7 @@ PanelWindow {
     BackgroundEffect.blurRegion: drawerBlur
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "kova-drawer"
+    WlrLayershell.keyboardFocus: KovaState.drawerOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     Region {
         id: drawerBlur

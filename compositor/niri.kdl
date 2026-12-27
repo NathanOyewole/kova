@@ -53,17 +53,25 @@ window-rule {
 // Core KOVA Keybinds (Mirrors hyprland.conf)
 binds {
     Mod+Return { spawn "kitty" "-c" "/usr/share/kova/compositor/kitty.conf"; }
-    Mod+Space  { spawn "qs" "ipc" "call" "kova" "toggleDrawer"; }
-    Mod+D      { spawn "qs" "ipc" "call" "kova" "toggleLauncher"; }
-    Mod+L      { spawn "qs" "ipc" "call" "kova" "lock"; }
-    Mod+Comma  { spawn "qs" "ipc" "call" "kova" "toggleSettings"; }
+    Mod+Space  { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleDrawer"; }
+    Mod+D      { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleLauncher"; }
+    Mod+L      { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "lock"; }
+    Mod+Comma  { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleSettings"; }
     Mod+Shift+V { spawn "sh" "-c" "cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"; }
     Print      { spawn "kova-screenshot"; }
 
     Mod+Q { close-window; }
     Mod+M { quit; }
     Mod+F { maximize-column; }
+    Mod+Shift+F { fullscreen-window; }
     Mod+V { toggle-window-floating; }
+
+    // Hardware keys (matches hyprland.conf)
+    XF86AudioRaiseVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86MonBrightnessUp { spawn "brightnessctl" "set" "5%+"; }
+    XF86MonBrightnessDown { spawn "brightnessctl" "set" "5%-"; }
 
     // Scrollable Column Navigation (matches hyprland.conf)
     Mod+Left  { focus-column-left; }

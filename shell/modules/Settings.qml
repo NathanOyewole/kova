@@ -21,6 +21,7 @@ PanelWindow {
     visible: KovaState.settingsOpen
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "kova-settings"
+    WlrLayershell.keyboardFocus: KovaState.settingsOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
 
     property string versionText: "..."
@@ -412,7 +413,7 @@ PanelWindow {
                             accent: true
                             onClicked: {
                                 KovaState.settingsOpen = false
-                                settings.run(["qs", "ipc", "call", "kova", "checkUpdate"])
+                                settings.run(["qs", "-p", "/usr/share/kova/shell", "ipc", "call", "kova", "checkUpdate"])
                             }
                         }
 

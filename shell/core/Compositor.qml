@@ -88,17 +88,18 @@ QtObject {
     }
 
     property Process niriFocus: Process {
-        id: niriFocus
+        id: niriFocusProc
     }
 
     property Process niriPoll: Process {
-        id: niriPoll
+        id: niriPollProc
         stdout: StdioCollector {
             onStreamFinished: root.parseNiri(text)
         }
     }
 
     property Timer niriTimer: Timer {
+        id: niriPollTimer
         interval: 1000
         running: root.isNiri
         repeat: true

@@ -1522,6 +1522,13 @@ int main(int argc, char *argv[]) {
   if (op == "channel") {
     if (args.size() < 3 || args[2] == "status" || args[2] == "show")
       return printChannel();
+    if (args[2] == "set") {
+      if (args.size() < 4) {
+        warn("usage: kova channel set stable|main-latest");
+        return 1;
+      }
+      return setChannel(args[3]);
+    }
     return setChannel(args[2]);
   }
 
@@ -1571,7 +1578,7 @@ int main(int argc, char *argv[]) {
       warn("quickshell (qs) is not installed");
       return 1;
     }
-    return runCommand({"qs", "ipc", "call", "kova", "toggleDrawer"});
+    return runCommand({"qs", "-p", "/usr/share/kova/shell", "ipc", "call", "kova", "toggleDrawer"});
   }
 
   if (op == "lock") {
@@ -1579,7 +1586,7 @@ int main(int argc, char *argv[]) {
       warn("quickshell (qs) is not installed");
       return 1;
     }
-    return runCommand({"qs", "ipc", "call", "kova", "lock"});
+    return runCommand({"qs", "-p", "/usr/share/kova/shell", "ipc", "call", "kova", "lock"});
   }
 
   printHelp();

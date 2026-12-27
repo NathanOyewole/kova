@@ -84,6 +84,7 @@ install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" "$AIROOT/etc/ske
 # browser out of the box. Set KOVA_SKIP_HELIUM=1 for offline local builds.
 if [ "${KOVA_SKIP_HELIUM:-0}" != "1" ]; then
     echo "[KOVA] Installing Helium into live image..."
+    KOVA_KEEP_HELIUM_CACHE=1 \
     KOVA_HELIUM_CACHE="${KOVA_HELIUM_CACHE:-$CACHE_DIR/helium-cache}" \
         "$AIROOT/usr/local/bin/kova-install-helium" "$AIROOT"
 else

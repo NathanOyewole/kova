@@ -9,3 +9,4 @@
 
   Run 'kova status' for system telemetry.
   Run 'sudo kova-install' to install KOVA to disk.
+  Live user password (lock screen): kova
