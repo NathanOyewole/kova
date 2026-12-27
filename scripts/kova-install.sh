@@ -60,7 +60,15 @@ if ! command -v pacman >/dev/null 2>&1; then
     die "pacman is not available"
 fi
 
+FIRMWARE_MODE="BIOS"
+[ -d /sys/firmware/efi ] && FIRMWARE_MODE="UEFI"
+MEM_TOTAL_MIB="$(awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null || echo 0)"
+if [ "${MEM_TOTAL_MIB:-0}" -gt 0 ] && [ "$MEM_TOTAL_MIB" -lt 1536 ]; then
+    warn "only ${MEM_TOTAL_MIB} MiB RAM detected; package installation may be slow"
+fi
+
 printf '\n\033[1;32mKOVA LINUX INSTALLER\033[0m\n\n'
+say "Preflight: ${FIRMWARE_MODE} firmware, ${MEM_TOTAL_MIB} MiB RAM, network route present."
 warn "This will ERASE the selected disk completely."
 warn "Windows dual-boot and encryption are not supported by this alpha installer."
 echo
