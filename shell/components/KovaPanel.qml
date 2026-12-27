@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 import "../theme"
+import "../core"
 
 // Floating translucent KOVA card. Pair with BackgroundEffect.blurRegion for real glass.
 Rectangle {
@@ -24,7 +25,7 @@ Rectangle {
 
     KovaShadow {
         anchors.fill: parent
-        visible: root.shadow
+        visible: root.shadow && !KovaState.eco
         cornerRadius: root.radius
         shadows: Tokens.panelShadows
     }

@@ -20,7 +20,7 @@ fi
 sudo mkdir -p /etc/systemd
 cat << 'EOF' | sudo tee /etc/systemd/zram-generator.conf > /dev/null
 [zram0]
-zram-size = ram
+zram-size = min(ram, 8192)
 compression-algorithm = zstd
 swap-priority = 100
 fs-type = swap

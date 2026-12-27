@@ -4,6 +4,23 @@ set -euo pipefail
 
 compositor="${1:-hyprland}"
 
+# Resolve the adaptive hardware profile before the compositor and shell start.
+# Environment override wins, then ~/.config/kova/profile, then /etc/kova/profile.
+resolve_profile() {
+    local value="${KOVA_PROFILE:-}"
+    if [ -z "$value" ] && [ -n "${HOME:-}" ] && [ -r "$HOME/.config/kova/profile" ]; then
+        value="$(head -n 1 "$HOME/.config/kova/profile" | tr -d '[:space:]')"
+    fi
+    if [ -z "$value" ] && [ -r /etc/kova/profile ]; then
+        value="$(head -n 1 /etc/kova/profile | tr -d '[:space:]')"
+    fi
+    case "$value" in
+        eco|balanced|performance|auto) printf '%s\n' "$value" ;;
+        *) printf 'auto\n' ;;
+    esac
+}
+export KOVA_PROFILE="$(resolve_profile)"
+
 if [ "$(id -u)" -eq 0 ]; then
     printf 'kova-session: refusing to start the Wayland desktop as root; log in as a regular user.\n' >&2
     exit 1

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../theme"
+import "../core"
 
 // KOVA desktop backdrop rendered on the background layer (no wallpaper daemon needed).
 Variants {
@@ -40,14 +41,14 @@ Variants {
             x: parent.width - width * 0.62
             y: -height * 0.48
             color: Tokens.accent
-            opacity: 0.035
+            opacity: KovaState.eco ? 0.02 : 0.035
             antialiasing: true
         }
 
         // Engineered grid lines keep the desktop intentionally technical.
         Item {
             anchors.fill: parent
-            opacity: 0.7
+            opacity: KovaState.eco ? 0.35 : 0.7
 
             Repeater {
                 model: 13

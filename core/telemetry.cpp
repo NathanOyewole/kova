@@ -1,5 +1,8 @@
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -31,6 +34,133 @@ struct GitInfo {
   int ahead = 0;
   bool dirty = false;
 };
+
+struct HardwareProfile {
+  std::string profile = "balanced";
+  std::string reason = "default";
+  std::string source = "auto";
+  std::string compositor = "unknown";
+  int battery = 0;
+};
+
+std::string readSmallFile(const std::string &path) {
+  std::ifstream file(path);
+  if (!file)
+    return "";
+  std::string value;
+  std::getline(file, value);
+  return value;
+}
+
+std::string trimCopy(std::string value) {
+  const auto notSpace = [](unsigned char c) { return !std::isspace(c); };
+  value.erase(value.begin(),
+              std::find_if(value.begin(), value.end(), notSpace));
+  value.erase(std::find_if(value.rbegin(), value.rend(), notSpace).base(),
+              value.end());
+  return value;
+}
+
+std::string lowerCopy(std::string value) {
+  std::transform(value.begin(), value.end(), value.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  return value;
+}
+
+std::string profileOverride() {
+  const char *env = std::getenv("KOVA_PROFILE");
+  std::string value = env ? trimCopy(env) : "";
+  if (!value.empty())
+    return value;
+  const char *home = std::getenv("HOME");
+  if (home && *home) {
+    value = trimCopy(readSmallFile(std::string(home) + "/.config/kova/profile"));
+    if (!value.empty())
+      return value;
+  }
+  value = trimCopy(readSmallFile("/etc/kova/profile"));
+  return value;
+}
+
+bool isVirtualMachine() {
+  const std::string dmi =
+      lowerCopy(readSmallFile("/sys/class/dmi/id/product_name") + " " +
+                readSmallFile("/sys/class/dmi/id/sys_vendor") + " " +
+                readSmallFile("/sys/class/dmi/id/board_vendor"));
+  for (const char *needle :
+       {"virtualbox", "innotek", "qemu", "kvm", "vmware", "virtual machine",
+        "hyper-v", "microsoft corporation", "bochs", "xen"}) {
+    if (dmi.find(needle) != std::string::npos)
+      return true;
+  }
+  return false;
+}
+
+int readBattery() {
+  std::error_code ec;
+  for (const auto &entry :
+       fs::directory_iterator("/sys/class/power_supply", ec)) {
+    const std::string name = entry.path().filename().string();
+    if (name.rfind("BAT", 0) != 0)
+      continue;
+    const std::string cap = trimCopy(readSmallFile(entry.path() / "capacity"));
+    try {
+      if (!cap.empty())
+        return std::stoi(cap);
+    } catch (...) {
+    }
+  }
+  return 0;
+}
+
+HardwareProfile detectProfile(double memTotalGb) {
+  HardwareProfile out;
+  if (std::getenv("HYPRLAND_INSTANCE_SIGNATURE"))
+    out.compositor = "hyprland";
+  else if (std::getenv("NIRI_SOCKET"))
+    out.compositor = "niri";
+  out.battery = readBattery();
+
+  const std::string override = profileOverride();
+  if (override == "eco" || override == "balanced" ||
+      override == "performance") {
+    out.profile = override;
+    out.source = "override";
+    out.reason = "configured profile";
+    return out;
+  }
+
+  const long long memMiB = static_cast<long long>(memTotalGb * 1024.0);
+  const int threads = std::max(1u, std::thread::hardware_concurrency());
+  const bool vm = isVirtualMachine();
+
+  if (memMiB <= 4096 || threads <= 2) {
+    out.profile = "eco";
+    out.reason = "low memory/cpu";
+  } else if (memMiB >= 15360 && threads >= 8 && !vm) {
+    out.profile = "performance";
+    out.reason = "high-end hardware";
+  } else if (vm) {
+    out.profile = "balanced";
+    out.reason = "virtual machine";
+  } else {
+    out.profile = "balanced";
+    out.reason = "standard hardware";
+  }
+  return out;
+}
+
+std::string jsonEscape(const std::string &value) {
+  std::string out;
+  for (char c : value) {
+    if (c == '"' || c == '\\')
+      out.push_back('\\');
+    if (c == '\n' || c == '\r')
+      continue;
+    out.push_back(c);
+  }
+  return out;
+}
 
 CpuTimes readCpu() {
   std::ifstream file("/proc/stat");
@@ -167,9 +297,13 @@ int main(int argc, char *argv[]) {
   std::string watchPath = (argc > 1) ? argv[1] : ".";
   CpuTimes prevCpu = readCpu();
   NetBytes prevNet = readNet();
+  double startMemUsed = 0, startMemTotal = 0;
+  readMem(startMemUsed, startMemTotal);
+  HardwareProfile profile = detectProfile(startMemTotal);
+  const int pollSeconds = profile.profile == "eco" ? 2 : 1;
 
   while (true) {
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::seconds(pollSeconds));
 
     CpuTimes currCpu = readCpu();
     long long totalDiff = currCpu.total() - prevCpu.total();
@@ -201,7 +335,12 @@ int main(int argc, char *argv[]) {
               << ",\"gitBranch\":\"" << git.branch << "\""
               << ",\"gitModified\":" << git.modified
               << ",\"gitAhead\":" << git.ahead
-              << ",\"gitDirty\":" << (git.dirty ? "true" : "false") << "}"
+              << ",\"gitDirty\":" << (git.dirty ? "true" : "false")
+              << ",\"profile\":\"" << profile.profile << "\""
+              << ",\"profileReason\":\"" << jsonEscape(profile.reason) << "\""
+              << ",\"profileSource\":\"" << profile.source << "\""
+              << ",\"compositor\":\"" << profile.compositor << "\""
+              << ",\"battery\":" << profile.battery << "}"
               << std::endl;
   }
   return 0;

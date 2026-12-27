@@ -28,4 +28,24 @@ QtObject {
   property bool mediaPlaying: false
   property string mediaTitle: "No Active Track"
   property string mediaArtist: "MPRIS Idle"
+
+  // Adaptive hardware profile
+  property string profile: "balanced"
+  property string profileReason: "detecting"
+  property string profileSource: "auto"
+  property string compositor: "unknown"
+  property int battery: 0
+  readonly property bool eco: profile === "eco"
+  readonly property bool performance: profile === "performance"
+
+  // Update notification state
+  property bool updateAvailable: false
+  property string availableVersion: ""
+  property string availableTag: ""
+
+  // Transient OSD / toast message
+  property bool osdVisible: false
+  property string osdTitle: ""
+  property string osdDetail: ""
+  property string osdTone: "accent"
 }

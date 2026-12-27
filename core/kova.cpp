@@ -12,6 +12,7 @@
 #include <sys/types.h>
 #include <sys/utsname.h>
 #include <sys/wait.h>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -257,6 +258,133 @@ std::string installedKovaVersion() {
   if (!fromFile.empty())
     return fromFile;
   return KOVA_VERSION;
+}
+
+struct ProfileInfo {
+  std::string profile = "balanced";
+  std::string reason = "standard hardware";
+  std::string source = "auto";
+  long long memMiB = 0;
+  int threads = 1;
+  bool vm = false;
+};
+
+bool isValidProfile(const std::string &value) {
+  return value == "eco" || value == "balanced" || value == "performance" ||
+         value == "auto";
+}
+
+std::string profileOverride() {
+  std::string value = trim(envOrEmpty("KOVA_PROFILE"));
+  if (!value.empty())
+    return value;
+  const char *home = std::getenv("HOME");
+  if (home && *home) {
+    value = trim(readFile(std::string(home) + "/.config/kova/profile"));
+    if (!value.empty())
+      return value;
+  }
+  return trim(readFile(rooted("/etc/kova/profile")));
+}
+
+ProfileInfo detectProfile() {
+  ProfileInfo info;
+  std::ifstream meminfo("/proc/meminfo");
+  std::string key, unit;
+  long long value = 0;
+  while (meminfo >> key >> value >> unit) {
+    if (key == "MemTotal:") {
+      info.memMiB = value / 1024;
+      break;
+    }
+  }
+  info.threads = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
+  std::string dmi = readFile("/sys/class/dmi/id/product_name") + " " +
+                    readFile("/sys/class/dmi/id/sys_vendor") + " " +
+                    readFile("/sys/class/dmi/id/board_vendor");
+  std::transform(dmi.begin(), dmi.end(), dmi.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  for (const char *needle :
+       {"virtualbox", "innotek", "qemu", "kvm", "vmware", "virtual machine",
+        "hyper-v", "microsoft corporation", "bochs", "xen"}) {
+    if (dmi.find(needle) != std::string::npos) {
+      info.vm = true;
+      break;
+    }
+  }
+
+  const std::string override = profileOverride();
+  if (override == "eco" || override == "balanced" ||
+      override == "performance") {
+    info.profile = override;
+    info.source = "override";
+    info.reason = "configured profile";
+    return info;
+  }
+
+  if (info.memMiB <= 4096 || info.threads <= 2) {
+    info.profile = "eco";
+    info.reason = "low memory/cpu";
+  } else if (info.memMiB >= 15360 && info.threads >= 8 && !info.vm) {
+    info.profile = "performance";
+    info.reason = "high-end hardware";
+  } else if (info.vm) {
+    info.profile = "balanced";
+    info.reason = "virtual machine";
+  } else {
+    info.profile = "balanced";
+    info.reason = "standard hardware";
+  }
+  return info;
+}
+
+int setProfile(const std::string &value) {
+  if (!isValidProfile(value)) {
+    warn("unknown profile '" + value +
+         "' (expected auto, eco, balanced, or performance)");
+    return 1;
+  }
+  const char *home = std::getenv("HOME");
+  if (!home || !*home) {
+    warn("HOME is not set; cannot write user profile");
+    return 1;
+  }
+  const fs::path path =
+      fs::path(home) / ".config" / "kova" / "profile";
+  std::error_code ec;
+  if (value == "auto") {
+    fs::remove(path, ec);
+    step("Profile override cleared; hardware detection will be used.");
+    return 0;
+  }
+  fs::create_directories(path.parent_path(), ec);
+  std::ofstream out(path);
+  if (!out) {
+    warn("could not write " + path.string());
+    return 1;
+  }
+  out << value << "\n";
+  step("Profile set to " + value +
+       ". Sign out and back in (or restart kova-telemetry) to apply it.");
+  return 0;
+}
+
+int printProfile() {
+  const ProfileInfo info = detectProfile();
+  std::cout << LIME << BOLD << "KOVA // HARDWARE PROFILE" << RESET << "\n";
+  printDivider();
+  std::cout << WHITE << "PROFILE : " << RESET << BOLD << info.profile << RESET
+            << MUTED << "  (" << info.reason << ", " << info.source << ")"
+            << RESET << "\n";
+  std::cout << WHITE << "MEMORY  : " << RESET << info.memMiB << " MiB\n";
+  std::cout << WHITE << "THREADS : " << RESET << info.threads << "\n";
+  std::cout << WHITE << "VM      : " << RESET << (info.vm ? "yes" : "no")
+            << "\n";
+  printDivider();
+  std::cout << MUTED
+            << "Set with: kova profile set auto|eco|balanced|performance"
+            << RESET << "\n";
+  return 0;
 }
 
 std::string githubToken() {
@@ -729,6 +857,8 @@ void printHelp() {
             << "             Display live RAM, ZRAM, disk, kernel telemetry\n"
             << "  " << LIME << "doctor" << RESET
             << "             Check KOVA runtime, desktop, and package health\n"
+            << "  " << LIME << "profile" << RESET
+            << "            Show/choose adaptive hardware profile\n"
             << "  " << LIME << "sync" << RESET
             << "               Pull & recompile KOVA from a local git checkout\n"
             << "  " << LIME << "drawer" << RESET
@@ -801,6 +931,9 @@ void printDoctor() {
                                     : (hasCommand("niri") ? "niri" : "missing"));
   printCheck("terminal", hasCommand("kitty"),
              hasCommand("kitty") ? "kitty" : "kitty not found");
+  const ProfileInfo profile = detectProfile();
+  printCheck("hardware profile", true,
+             profile.profile + " (" + profile.reason + ")");
   printDivider();
 }
 
@@ -1196,6 +1329,22 @@ int main(int argc, char *argv[]) {
   if (op == "status") {
     printStatus();
     return 0;
+  }
+
+  if (op == "profile") {
+    if (args.size() < 3 || args[2] == "status" || args[2] == "show")
+      return printProfile();
+    if (args[2] == "set") {
+      if (args.size() < 4) {
+        warn("usage: kova profile set auto|eco|balanced|performance");
+        return 1;
+      }
+      return setProfile(args[3]);
+    }
+    if (isValidProfile(args[2]))
+      return setProfile(args[2]);
+    warn("unknown profile command: " + args[2]);
+    return 1;
   }
 
   if (op == "doctor" || op == "check") {

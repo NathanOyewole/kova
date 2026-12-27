@@ -89,7 +89,8 @@ say "Configuring ZRAM and sysctl defaults..."
 mkdir -p "$TARGET/etc/systemd" "$TARGET/etc/sysctl.d"
 cat > "$TARGET/etc/systemd/zram-generator.conf" <<'EOF'
 [zram0]
-zram-size = ram
+# Scale ZRAM with RAM on low-end machines, cap at 8 GiB on large hosts.
+zram-size = min(ram, 8192)
 compression-algorithm = zstd
 swap-priority = 100
 fs-type = swap

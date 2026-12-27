@@ -39,6 +39,16 @@ ShellRoot {
                     KovaState.gitModified = s.gitModified
                     KovaState.gitAhead = s.gitAhead
                     KovaState.gitDirty = s.gitDirty
+                    if (s.profile)
+                        KovaState.profile = s.profile
+                    if (s.profileReason)
+                        KovaState.profileReason = s.profileReason
+                    if (s.profileSource)
+                        KovaState.profileSource = s.profileSource
+                    if (s.compositor && s.compositor !== "unknown")
+                        KovaState.compositor = s.compositor
+                    if (s.battery !== undefined)
+                        KovaState.battery = s.battery
                 } catch (e) {
                     console.warn("Telemetry parse error", e)
                 }
