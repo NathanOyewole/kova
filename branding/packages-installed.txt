@@ -83,5 +83,4 @@ mousepad
 cliphist
 fuzzel
 wlsunset
-noto-fonts-emoji
 desktop-file-utils

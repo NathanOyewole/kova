@@ -20,6 +20,7 @@ else
 fi
 
 say() { printf '[KOVA] %s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
 
 copy_item() {
     local rel="$1"
@@ -85,12 +86,37 @@ mkdir -p "$TARGET/etc/kova"
 if [ ! -e "$TARGET/etc/kova/update.conf" ]; then
     install -m 644 "$BRAND_SRC/update.conf" "$TARGET/etc/kova/update.conf"
 fi
-printf 'kova\n' > "$TARGET/etc/hostname"
-cat > "$TARGET/etc/hosts" <<'EOF'
+HOSTNAME_VALUE="${KOVA_HOSTNAME:-}"
+if [ -z "$HOSTNAME_VALUE" ] && [ -f "$TARGET/etc/hostname" ]; then
+    HOSTNAME_VALUE="$(tr -d '[:space:]' < "$TARGET/etc/hostname")"
+fi
+HOSTNAME_VALUE="${HOSTNAME_VALUE:-kova}"
+printf '%s\n' "$HOSTNAME_VALUE" > "$TARGET/etc/hostname"
+cat > "$TARGET/etc/hosts" <<EOF
 127.0.0.1 localhost
 ::1 localhost
-127.0.1.1 kova.localdomain kova
+127.0.1.1 ${HOSTNAME_VALUE}.localdomain ${HOSTNAME_VALUE}
 EOF
+
+# Make sure the installer delivered every file the desktop session needs.
+for required in \
+    usr/share/kova/shell/shell.qml \
+    usr/share/kova/compositor/hyprland.conf \
+    usr/share/kova/compositor/niri.kdl \
+    usr/local/bin/kova \
+    usr/local/bin/kova-session \
+    usr/local/bin/kova-screenshot \
+    usr/local/bin/kova-install-helium \
+    usr/libexec/kova/kova-telemetry \
+    usr/share/wayland-sessions/kova-hyprland.desktop \
+    usr/share/wayland-sessions/kova-niri.desktop \
+    etc/xdg/mimeapps.list \
+    etc/skel/.zshrc; do
+    [ -e "$TARGET/$required" ] || {
+        echo "kova-postinstall: missing $required after copy" >&2
+        exit 1
+    }
+done
 
 say "Configuring automatic Wi-Fi and Bluetooth..."
 mkdir -p "$TARGET/etc/bluetooth" "$TARGET/etc/systemd/system"
@@ -131,16 +157,23 @@ if [ "$TARGET" != "/" ] && command -v arch-chroot >/dev/null 2>&1; then
 fi
 
 enable_service() {
-    local svc="$1"
+    local svc="$1" rc=0
     if [ "$TARGET" = "/" ]; then
         if [ -f "/usr/lib/systemd/system/$svc" ] || [ -f "/etc/systemd/system/$svc" ]; then
-            systemctl enable "$svc" >/dev/null 2>&1 || true
+            systemctl enable "$svc" >/dev/null 2>&1 || rc=$?
+        else
+            warn "service unit not found: $svc"
+            return 0
         fi
     else
         if [ -f "$TARGET/usr/lib/systemd/system/$svc" ] || [ -f "$TARGET/etc/systemd/system/$svc" ]; then
-            arch-chroot "$TARGET" systemctl enable "$svc" >/dev/null 2>&1 || true
+            arch-chroot "$TARGET" systemctl enable "$svc" >/dev/null 2>&1 || rc=$?
+        else
+            warn "service unit not found: $svc"
+            return 0
         fi
     fi
+    [ "$rc" -eq 0 ] || warn "could not enable $svc"
 }
 
 say "Enabling system services..."
