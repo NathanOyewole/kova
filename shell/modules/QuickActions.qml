@@ -14,6 +14,10 @@ KovaPanel {
     property bool muted: false
     property bool nightLight: false
     property bool perfMode: false
+    property string powerProfile: "balanced"
+    property bool audioAvailable: true
+    property bool powerAvailable: true
+    property bool nightAvailable: true
 
     Process {
         id: cmdRunner
@@ -24,18 +28,110 @@ KovaPanel {
         cmdRunner.running = true
     }
 
+    function refreshState() {
+        if (stateProc.running)
+            return
+        stateProc.running = true
+        refreshTimer.restart()
+    }
+
+    function setMuted(mute) {
+        root.muted = mute
+        root.runCmd(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", mute ? "1" : "0"])
+        refreshTimer.restart()
+    }
+
+    function toggleNightLight(on) {
+        root.nightLight = on
+        if (on) {
+            if (Compositor.isHyprland) {
+                root.runCmd(["hyprsunset", "-t", "4000"])
+            } else {
+                root.runCmd(["sh", "-c",
+                    "pkill -x hyprsunset 2>/dev/null || true; " +
+                    "if command -v wlsunset >/dev/null 2>&1; then " +
+                    "setsid -f wlsunset -T 4000 -t 4000 >/dev/null 2>&1; fi"])
+            }
+        } else {
+            root.runCmd(["sh", "-c",
+                "pkill -x hyprsunset 2>/dev/null || true; pkill -x wlsunset 2>/dev/null || true"])
+        }
+        refreshTimer.restart()
+    }
+
+    function setPerformance(on) {
+        root.perfMode = on
+        root.powerProfile = on ? "performance" : "power-saver"
+        root.runCmd(["powerprofilesctl", "set", on ? "performance" : "power-saver"])
+        refreshTimer.restart()
+    }
+
+    Process {
+        id: stateProc
+        command: ["sh", "-c",
+            "if command -v wpctl >/dev/null 2>&1; then " +
+            "  echo \"AUDIO=1\"; " +
+            "  wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | " +
+            "    awk '{print \"MUTE=\" (($3 == \"[MUTED]\") ? 1 : 0)}'; " +
+            "else echo \"AUDIO=0\"; echo \"MUTE=0\"; fi; " +
+            "if command -v powerprofilesctl >/dev/null 2>&1; then " +
+            "  echo \"POWER=1\"; echo \"PROFILE=$(powerprofilesctl get 2>/dev/null || echo balanced)\"; " +
+            "else echo \"POWER=0\"; echo \"PROFILE=balanced\"; fi; " +
+            "if command -v hyprsunset >/dev/null 2>&1 || command -v wlsunset >/dev/null 2>&1; then " +
+            "  echo \"NIGHT=1\"; " +
+            "else echo \"NIGHT=0\"; fi; " +
+            "if pgrep -x hyprsunset >/dev/null 2>&1 || pgrep -x wlsunset >/dev/null 2>&1; then " +
+            "  echo \"NIGHT_ON=1\"; else echo \"NIGHT_ON=0\"; fi"]
+        stdout: SplitParser {
+            onRead: data => {
+                const line = String(data)
+                if (line.startsWith("MUTE="))
+                    root.muted = line.slice(5).trim() === "1"
+                else if (line.startsWith("AUDIO="))
+                    root.audioAvailable = line.slice(6).trim() === "1"
+                else if (line.startsWith("POWER="))
+                    root.powerAvailable = line.slice(6).trim() === "1"
+                else if (line.startsWith("PROFILE=")) {
+                    root.powerProfile = line.slice(8).trim() || "balanced"
+                    root.perfMode = root.powerProfile === "performance"
+                } else if (line.startsWith("NIGHT_ON="))
+                    root.nightLight = line.slice(9).trim() === "1"
+                else if (line.startsWith("NIGHT="))
+                    root.nightAvailable = line.slice(6).trim() === "1"
+            }
+        }
+    }
+
+    Timer {
+        id: refreshTimer
+        interval: 600
+        repeat: false
+        onTriggered: root.refreshState()
+    }
+
+    Timer {
+        interval: 4000
+        running: KovaState.drawerOpen
+        repeat: true
+        onTriggered: root.refreshState()
+    }
+
+    Component.onCompleted: refreshState()
+
     component ToggleRow: Rectangle {
         id: row
         property string label: ""
         property string detail: ""
         property bool checked: false
         property bool warning: false
+        property bool enabled: true
         signal toggled(bool checked)
 
         Layout.fillWidth: true
         implicitHeight: 42
         radius: Tokens.radiusMd
-        color: rowArea.containsMouse ? Tokens.controlFill : "transparent"
+        color: rowArea.containsMouse && enabled ? Tokens.controlFill : "transparent"
+        opacity: enabled ? 1 : 0.5
 
         Behavior on color {
             ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -80,6 +176,7 @@ KovaPanel {
 
             KovaToggle {
                 checked: row.checked
+                enabled: row.enabled
                 onToggled: checked => row.toggled(checked)
             }
         }
@@ -87,6 +184,7 @@ KovaPanel {
         MouseArea {
             id: rowArea
             anchors.fill: parent
+            enabled: row.enabled
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton
             onClicked: row.toggled(!row.checked)
@@ -120,7 +218,7 @@ KovaPanel {
             Item { Layout.fillWidth: true }
 
             Text {
-                text: root.perfMode ? "PERFORMANCE" : "BALANCED"
+                text: root.powerProfile.toUpperCase()
                 color: root.perfMode ? Tokens.statusWarn : Tokens.accent
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
@@ -138,36 +236,30 @@ KovaPanel {
 
         ToggleRow {
             label: "Audio Output"
-            detail: root.muted ? "MUTED" : "LIVE"
+            detail: !root.audioAvailable ? "NO AUDIO DEVICE"
+                    : root.muted ? "MUTED" : "LIVE"
             checked: !root.muted
-            onToggled: checked => {
-                root.muted = !checked
-                root.runCmd(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", checked ? "0" : "1"])
-            }
+            enabled: root.audioAvailable
+            onToggled: checked => root.setMuted(!checked)
         }
 
         ToggleRow {
             label: "Night Shift"
-            detail: root.nightLight ? "WARM 4000K" : "NEUTRAL 6500K"
+            detail: !root.nightAvailable ? "UNAVAILABLE"
+                    : root.nightLight ? "WARM 4000K" : "NEUTRAL 6500K"
             checked: root.nightLight
-            onToggled: checked => {
-                root.nightLight = checked
-                if (checked)
-                    root.runCmd(["hyprsunset", "-t", "4000"])
-                else
-                    root.runCmd(["pkill", "hyprsunset"])
-            }
+            enabled: root.nightAvailable
+            onToggled: checked => root.toggleNightLight(checked)
         }
 
         ToggleRow {
             label: "Power Profile"
-            detail: root.perfMode ? "PERFORMANCE" : "POWER SAVER"
+            detail: !root.powerAvailable ? "POWER-PROFILES-DAEMON OFF"
+                    : root.powerProfile.toUpperCase()
             checked: root.perfMode
-            warning: true
-            onToggled: checked => {
-                root.perfMode = checked
-                root.runCmd(["powerprofilesctl", "set", checked ? "performance" : "power-saver"])
-            }
+            warning: root.perfMode
+            enabled: root.powerAvailable
+            onToggled: checked => root.setPerformance(checked)
         }
 
         Rectangle {
