@@ -52,7 +52,7 @@ jobs:
         run: |
           pacman-key --init
           pacman-key --populate archlinux
-          pacman -Syu --noconfirm archiso syslinux grub gcc git sed sudo curl jq
+          pacman -Syu --noconfirm archiso syslinux grub gcc git sed sudo curl jq xz
 
       - name: Build KOVA ISO
         run: |

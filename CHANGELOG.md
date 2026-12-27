@@ -3,24 +3,77 @@
 All notable changes to KOVA Linux are recorded here. Versions follow the
 `VERSION` file and release tags `v<version>`.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-27
+
+First stable KOVA release. Built on Arch Linux with Hyprland as the default
+compositor and Niri as a fully functional alternate, using one adaptive image
+for constrained and high-end hardware.
 
 ### Added
 
-- Local QA gate (`scripts/check.sh`) and VirtualBox/hardware test matrix.
-- Roadmap toward the first stable release, adaptive hardware profiles, desktop
-  essentials, Helium default browser with Firefox fallback, and installer
-  hardening (in progress).
+- **Adaptive hardware profiles** (`eco`, `balanced`, `performance`, `auto`)
+  detected from RAM, CPU threads, virtualization, and battery state, with
+  `kova profile`, `KOVA_PROFILE`, and `~/.config/kova/profile` overrides.
+  Shell effects, shadow rendering, and telemetry polling adapt per profile.
+- **Compositor-aware desktop shell**: `Compositor` singleton supports Hyprland
+  reactively and Niri via `niri msg --json workspaces`; workspace controls and
+  bar pills work under both compositors, with aligned keybinds and hardware keys.
+- **Launcher** (`Super+D`), **Settings panel** (`Super+Comma`) with profile,
+  update channel, browser default, and software-rendering controls, transient
+  **OSD/toast** notifications, bar battery/SYS/update indicators, and silent
+  update checks with `main-latest` channel persistence.
+- **Live system state** in Quick Actions: real WirePlumber mute status, power
+  profile state, night-light availability (hyprsunset / wlsunset), and missing
+  tool fallbacks.
+- **Lean desktop application set**: Helium default browser (pinned 0.23.4.1,
+  SHA-256 verified installer at `/usr/local/bin/kova-install-helium`), Firefox
+  secondary browser, Thunar + tumbler, xarchiver, imv, gnome-calculator,
+  mousepad, cliphist + fuzzel clipboard history (`Super+Shift+V`), wlsunset,
+  desktop-file-utils, xdg-user-dirs, and global `mimeapps.list` defaults.
+- **Screenshot workflow**: `kova-screenshot` (`Print`) uses grim + slurp, saves
+  to `~/Pictures/Screenshots`, and reports via shell toast.
+- **Branded Zsh defaults** (`.zshrc`), user directory setup on install, and
+  permissive BlueZ agent startup in the session.
+- **CLI additions**: `kova profile`, `kova channel [set]`, `kova report`,
+  `kova logs`, `kova doctor --fix`, and expanded `kova clean` (paccache plus
+  journal vacuum). User update-channel overrides live in
+  `~/.config/kova/update.conf`.
+- **Local QA gate** (`scripts/check.sh`), `TESTING.md` matrix, and this
+  changelog.
 
 ### Changed
 
-- Rolling `main-latest` update channel publishes KOVA-layer bundles on every push
-  to `main` without attaching an ISO.
+- Installer hardened with preflight checks (root, required commands, network
+  route/DNS, firmware mode, memory, minimum disk size, mounted-partition guard),
+  full logging to `/var/log/kova-install.log`, cleanup trap on failure, locale/
+  timezone/keymap/hostname prompts, `paccache` cleanup, service-enable warnings,
+  and post-copy validation of required runtime files.
+- Post-install now copies `.zshrc`, `mimeapps.list`, waypoint sessions, Helium
+  payloads, and installs Helium into the target via the pinned installer when it
+  was not already staged in the live image.
+- Live ISO now includes a documented `kova` live password for the lock screen;
+  live TTY1 desktop falls back to a usable zsh shell and selects Mesa software
+  rendering on VirtualBox.
+- Adaptive ZRAM is capped at 8 GiB (`zram-size = min(ram, 8192)`), and
+  `scripts/optimize.sh` uses the same policy.
+- Rolling `main-latest` update channel publishes lightweight KOVA-layer bundles
+  on every push to `main` without rebuilding an ISO.
 
 ### Fixed
 
-- Live ISO desktop session falls back to a usable tty1 shell and uses software
-  rendering when VirtualBox graphics cannot initialize.
+- Fixed missing `QtQuick` import in `shell.qml` that prevented the shell from
+  loading at runtime, duplicate `Compositor` QML module registration, and the
+  update checker parser that ignored `update available` status lines.
+- Restored shell interaction paths: launcher grabs keyboard focus while open,
+  drawer/settings layer surfaces request on-demand keyboard focus for text
+  input, overlays coordinate state, and workspace controls use the unified
+  compositor abstraction. All `qs ipc` calls now pass
+  `-p /usr/share/kova/shell` so compositor keybinds, launcher actions,
+  `kova drawer`, `kova lock`, and screenshot toasts reach the running shell.
+- Added explicit `xz` to the ISO workflow build dependencies for Helium archive
+  extraction and kept the downloaded Helium cache between local builds.
+- Documented ext4 as the supported root filesystem for the first stable release
+  (replacing an inaccurate Btrfs claim in the README).
 
 ## [0.1.1] - 2026-12-27 (test pre-release)
 

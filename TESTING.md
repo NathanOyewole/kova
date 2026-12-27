@@ -21,7 +21,8 @@ checking graceful "no hardware" fallbacks.
   packages download/install) and enough free RAM for the selected VM.
 - Use **VBoxSVGA** with 3D off if VMSVGA cannot create `/dev/dri/card*`.
 - Right Ctrl + Fn + F2 enters TTY2 if the desktop fails; root password is blank
-  on the live ISO.
+  on the live ISO. The live `kova` user password is `kova` (used to unlock the
+  lock screen; sudo is passwordless).
 
 ## Live ISO checklist
 
@@ -29,20 +30,25 @@ checking graceful "no hardware" fallbacks.
 - [ ] TTY1 auto-logs in as `kova`; Hyprland starts or falls back to a usable shell.
 - [ ] `Super+Space` opens and closes the command drawer.
 - [ ] Bar clock, workspace pills, memory/CPU strip update.
+- [ ] Keybinds (`Super+Space`, `Super+D`, `Super+L`, `Super+Comma`, `Print`)
+  drive the running shell through `qs -p /usr/share/kova/shell ipc`.
 - [ ] Workspace switching works from bar pills and drawer (Hyprland and Niri).
 - [ ] Quick actions: audio mute toggle, night shift, power profile reflect state.
 - [ ] Connectivity card shows Wi-Fi/Bluetooth status with graceful empty states.
+- [ ] Typing in drawer fields (Wi-Fi password) works after opening the drawer.
 - [ ] Launcher opens (`Super+D`), searches apps, launches kitty/Helium/Firefox.
 - [ ] Settings panel opens and shows version, profile, update channel, browsers.
 - [ ] Screenshot (`Print`) saves to `~/Pictures/Screenshots` and shows a toast.
-- [ ] Lock screen (`Super+L`) locks and unlocks with the live password.
+- [ ] Lock screen (`Super+L`) locks and unlocks with the live password (`kova`).
 - [ ] `kova doctor`, `kova status`, `kova profile status`, `kova report` run.
 - [ ] `kova check-update` handles missing token/offline network gracefully.
 - [ ] Helium launches as default browser; Firefox launches as secondary.
 - [ ] Terminal, file manager, image viewer, archive manager, calculator work.
 - [ ] Clipboard history (`Super+Shift+V`) works after copying text.
-- [ ] `kova-install` preflight detects disk, network, UEFI/BIOS, memory.
-- [ ] Installer completes without host disk/memory pause; log is readable.
+- [ ] `kova-install` preflight reports firmware mode, memory, network route, and
+  rejects disks smaller than 8 GiB; timezone/locale/keymap/hostname prompts work.
+- [ ] Installer completes without host disk/memory pause; log is readable at
+  `/var/log/kova-install.log`.
 
 ## Installed system checklist
 
@@ -54,7 +60,8 @@ checking graceful "no hardware" fallbacks.
 - [ ] `kova update --system-only` upgrades packages.
 - [ ] `kova profile set eco|balanced|performance` persists and applies on next login.
 - [ ] `kova channel stable|main-latest` persists update channel selection.
-- [ ] `kova doctor --fix` reports/fixes common config issues.
+- [ ] `kova doctor --fix` reports/fixes common config issues; `kova report` and
+  `kova logs` return useful diagnostics.
 - [ ] Helium is default HTTP/HTTPS handler; Firefox is secondary.
 - [ ] Screenshot, clipboard, lock, launcher, settings work after reboot.
 - [ ] ZRAM is active and sized according to RAM profile.

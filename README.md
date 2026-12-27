@@ -9,7 +9,7 @@ Designed from the ground up to run fast on constrained hardware (**8GB RAM / 128
 ## 01. Core Philosophy
 
 - **Function Over Decoration:** Every pixel has a purpose. No visual clutter, gratuitous gradients, or bloated background daemons.
-- **Resource Discipline:** Engineered to idle under 700MB RAM using ZRAM, Btrfs (`zstd`) compression, and native C++/QML components.
+- **Resource Discipline:** Engineered to idle under 700MB RAM using ZRAM (`zstd`), an ext4 root with trim support, and native C++/QML components.
 - **Unified Workflow:** Instead of stitching together disconnected bars and scripts, Kova treats the desktop shell as a single cohesive instrument.
 
 ---
@@ -64,7 +64,7 @@ with KOVA's own monochrome/lime palette and typography. See
 
 ```text
 kova/
-├── VERSION             # Release version source (e.g. 0.1.1)
+├── VERSION             # Release version source (e.g. 1.0.0)
 ├── core/               # C++ telemetry & git status engine + kova CLI
 ├── shell/
 │   ├── theme/          # Tokens.qml (colors, typography, spacing, motion)
@@ -90,14 +90,20 @@ of replacing them:
 
 ```bash
 kova status                 # live RAM, ZRAM, disk, kernel, and uptime
-kova doctor                 # verify runtime, desktop, and package-manager health
+kova doctor [--fix]         # verify health; --fix repairs common config issues
+kova profile                # show adaptive hardware profile and hardware facts
+kova profile set auto|eco|balanced|performance
+kova channel                # show stable vs main-latest update channel
+kova channel set stable|main-latest
+kova report                 # collect system/profile/update diagnostics
+kova logs                   # show recent boot errors from journalctl
 kova version                # CLI and distro version
 kova install <pkg...>       # pacman, or yay when installed and not root
 kova remove <pkg...>        # pacman -Rns
 kova search <term>          # pacman -Ss / yay -Ss
 kova update                 # Arch package upgrade + latest KOVA platform release
 kova check-update           # check whether a newer KOVA release is available
-kova clean                  # prune old package caches (paccache -rk1)
+kova clean                  # prune old package caches and vacuum journal logs
 kova sync                   # pull + recompile from a local git checkout
 kova drawer                 # toggle the KOVA command drawer
 kova lock                   # lock the KOVA session
@@ -107,6 +113,37 @@ Pacman-style aliases `-S`, `-Rns`, `-Ss`, `-Syu`, and `-Scc` are also accepted.
 `yay` stays optional: if it is absent (as on a fresh KOVA install), package
 operations fall back to `pacman` with `sudo` as needed. Run as a normal user so
 AUR helpers can run safely; root disables yay and uses pacman directly.
+
+### Adaptive hardware profiles
+
+One image scales from 2 GB test VMs and 8 GB / 128 GB laptops to high-end
+desktops without separate editions. `kova-telemetry` selects a profile from RAM,
+CPU threads, virtualization, and battery state; the shell, telemetry poll rate,
+and effects adapt to it:
+
+- **eco** — 4 GB RAM or fewer, or 2 threads or fewer: 2-second telemetry polling,
+  reduced background effects, and no panel shadows.
+- **balanced** — default profile for standard hardware and virtual machines.
+- **performance** — 16 GB RAM+, 8 threads+, bare metal: full effects and 1-second
+  telemetry polling.
+
+Override with `kova profile set eco|balanced|performance` (stored in
+`~/.config/kova/profile`), `kova profile set auto` to clear the override, or the
+`KOVA_PROFILE` environment variable for a single session.
+
+### Default desktop apps and keybinds
+
+- **Helium** is the default HTTP/HTTPS browser (`helium 0.23.4.1`, pinned and
+  SHA-256 verified by `/usr/local/bin/kova-install-helium`). **Firefox** from the
+  official Arch repositories is installed as the secondary browser; the Settings
+  panel can switch the default association.
+- Lean applications: Thunar (files), tumbler (thumbnails), xarchiver (archives),
+  imv (images), gnome-calculator, mousepad (editor), cliphist + fuzzel (clipboard
+  history picker), and wlsunset (night light for Niri).
+- Keybinds shared by Hyprland and Niri: `Super+Space` command drawer, `Super+D`
+  app launcher, `Super+Comma` settings, `Super+Return` terminal, `Super+L` lock,
+  `Super+Shift+V` clipboard history, `Print` region screenshot, and `Super+1..5`
+  workspaces.
 
 `kova update` is release-driven, not ISO-driven:
 
@@ -155,7 +192,8 @@ kova update --kova-only --force
 release tag is cut. This updates the KOVA shell, CLI, telemetry, session
 scripts, compositor defaults, and branding. Boot-critical changes such as
 kernel packages, the live autologin user, or installer partitioning still
-require a new ISO.
+require a new ISO. `kova channel main-latest` persists this rolling channel in
+`~/.config/kova/update.conf`; `kova channel stable` returns to tagged releases.
 
 ---
 
@@ -163,13 +201,14 @@ require a new ISO.
 
 `VERSION` is the single source of truth for both the ISO and the update
 bundle. Bump it, commit, and tag the matching `v<version>` (for example
-`0.1.2` → `v0.1.2`). Pushes to `main` and ordinary feature commits do **not**
-build or publish anything; only version tags (or a manual workflow run) do.
+`1.0.0` → `v1.0.0`). Pushes to `main` publish only the rolling `main-latest`
+update bundle (no ISO); version tags or manual workflow runs build the ISO and
+publish a release.
 
 ### Build locally (Arch Linux)
 
 ```bash
-sudo pacman -S --needed archiso syslinux grub gcc git sudo curl
+sudo pacman -S --needed archiso syslinux grub gcc git sudo curl xz
 git clone git@github.com:NathanOyewole/kova.git
 cd kova
 ./scripts/build-update.sh     # → dist/kova-update-<version>.tar.gz + latest.json
@@ -206,8 +245,8 @@ Push a version tag for a stable release, or run the workflow manually for a
 test pre-release:
 
 ```bash
-git tag v0.1.1
-git push origin v0.1.1
+git tag v1.0.0
+git push origin v1.0.0
 
 # Or build a test pre-release from main without creating a stable tag:
 gh workflow run build-iso.yml --ref main
@@ -254,13 +293,15 @@ if the hardware is present and the radios are not blocked.
 
 ### Install to disk
 
-The live ISO auto-logs in on TTY1 as the unprivileged `kova` user with
-passwordless sudo (Hyprland refuses to run as root); a root shell remains
-available on TTY2 for recovery. If the compositor cannot start (for example a
-VM without usable GPU acceleration), the session returns to a normal tty1 zsh
+The live ISO auto-logs in on TTY1 as the unprivileged `kova` user (live
+password `kova`, used by the lock screen) with passwordless sudo (Hyprland
+refuses to run as root); a root shell remains available on TTY2 for recovery
+(root password is blank). If the compositor cannot start (for example a VM
+without usable GPU acceleration), the session returns to a normal tty1 zsh
 shell instead of looping on a blank screen. On VirtualBox the session launcher
 automatically selects Mesa software rendering; set `KOVA_SOFTWARE_RENDER=0` in
-the environment to override that. If VirtualBox's VMSVGA controller still cannot
+the environment to override that, or toggle software rendering in the KOVA
+Settings panel (`Super+Comma`). If VirtualBox's VMSVGA controller still cannot
 create a DRM/KMS device, set **Graphics Controller** to **VBoxSVGA** and disable
 **3D Acceleration**, then reboot. A root recovery shell is available on TTY2.
 
@@ -268,12 +309,13 @@ create a DRM/KMS device, set **Graphics Controller** to **VBoxSVGA** and disable
 2. On the live desktop open the KOVA drawer (`Super+Space`) and click
    **INSTALL**, or open a terminal and run `kova-install` (it elevates through
    sudo).
-3. Pick a target disk, confirm, and let the installer partition, format
-   (GPT + FAT32 ESP + ext4 root), install packages, create your user, and
-   install GRUB (UEFI or BIOS).
+3. Pick a target disk, confirm, choose timezone/locale/keymap/hostname, and let
+   the installer partition, format (GPT + FAT32 ESP + ext4 root), install
+   packages, create your user, install GRUB (UEFI or BIOS), and copy KOVA files
+   (including Helium). The installer log is saved to `/var/log/kova-install.log`.
 4. Reboot and log in through SDDM to **KOVA (Hyprland)**.
 
-The alpha installer erases the selected disk and does not yet handle Windows
+The KOVA installer erases the selected disk and does not yet handle Windows
 dual-boot or disk encryption.
 
 ### Test in QEMU
