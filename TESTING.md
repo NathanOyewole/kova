@@ -1,0 +1,80 @@
+# KOVA Testing Guide
+
+One ISO must be validated on both constrained and high-end hardware. Keep the
+same downloaded ISO and create separate VMs instead of rebuilding the image.
+
+## Test matrix
+
+| Profile | VM settings | Goal |
+| :--- | :--- | :--- |
+| Eco VM | 2 GB RAM, 2 CPUs, 32 GB disk, VBoxSVGA, 3D off | Live boot, software renderer, low-memory shell |
+| Target VM | 4–8 GB RAM, 2–4 CPUs, 32 GB disk | Full installer + installed desktop |
+| High-end VM | 8–16 GB RAM, 4–8 CPUs, 64 GB disk, 3D on if stable | Scale-up shell, effects, multi-window workflow |
+
+VirtualBox does not emulate Wi-Fi or Bluetooth adapters. Validate networking
+with NAT/ethernet and validate Wi-Fi/Bluetooth UI states on real hardware or by
+checking graceful "no hardware" fallbacks.
+
+## Pre-flight
+
+- Host has at least **8 GB free disk** while testing (the VM disk grows as
+  packages download/install) and enough free RAM for the selected VM.
+- Use **VBoxSVGA** with 3D off if VMSVGA cannot create `/dev/dri/card*`.
+- Right Ctrl + Fn + F2 enters TTY2 if the desktop fails; root password is blank
+  on the live ISO.
+
+## Live ISO checklist
+
+- [ ] Boot reaches the KOVA branding/GRUB menu and live session.
+- [ ] TTY1 auto-logs in as `kova`; Hyprland starts or falls back to a usable shell.
+- [ ] `Super+Space` opens and closes the command drawer.
+- [ ] Bar clock, workspace pills, memory/CPU strip update.
+- [ ] Workspace switching works from bar pills and drawer (Hyprland and Niri).
+- [ ] Quick actions: audio mute toggle, night shift, power profile reflect state.
+- [ ] Connectivity card shows Wi-Fi/Bluetooth status with graceful empty states.
+- [ ] Launcher opens (`Super+D`), searches apps, launches kitty/Helium/Firefox.
+- [ ] Settings panel opens and shows version, profile, update channel, browsers.
+- [ ] Screenshot (`Print`) saves to `~/Pictures/Screenshots` and shows a toast.
+- [ ] Lock screen (`Super+L`) locks and unlocks with the live password.
+- [ ] `kova doctor`, `kova status`, `kova profile status`, `kova report` run.
+- [ ] `kova check-update` handles missing token/offline network gracefully.
+- [ ] Helium launches as default browser; Firefox launches as secondary.
+- [ ] Terminal, file manager, image viewer, archive manager, calculator work.
+- [ ] Clipboard history (`Super+Shift+V`) works after copying text.
+- [ ] `kova-install` preflight detects disk, network, UEFI/BIOS, memory.
+- [ ] Installer completes without host disk/memory pause; log is readable.
+
+## Installed system checklist
+
+- [ ] Reboot lands on SDDM with **KOVA (Hyprland)** as default session.
+- [ ] Log in as created user; `~/.config` seeded with KOVA defaults.
+- [ ] `fastfetch`/welcome or shell MOTD shows KOVA identity.
+- [ ] Hyprland session works; Niri session works as alternate.
+- [ ] `kova update --kova-only` reports up to date or updates cleanly.
+- [ ] `kova update --system-only` upgrades packages.
+- [ ] `kova profile set eco|balanced|performance` persists and applies on next login.
+- [ ] `kova channel stable|main-latest` persists update channel selection.
+- [ ] `kova doctor --fix` reports/fixes common config issues.
+- [ ] Helium is default HTTP/HTTPS handler; Firefox is secondary.
+- [ ] Screenshot, clipboard, lock, launcher, settings work after reboot.
+- [ ] ZRAM is active and sized according to RAM profile.
+- [ ] `paccache.timer`, fstrim, NetworkManager, Bluetooth, SDDM enabled.
+- [ ] Installer log and package cache are cleaned after install.
+
+## Failure handling
+
+- Capture `kova report` output and `journalctl -b -p err` when a step fails.
+- If Hyprland refuses to start, test Niri from SDDM or run
+  `KOVA_SOFTWARE_RENDER=1 kova-session hyprland` from a TTY.
+- Do not cut a stable tag until a fresh VM passes live boot, install, reboot,
+  Hyprland, Niri, and update checks.
+
+## Known limitations for the first stable release
+
+- VirtualBox host resources and VMSVGA can prevent DRM/KMS; use VBoxSVGA.
+- VirtualBox has no Wi-Fi/Bluetooth emulation.
+- Helium upstream is still labelled beta; Firefox is installed as fallback.
+- Disk encryption and Windows dual-boot are not part of the first stable
+  installer; ext4 root is the supported filesystem.
+- Private GitHub release updates need a token, `gh auth login`, or a custom
+  `manifest_url`; the rolling `main-latest` channel is for KOVA-layer updates.
