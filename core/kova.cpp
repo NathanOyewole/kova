@@ -8,6 +8,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/types.h>
 #include <sys/utsname.h>
@@ -210,8 +211,9 @@ std::string rooted(const std::string &path) {
   return root + "/" + path;
 }
 
-std::string configValue(const std::string &key) {
-  std::ifstream file(rooted("/etc/kova/update.conf"));
+bool parseConfigValue(const std::string &path, const std::string &key,
+                      std::string &out) {
+  std::ifstream file(path);
   std::string line;
   while (std::getline(file, line)) {
     line = trim(line);
@@ -227,9 +229,59 @@ std::string configValue(const std::string &key) {
         ((value.front() == '"' && value.back() == '"') ||
          (value.front() == '\'' && value.back() == '\'')))
       value = value.substr(1, value.size() - 2);
-    return value;
+    out = value;
+    return true;
   }
+  return false;
+}
+
+std::string configValue(const std::string &key) {
+  const char *home = std::getenv("HOME");
+  if (home && *home) {
+    std::string value;
+    if (parseConfigValue(std::string(home) + "/.config/kova/update.conf", key,
+                         value))
+      return value;
+  }
+  std::string value;
+  if (parseConfigValue(rooted("/etc/kova/update.conf"), key, value))
+    return value;
   return "";
+}
+
+std::string userConfigPath(const std::string &name) {
+  const char *home = std::getenv("HOME");
+  if (!home || !*home)
+    return "";
+  return (fs::path(home) / ".config" / "kova" / name).string();
+}
+
+bool setUserConfigKey(const std::string &key, const std::string &value) {
+  const std::string path = userConfigPath("update.conf");
+  if (path.empty())
+    return false;
+  std::vector<std::string> lines;
+  {
+    std::ifstream in(path);
+    std::string line;
+    while (std::getline(in, line)) {
+      const std::string trimmed = trim(line);
+      if (trimmed.rfind(key + "=", 0) == 0)
+        continue;
+      lines.push_back(line);
+    }
+  }
+  if (!value.empty())
+    lines.push_back(key + "=" + value);
+  std::error_code ec;
+  fs::create_directories(fs::path(path).parent_path(), ec);
+  std::ofstream out(path);
+  if (!out)
+    return false;
+  for (const auto &line : lines)
+    out << line << "\n";
+  chmod(path.c_str(), 0600);
+  return true;
 }
 
 std::string envOrEmpty(const char *name) {
@@ -366,6 +418,139 @@ int setProfile(const std::string &value) {
   out << value << "\n";
   step("Profile set to " + value +
        ". Sign out and back in (or restart kova-telemetry) to apply it.");
+  return 0;
+}
+
+int printChannel() {
+  const std::string tag = trim(configValue("release_tag"));
+  const std::string manifest = trim(configValue("manifest_url"));
+  std::cout << LIME << BOLD << "KOVA // UPDATE CHANNEL" << RESET << "\n";
+  printDivider();
+  if (!manifest.empty()) {
+    std::cout << WHITE << "CHANNEL : " << RESET << "custom manifest\n";
+    std::cout << WHITE << "MANIFEST: " << RESET << manifest << "\n";
+  } else if (tag.empty() || tag == "stable") {
+    std::cout << WHITE << "CHANNEL : " << RESET << "stable (latest GitHub release)\n";
+  } else {
+    std::cout << WHITE << "CHANNEL : " << RESET << tag << "\n";
+  }
+  printDivider();
+  std::cout << MUTED
+            << "Set with: kova channel stable|main-latest" << RESET << "\n";
+  return 0;
+}
+
+int setChannel(const std::string &channel) {
+  std::string value;
+  if (channel == "stable" || channel == "release") {
+    value = "";
+  } else if (channel == "main-latest" || channel == "main") {
+    value = "main-latest";
+  } else {
+    warn("unknown channel '" + channel +
+         "' (expected stable or main-latest)");
+    return 1;
+  }
+  if (!setUserConfigKey("release_tag", value)) {
+    warn("could not write user update configuration");
+    return 1;
+  }
+  step(value.empty() ? "Update channel set to stable releases."
+                     : "Update channel set to main-latest rolling builds.");
+  return 0;
+}
+
+std::string githubToken();
+void printDoctor();
+
+void printReport() {
+  std::cout << LIME << BOLD << "KOVA // DIAGNOSTIC REPORT" << RESET << "\n";
+  printDivider();
+  std::cout << WHITE << "DISTRO  : " << RESET << readOsPrettyName() << "\n";
+  std::cout << WHITE << "VERSION : " << RESET << installedKovaVersion() << "\n";
+  struct utsname uts {};
+  if (uname(&uts) == 0)
+    std::cout << WHITE << "KERNEL  : " << RESET << uts.release << "\n";
+  for (const char *name : {"XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE",
+                           "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
+                           "NIRI_SOCKET", "KOVA_PROFILE"}) {
+    const std::string value = envOrEmpty(name);
+    if (!value.empty())
+      std::cout << WHITE << name << " : " << RESET << value << "\n";
+  }
+  const ProfileInfo profile = detectProfile();
+  std::cout << WHITE << "PROFILE : " << RESET << profile.profile << " ("
+            << profile.reason << ", " << profile.source << ")\n";
+  std::cout << WHITE << "CHANNEL : " << RESET
+            << (trim(configValue("release_tag")).empty()
+                    ? "stable"
+                    : trim(configValue("release_tag")))
+            << "\n";
+  std::cout << WHITE << "TOKEN   : " << RESET
+            << (githubToken().empty() ? "not configured" : "configured")
+            << "\n";
+  printDivider();
+  printDoctor();
+
+  std::string failed;
+  if (hasCommand("systemctl") &&
+      runCapture({"systemctl", "--failed", "--no-legend", "--plain"},
+                 failed)) {
+    failed = trim(failed);
+    if (!failed.empty()) {
+      std::cout << WARN << BOLD << "FAILED SYSTEMD UNITS" << RESET << "\n";
+      std::cout << failed << "\n";
+      printDivider();
+    }
+  }
+}
+
+int printLogs() {
+  if (!hasCommand("journalctl")) {
+    warn("journalctl is not installed");
+    return 1;
+  }
+  return runCommand(
+      {"journalctl", "-b", "-p", "err", "--no-pager", "-n", "60"});
+}
+
+int applyDoctorFixes() {
+  int fixed = 0;
+  const std::string userDir = userConfigPath("update.conf");
+  if (!userDir.empty()) {
+    std::error_code ec;
+    fs::create_directories(fs::path(userDir).parent_path(), ec);
+  }
+  const std::string home = envOrEmpty("HOME");
+  if (!home.empty()) {
+    std::error_code ec;
+    fs::create_directories(fs::path(home) / "Pictures" / "Screenshots", ec);
+    fs::create_directories(fs::path(home) / ".config" / "kova", ec);
+  }
+
+  const std::string sysConf = rooted("/etc/kova/update.conf");
+  if (!fs::exists(sysConf)) {
+    const std::string seed = rooted("/usr/share/kova/branding/update.conf");
+    if (fs::exists(seed) &&
+        runCommand(privileged({"install", "-Dm644", seed, sysConf})) == 0)
+      ++fixed;
+  } else {
+    struct stat st {};
+    if (stat(sysConf.c_str(), &st) == 0 && (st.st_mode & 077) != 0 &&
+        !trim(configValue("github_token")).empty() &&
+        runCommand(privileged({"chmod", "600", sysConf})) == 0)
+      ++fixed;
+  }
+
+  const std::string zram = rooted("/etc/systemd/zram-generator.conf");
+  const std::string zramText = readFile(zram);
+  if (zramText.find("zram-size = ram\n") != std::string::npos) {
+    if (runCommand(privileged(
+            {"sed", "-i", "s/^zram-size = ram$/zram-size = min(ram, 8192)/",
+             zram})) == 0)
+      ++fixed;
+  }
+  step("Doctor applied " + std::to_string(fixed) + " fix(es).");
   return 0;
 }
 
@@ -859,6 +1044,12 @@ void printHelp() {
             << "             Check KOVA runtime, desktop, and package health\n"
             << "  " << LIME << "profile" << RESET
             << "            Show/choose adaptive hardware profile\n"
+            << "  " << LIME << "channel" << RESET
+            << "            Show/choose stable or main-latest update channel\n"
+            << "  " << LIME << "report" << RESET
+            << "             Collect system, profile, and update diagnostics\n"
+            << "  " << LIME << "logs" << RESET
+            << "               Show recent boot errors from journalctl\n"
             << "  " << LIME << "sync" << RESET
             << "               Pull & recompile KOVA from a local git checkout\n"
             << "  " << LIME << "drawer" << RESET
@@ -1196,7 +1387,7 @@ int main(int argc, char *argv[]) {
     op = "-Syu";
   else if (op == "check-update" || op == "check_update")
     op = "check-update";
-  else if (op == "clean")
+  else if (op == "clean-cache")
     op = "-Scc";
 
   const char *homeEnv = std::getenv("HOME");
@@ -1309,17 +1500,38 @@ int main(int argc, char *argv[]) {
     return rc == 2 ? 1 : rc;
   }
 
-  if (op == "-Scc" || op == "clean-cache") {
-    step("Pruning old package caches...");
+  if (op == "clean" || op == "-Scc") {
+    step("Pruning old package caches and journal logs...");
     int rc = 1;
     if (hasCommand("paccache")) {
       rc = runCommand(privileged({"paccache", "-rk1"}));
     } else {
       rc = runCommand(privileged({"pacman", "-Sc", "--noconfirm"}));
     }
+    if (hasCommand("journalctl")) {
+      const int jrc = runCommand(privileged(
+          {"journalctl", "--vacuum-size=200M", "--vacuum-time=14d"}));
+      if (rc == 0)
+        rc = jrc;
+    }
     if (rc == 0)
       step("Storage cleanup complete.");
     return rc;
+  }
+
+  if (op == "channel") {
+    if (args.size() < 3 || args[2] == "status" || args[2] == "show")
+      return printChannel();
+    return setChannel(args[2]);
+  }
+
+  if (op == "report") {
+    printReport();
+    return 0;
+  }
+
+  if (op == "logs") {
+    return printLogs();
   }
 
   if (op == "sync") {
@@ -1349,6 +1561,8 @@ int main(int argc, char *argv[]) {
 
   if (op == "doctor" || op == "check") {
     printDoctor();
+    if (std::find(args.begin() + 2, args.end(), "--fix") != args.end())
+      return applyDoctorFixes();
     return 0;
   }
 
