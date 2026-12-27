@@ -73,6 +73,12 @@ test -x "$TMP/root/usr/local/bin/kova-session" \
     || fail "bundled kova-session missing"
 test -x "$TMP/root/usr/local/bin/kova-install" \
     || fail "bundled kova-install missing"
+test -x "$TMP/root/usr/local/bin/kova-install-helium" \
+    || fail "bundled kova-install-helium missing"
+test -f "$TMP/root/etc/xdg/mimeapps.list" \
+    || fail "bundled mimeapps.list missing"
+test -f "$TMP/root/etc/skel/.zshrc" \
+    || fail "bundled skel zshrc missing"
 python3 - "$REPO_DIR/dist/latest.json" "$VERSION" <<'PY'
 import json, sys
 manifest = json.load(open(sys.argv[1]))

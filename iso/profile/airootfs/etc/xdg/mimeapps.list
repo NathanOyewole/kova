@@ -1,0 +1,20 @@
+[Default Applications]
+x-scheme-handler/http=helium.desktop
+x-scheme-handler/https=helium.desktop
+text/html=helium.desktop
+application/xhtml+xml=helium.desktop
+inode/directory=thunar.desktop
+image/png=imv.desktop
+image/jpeg=imv.desktop
+image/webp=imv.desktop
+application/zip=xarchiver.desktop
+application/x-7z-compressed=xarchiver.desktop
+application/x-tar=xarchiver.desktop
+
+[Added Associations]
+x-scheme-handler/http=helium.desktop;firefox.desktop;
+x-scheme-handler/https=helium.desktop;firefox.desktop;
+text/html=helium.desktop;firefox.desktop;
+inode/directory=thunar.desktop;
+image/png=imv.desktop;
+image/jpeg=imv.desktop;

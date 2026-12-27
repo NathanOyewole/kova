@@ -76,6 +76,19 @@ install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$AIROOT/usr/local/bin/kova-s
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$AIROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$AIROOT/usr/local/bin/kova-install"
 install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$AIROOT/usr/local/bin/kova-screenshot"
+install -Dm755 "$REPO_DIR/scripts/install-helium.sh" "$AIROOT/usr/local/bin/kova-install-helium"
+install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$AIROOT/etc/xdg/mimeapps.list"
+install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" "$AIROOT/etc/skel/.zshrc"
+
+# Install the pinned Helium browser into the live image so it is the default
+# browser out of the box. Set KOVA_SKIP_HELIUM=1 for offline local builds.
+if [ "${KOVA_SKIP_HELIUM:-0}" != "1" ]; then
+    echo "[KOVA] Installing Helium into live image..."
+    KOVA_HELIUM_CACHE="${KOVA_HELIUM_CACHE:-$CACHE_DIR/helium-cache}" \
+        "$AIROOT/usr/local/bin/kova-install-helium" "$AIROOT"
+else
+    echo "[KOVA] Skipping Helium install (KOVA_SKIP_HELIUM=1)."
+fi
 
 echo "[KOVA] Building ISO with mkarchiso..."
 sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$STAGE_DIR"

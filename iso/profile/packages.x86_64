@@ -80,3 +80,26 @@ nano
 man-db
 man-pages
 which
+
+# KOVA desktop apps, browser dependencies, and lean tools
+firefox
+gtk3
+hicolor-icon-theme
+libcups
+libpulse
+libva
+libxss
+nss
+libsecret
+xdg-utils
+xdg-user-dirs
+thunar
+tumbler
+xarchiver
+imv
+gnome-calculator
+mousepad
+cliphist
+fuzzel
+wlsunset
+desktop-file-utils

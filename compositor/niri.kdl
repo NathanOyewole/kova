@@ -40,6 +40,7 @@ layout {
 // Autostart KOVA Quickshell & Wayland Environment
 spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE"
 spawn-at-startup "/usr/lib/hyprpolkitagent/hyprpolkitagent"
+spawn-at-startup "sh" "-c" "wl-paste --watch cliphist store >/dev/null 2>&1 &"
 spawn-at-startup "qs" "-p" "/usr/share/kova/shell"
 
 prefer-no-csd
@@ -56,6 +57,7 @@ binds {
     Mod+D      { spawn "qs" "ipc" "call" "kova" "toggleLauncher"; }
     Mod+L      { spawn "qs" "ipc" "call" "kova" "lock"; }
     Mod+Comma  { spawn "qs" "ipc" "call" "kova" "toggleSettings"; }
+    Mod+Shift+V { spawn "sh" "-c" "cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"; }
     Print      { spawn "kova-screenshot"; }
 
     Mod+Q { close-window; }

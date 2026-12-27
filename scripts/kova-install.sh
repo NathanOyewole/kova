@@ -104,6 +104,7 @@ for g in video audio input seat storage bluetooth; do
 done
 arch-chroot /mnt useradd -m -G "$GROUPS" -s /bin/zsh "$USERNAME"
 arch-chroot /mnt passwd "$USERNAME"
+arch-chroot /mnt runuser -u "$USERNAME" -- xdg-user-dirs-update >/dev/null 2>&1 || warn "xdg-user-dirs-update skipped"
 
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /mnt/etc/sudoers
 

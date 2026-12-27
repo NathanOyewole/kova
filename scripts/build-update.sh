@@ -25,6 +25,7 @@ mkdir -p \
     "$ROOT/etc/skel/.config/hypr" \
     "$ROOT/etc/skel/.config/niri" \
     "$ROOT/etc/skel/.config/kitty" \
+    "$ROOT/etc/xdg" \
     "$ROOT/usr/share/wayland-sessions" \
     "$ROOT/usr/share/applications" \
     "$ROOT/etc/bluetooth" \
@@ -57,6 +58,9 @@ install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$ROOT/usr/local/bin/kova-ses
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$ROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$ROOT/usr/local/bin/kova-install"
 install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$ROOT/usr/local/bin/kova-screenshot"
+install -Dm755 "$REPO_DIR/scripts/install-helium.sh" "$ROOT/usr/local/bin/kova-install-helium"
+install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$ROOT/etc/xdg/mimeapps.list"
+install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" "$ROOT/etc/skel/.zshrc"
 
 install -Dm644 "$REPO_DIR/branding/bluetooth-main.conf" "$ROOT/etc/bluetooth/main.conf"
 install -Dm644 "$REPO_DIR/branding/kova-radio-init.service" \

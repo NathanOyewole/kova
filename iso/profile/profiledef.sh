@@ -21,5 +21,6 @@ file_permissions=(
   ["/usr/local/bin/kova-install"]="0:0:755"
   ["/usr/local/bin/kova-postinstall"]="0:0:755"
   ["/usr/local/bin/kova-screenshot"]="0:0:755"
+  ["/usr/local/bin/kova-install-helium"]="0:0:755"
   ["/usr/libexec/kova/kova-telemetry"]="0:0:755"
 )

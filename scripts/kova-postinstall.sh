@@ -40,7 +40,15 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/local/bin/kova-install"
     copy_item "usr/local/bin/kova-postinstall"
     copy_item "usr/local/bin/kova-screenshot"
+    copy_item "usr/local/bin/kova-install-helium"
     copy_item "etc/skel/.config"
+    copy_item "etc/skel/.zshrc"
+    copy_item "etc/xdg/mimeapps.list"
+    copy_item "opt/helium-browser-bin"
+    copy_item "usr/bin/helium-browser"
+    copy_item "usr/share/applications/helium.desktop"
+    copy_item "usr/share/icons/hicolor/256x256/apps/helium-browser.png"
+    copy_item "usr/share/pixmaps/helium-browser.png"
     copy_item "etc/sddm.conf.d/10-kova.conf"
     copy_item "etc/systemd/zram-generator.conf"
     copy_item "etc/sysctl.d/99-kova-mem.conf"
@@ -53,6 +61,14 @@ BRAND_SRC="/usr/share/kova/branding"
 if [ ! -d "$BRAND_SRC" ]; then
     echo "kova-postinstall: missing $BRAND_SRC" >&2
     exit 1
+fi
+
+if [ ! -x "$TARGET/opt/helium-browser-bin/helium-wrapper" ] \
+    && [ -x "$TARGET/usr/local/bin/kova-install-helium" ]; then
+    say "Ensuring Helium browser is installed..."
+    KOVA_HELIUM_CACHE="${KOVA_HELIUM_CACHE:-$TARGET/var/cache/kova}" \
+        "$TARGET/usr/local/bin/kova-install-helium" "$TARGET" \
+        || say "Helium install failed; Firefox remains available as fallback."
 fi
 
 say "Writing KOVA branding..."
