@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import "../theme"
 import "../core"
@@ -20,7 +19,7 @@ PanelWindow {
     color: "transparent"
     BackgroundEffect.blurRegion: barCard.blurRegion
 
-    readonly property int activeWs: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property int activeWs: Compositor.activeWorkspace
 
     KovaPanel {
         id: barCard
@@ -137,7 +136,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Hyprland.dispatch("workspace " + wsPill.wsId)
+                            onClicked: Compositor.switchWorkspace(wsPill.wsId)
                         }
                     }
                 }

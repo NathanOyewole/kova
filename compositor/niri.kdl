@@ -53,23 +53,21 @@ window-rule {
 binds {
     Mod+Return { spawn "kitty" "-c" "/usr/share/kova/compositor/kitty.conf"; }
     Mod+Space  { spawn "qs" "ipc" "call" "kova" "toggleDrawer"; }
-    Mod+Escape { spawn "qs" "ipc" "call" "kova" "lock"; }
+    Mod+D      { spawn "qs" "ipc" "call" "kova" "toggleLauncher"; }
+    Mod+L      { spawn "qs" "ipc" "call" "kova" "lock"; }
+    Mod+Comma  { spawn "qs" "ipc" "call" "kova" "toggleSettings"; }
+    Print      { spawn "kova-screenshot"; }
 
     Mod+Q { close-window; }
     Mod+M { quit; }
     Mod+F { maximize-column; }
     Mod+V { toggle-window-floating; }
 
-    // Scrollable Column Navigation
+    // Scrollable Column Navigation (matches hyprland.conf)
     Mod+Left  { focus-column-left; }
     Mod+Right { focus-column-right; }
     Mod+Up    { focus-window-up; }
     Mod+Down  { focus-window-down; }
-
-    Mod+H { focus-column-left; }
-    Mod+J { focus-window-down; }
-    Mod+K { focus-window-up; }
-    Mod+L { focus-column-right; }
 
     Mod+R { switch-preset-column-width; }
 

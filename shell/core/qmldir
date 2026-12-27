@@ -1,2 +1,4 @@
 module core
 singleton KovaState 1.0 State.qml
+singleton Compositor 1.0 Compositor.qml
+singleton Compositor 1.0 Compositor.qml

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Hyprland
 import "../theme"
+import "../core"
 import "../components"
 
 KovaPanel {
@@ -11,15 +11,10 @@ KovaPanel {
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
 
     readonly property var slotNames: ["TERMINAL", "DEVELOPMENT", "BROWSER", "RESEARCH", "SYSTEM"]
-    readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property int activeId: Compositor.activeWorkspace
 
     function hasWindows(wsId) {
-        const list = Hyprland.workspaces.values
-        for (let i = 0; i < list.length; i++) {
-            if (list[i].id === wsId)
-                return true
-        }
-        return false
+        return Compositor.occupiedWorkspaces[wsId] === true
     }
 
     ColumnLayout {
@@ -65,6 +60,7 @@ KovaPanel {
 
             Rectangle {
                 id: row
+                required property int index
                 readonly property int wsId: index + 1
                 readonly property bool isActive: root.activeId === wsId
                 readonly property bool isOccupied: root.hasWindows(wsId)
@@ -129,7 +125,7 @@ KovaPanel {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Hyprland.dispatch("workspace " + row.wsId)
+                    onClicked: Compositor.switchWorkspace(row.wsId)
                 }
             }
         }
