@@ -45,11 +45,13 @@ if [ "$TARGET" != "/" ]; then
     copy_item "etc/skel/.config"
     copy_item "etc/skel/.zshrc"
     copy_item "etc/xdg/mimeapps.list"
-    copy_item "opt/helium-browser-bin"
-    copy_item "usr/bin/helium-browser"
-    copy_item "usr/share/applications/helium.desktop"
-    copy_item "usr/share/icons/hicolor/256x256/apps/helium-browser.png"
-    copy_item "usr/share/pixmaps/helium-browser.png"
+    if [ ! -x "$TARGET/opt/helium-browser-bin/helium-wrapper" ]; then
+        copy_item "opt/helium-browser-bin"
+        copy_item "usr/bin/helium-browser"
+        copy_item "usr/share/applications/helium.desktop"
+        copy_item "usr/share/icons/hicolor/256x256/apps/helium-browser.png"
+        copy_item "usr/share/pixmaps/helium-browser.png"
+    fi
     copy_item "etc/sddm.conf.d/10-kova.conf"
     copy_item "etc/systemd/zram-generator.conf"
     copy_item "etc/sysctl.d/99-kova-mem.conf"

@@ -1,18 +1,28 @@
+# KOVA installed system packages.
+# This list must be a subset of iso/profile/packages.x86_64 because the default
+# installer clones the live root offline. scripts/check.sh enforces that.
 base
 linux
-linux-firmware
+# Split firmware: common Wi-Fi/Bluetooth and AMD/Intel desktop GPUs. Extra
+# firmware (NVIDIA nouveau, obscure vendor sets) can be installed later with
+# `sudo pacman -S linux-firmware`.
+linux-firmware-intel
+linux-firmware-atheros
+linux-firmware-realtek
+linux-firmware-broadcom
+linux-firmware-mediatek
+linux-firmware-amdgpu
+linux-firmware-radeon
+linux-firmware-amd
 mkinitcpio
 intel-ucode
 amd-ucode
 grub
 efibootmgr
 dosfstools
-btrfs-progs
 e2fsprogs
-parted
 gptfdisk
 sudo
-git
 curl
 zsh
 networkmanager
@@ -25,14 +35,14 @@ pacman-contrib
 polkit
 seatd
 pam
+
+# KOVA desktop stack
 hyprland
 hyprsunset
 niri
 quickshell
 kitty
 mesa
-vulkan-intel
-vulkan-radeon
 pipewire
 pipewire-pulse
 wireplumber
@@ -43,23 +53,17 @@ hyprpolkitagent
 qt6-wayland
 inter-font
 ttf-jetbrains-mono
-ttf-liberation
 noto-fonts-emoji
 grim
 slurp
 wl-clipboard
 playerctl
 brightnessctl
-alsa-utils
-pavucontrol
 power-profiles-daemon
 sddm
 sof-firmware
 less
 nano
-vim
-man-db
-man-pages
 which
 
 # KOVA desktop apps, browser dependencies, and lean tools
@@ -78,7 +82,7 @@ thunar
 tumbler
 xarchiver
 imv
-gnome-calculator
+galculator
 mousepad
 cliphist
 fuzzel

@@ -1,34 +1,28 @@
-# KOVA live environment
+# KOVA live environment.
+# Keep every package from branding/packages-installed.txt here so the default
+# offline installer can clone the live root with no package downloads. The
+# extra entries below are live/ISO-only and are removed from the target during
+# install.
 base
 linux
-# Split firmware: keep Wi-Fi/Bluetooth for common vendors and desktop GPUs.
-# The full linux-firmware meta package is installed on disk by kova-install.
-# Add linux-firmware-nvidia (~104 MB) here if NVIDIA nouveau live boot is needed.
+# Split firmware: common Wi-Fi/Bluetooth and AMD/Intel desktop GPUs.
 linux-firmware-intel
 linux-firmware-atheros
 linux-firmware-realtek
 linux-firmware-broadcom
 linux-firmware-mediatek
-linux-firmware-ti
-linux-firmware-other
 linux-firmware-amdgpu
 linux-firmware-radeon
 linux-firmware-amd
-linux-firmware-cirrus
 mkinitcpio
-mkinitcpio-archiso
 intel-ucode
 amd-ucode
-arch-install-scripts
-syslinux
+grub
 efibootmgr
 dosfstools
-btrfs-progs
 e2fsprogs
-parted
 gptfdisk
 sudo
-git
 curl
 zsh
 networkmanager
@@ -49,8 +43,6 @@ niri
 quickshell
 kitty
 mesa
-vulkan-intel
-vulkan-radeon
 pipewire
 pipewire-pulse
 wireplumber
@@ -61,24 +53,17 @@ hyprpolkitagent
 qt6-wayland
 inter-font
 ttf-jetbrains-mono
-ttf-liberation
 noto-fonts-emoji
 grim
 slurp
 wl-clipboard
 playerctl
 brightnessctl
-alsa-utils
-pavucontrol
 power-profiles-daemon
 sddm
-
-# Audio firmware & live utilities
 sof-firmware
 less
 nano
-man-db
-man-pages
 which
 
 # KOVA desktop apps, browser dependencies, and lean tools
@@ -97,9 +82,15 @@ thunar
 tumbler
 xarchiver
 imv
-gnome-calculator
+galculator
 mousepad
 cliphist
 fuzzel
 wlsunset
 desktop-file-utils
+
+# Live/ISO-only tooling (removed from the installed target during offline clone)
+arch-install-scripts
+mkinitcpio-archiso
+syslinux
+rsync

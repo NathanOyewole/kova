@@ -104,7 +104,7 @@ kova search <term>          # pacman -Ss / yay -Ss
 kova update                 # Arch package upgrade + latest KOVA platform release
 kova check-update           # check whether a newer KOVA release is available
 kova clean                  # prune old package caches and vacuum journal logs
-kova sync                   # pull + recompile from a local git checkout
+kova sync                   # pull + recompile from a local git checkout (install git first)
 kova drawer                 # toggle the KOVA command drawer
 kova lock                   # lock the KOVA session
 ```
@@ -138,8 +138,12 @@ Override with `kova profile set eco|balanced|performance` (stored in
   official Arch repositories is installed as the secondary browser; the Settings
   panel can switch the default association.
 - Lean applications: Thunar (files), tumbler (thumbnails), xarchiver (archives),
-  imv (images), gnome-calculator, mousepad (editor), cliphist + fuzzel (clipboard
-  history picker), and wlsunset (night light for Niri).
+  imv (images), galculator, mousepad (editor), cliphist + fuzzel (clipboard
+  history picker), and wlsunset (night light for Niri). Extras such as `git`,
+  `vim`, `man-db`, and console audio mixers are intentionally left out of the
+  default image to keep the ISO and installed footprint small; install them on
+  demand with `kova install <pkg>` (for example `sudo pacman -S git` before
+  `kova sync`).
 - Keybinds shared by Hyprland and Niri: `Super+Space` command drawer, `Super+D`
   app launcher, `Super+Comma` settings, `Super+Return` terminal, `Super+L` lock,
   `Super+Shift+V` clipboard history, `Print` region screenshot, and `Super+1..5`
@@ -155,8 +159,8 @@ Override with `kova profile set eco|balanced|performance` (stored in
 4. Restart Quickshell or sign out/in to load the updated shell.
 
 Useful flags: `--system-only`, `--kova-only`, `--force`. If no release channel
-is reachable and a local KOVA git checkout exists (`~/kova` or `$KOVA_REPO`),
-`kova update` falls back to pulling and rebuilding it.
+is reachable, `git` is installed, and a local KOVA git checkout exists (`~/kova`
+or `$KOVA_REPO`), `kova update` falls back to pulling and rebuilding it.
 
 ### Update channel configuration
 
@@ -215,29 +219,43 @@ cd kova
 ./scripts/build-iso.sh        # → iso/out/kova-<version>-x86_64.iso
 ```
 
-### ISO size and compression
+### ISO size, footprint, and offline install
 
 The live image is an EROFS image compressed with LZMA level 9 and an 8 MiB
 dictionary (`-zlzma,level=9,dictsize=8388608 -E ztailpacking`). To keep
-downloads smaller, the live profile ships the firmware sets needed for
-Wi-Fi/Bluetooth and AMD/Intel desktop graphics, but leaves out optional
-server/embedded firmware and NVIDIA nouveau firmware
-(`linux-firmware-nvidia`, ~104 MB). The installed system still receives the
-full `linux-firmware` meta package from `branding/packages-installed.txt`. If
-you need NVIDIA live boot before installing, add `linux-firmware-nvidia` to
-`iso/profile/packages.x86_64`; that adds roughly 104 MB to the ISO. The live
-image also uses regular `ttf-jetbrains-mono` (the Nerd Font variant adds
-~224 MB for unused icon glyphs), omits the base Noto fonts (emoji support
-stays), omits `archinstall` (KOVA has its own installer), and omits `grub`/`vim`
-from the live image because GRUB is installed into the target system and
-`nano` is available live.
+downloads smaller, both the live and installed lists ship only the firmware
+sets needed for common Wi-Fi/Bluetooth adapters and AMD/Intel desktop graphics;
+the full `linux-firmware` meta package and optional NVIDIA nouveau firmware
+(`linux-firmware-nvidia`, ~104 MB) are not installed by default. Add
+`linux-firmware-nvidia` to `iso/profile/packages.x86_64` if NVIDIA live boot is
+needed before installing (that adds roughly 104 MB to the ISO), or install
+`linux-firmware` later for obscure hardware. The live image uses regular
+`ttf-jetbrains-mono` (the Nerd Font variant adds ~224 MB for unused icon
+glyphs), omits base Noto fonts (emoji support stays), omits `archinstall` (KOVA
+has its own installer), and omits development/man pages packages (`git`, `vim`,
+`man-db`, `man-pages`) and Vulkan drivers; `nano` is available live and extras
+can be installed later. `gnome-calculator` was replaced by `galculator`.
+
+The installer defaults to an **offline clone**: it copies the live KOVA root
+to the target disk with `rsync`, so the live ISO is the only download. No
+`pacstrap` package download is required, and the target pacman cache is left
+empty rather than retaining a second copy of every package. This also means
+`iso/profile/packages.x86_64` must remain a superset of
+`branding/packages-installed.txt`; the extra live-only packages
+(`arch-install-scripts`, `mkinitcpio-archiso`, `syslinux`, and `rsync`) are
+removed from the target during install, and `scripts/check.sh` enforces the
+manifest relationship. If the live root cannot be cloned, pass
+`kova-install --network` (or set `KOVA_INSTALL_MODE=network`) to fall back to
+`pacstrap` and Arch repositories.
 
 LZMA gives the smallest image of the EROFS compressors and is a good fit for
 release builds; Zstd (`-zzstd,level=15`) decompresses faster at boot but
-produces a larger ISO. Package trimming is the larger size win either way.
+produces a larger ISO. Package trimming and avoiding the duplicate target
+package cache are the largest footprint wins.
 
-The live profile also explicitly includes `syslinux` for the BIOS boot mode;
-the installed system still uses GRUB from `branding/packages-installed.txt`.
+The live profile also explicitly includes `syslinux` for the BIOS boot mode and
+`grub` so GRUB can be installed into an offline target; the live-only boot
+tooling is stripped from the installed system.
 
 ### Build with GitHub Actions
 
@@ -310,13 +328,17 @@ create a DRM/KMS device, set **Graphics Controller** to **VBoxSVGA** and disable
    **INSTALL**, or open a terminal and run `kova-install` (it elevates through
    sudo).
 3. Pick a target disk, confirm, choose timezone/locale/keymap/hostname, and let
-   the installer partition, format (GPT + FAT32 ESP + ext4 root), install
-   packages, create your user, install GRUB (UEFI or BIOS), and copy KOVA files
-   (including Helium). The installer log is saved to `/var/log/kova-install.log`.
+   the installer partition, format (GPT + FAT32 ESP + ext4 root), clone the
+   live KOVA system locally (offline, with no package downloads), remove
+   live-only tooling, create your user, install GRUB (UEFI or BIOS), and copy
+   KOVA files (including Helium). The installer log is saved to
+   `/var/log/kova-install.log`.
 4. Reboot and log in through SDDM to **KOVA (Hyprland)**.
 
 The KOVA installer erases the selected disk and does not yet handle Windows
-dual-boot or disk encryption.
+dual-boot or disk encryption. The default offline install needs no network; use
+`kova-install --network` only if you explicitly want a repository-based
+`pacstrap` install.
 
 ### Test in QEMU
 

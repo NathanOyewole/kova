@@ -17,8 +17,9 @@ checking graceful "no hardware" fallbacks.
 
 ## Pre-flight
 
-- Host has at least **8 GB free disk** while testing (the VM disk grows as
-  packages download/install) and enough free RAM for the selected VM.
+- Host has at least **8 GB free disk** while testing (the installed system
+  needs roughly 3.5 GB on disk; the default installer clones the live ISO root
+  and downloads no packages) and enough free RAM for the selected VM.
 - Use **VBoxSVGA** with 3D off if VMSVGA cannot create `/dev/dri/card*`.
 - Right Ctrl + Fn + F2 enters TTY2 if the desktop fails; root password is blank
   on the live ISO. The live `kova` user password is `kova` (used to unlock the
@@ -45,10 +46,14 @@ checking graceful "no hardware" fallbacks.
 - [ ] Helium launches as default browser; Firefox launches as secondary.
 - [ ] Terminal, file manager, image viewer, archive manager, calculator work.
 - [ ] Clipboard history (`Super+Shift+V`) works after copying text.
-- [ ] `kova-install` preflight reports firmware mode, memory, network route, and
-  rejects disks smaller than 8 GiB; timezone/locale/keymap/hostname prompts work.
-- [ ] Installer completes without host disk/memory pause; log is readable at
-  `/var/log/kova-install.log`.
+- [ ] `kova-install` preflight reports firmware mode, memory, and offline
+  install mode, rejects disks smaller than 8 GiB, and prompts for
+  timezone/locale/keymap/hostname.
+- [ ] Installer completes offline with no package downloads (test with network
+  disconnected or confirm the log has no `pacstrap`/mirror downloads), without
+  host disk/memory pause; log is readable at `/var/log/kova-install.log`.
+- [ ] Optional fallback: `kova-install --network` still downloads and installs
+  from Arch repositories.
 
 ## Installed system checklist
 
@@ -66,7 +71,11 @@ checking graceful "no hardware" fallbacks.
 - [ ] Screenshot, clipboard, lock, launcher, settings work after reboot.
 - [ ] ZRAM is active and sized according to RAM profile.
 - [ ] `paccache.timer`, fstrim, NetworkManager, Bluetooth, SDDM enabled.
-- [ ] Installer log and package cache are cleaned after install.
+- [ ] Installer log is present and `/var/cache/pacman/pkg` is empty after
+  install (no retained package cache); live-only packages are absent.
+- [ ] `git` is absent by default, `kova sync` gives an install hint, and the
+  zsh prompt still renders cleanly without git.
+- [ ] Split firmware is installed (no full `linux-firmware` meta package).
 
 ## Failure handling
 

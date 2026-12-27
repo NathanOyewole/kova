@@ -27,7 +27,7 @@ for constrained and high-end hardware.
   tool fallbacks.
 - **Lean desktop application set**: Helium default browser (pinned 0.23.4.1,
   SHA-256 verified installer at `/usr/local/bin/kova-install-helium`), Firefox
-  secondary browser, Thunar + tumbler, xarchiver, imv, gnome-calculator,
+  secondary browser, Thunar + tumbler, xarchiver, imv, galculator,
   mousepad, cliphist + fuzzel clipboard history (`Super+Shift+V`), wlsunset,
   desktop-file-utils, xdg-user-dirs, and global `mimeapps.list` defaults.
 - **Screenshot workflow**: `kova-screenshot` (`Print`) uses grim + slurp, saves
@@ -38,16 +38,30 @@ for constrained and high-end hardware.
   `kova logs`, `kova doctor --fix`, and expanded `kova clean` (paccache plus
   journal vacuum). User update-channel overrides live in
   `~/.config/kova/update.conf`.
-- **Local QA gate** (`scripts/check.sh`), `TESTING.md` matrix, and this
-  changelog.
+- **Local QA gate** (`scripts/check.sh`) with package-manifest sync and
+  offline-installer checks, `TESTING.md` matrix, and this changelog.
 
 ### Changed
 
 - Installer hardened with preflight checks (root, required commands, network
   route/DNS, firmware mode, memory, minimum disk size, mounted-partition guard),
   full logging to `/var/log/kova-install.log`, cleanup trap on failure, locale/
-  timezone/keymap/hostname prompts, `paccache` cleanup, service-enable warnings,
-  and post-copy validation of required runtime files.
+  timezone/keymap/hostname prompts, target package-cache cleanup, service-enable
+  warnings, and post-copy validation of required runtime files.
+- Default installer now performs an **offline clone** of the live KOVA root
+  (`rsync --one-file-system`), removing live-only packages (`arch-install-scripts`,
+  `mkinitcpio-archiso`, `syslinux`, `rsync`), verifying the target against
+  `branding/packages-installed.txt`, and clearing `/var/cache/pacman/pkg`. This
+  eliminates the second ~1.5 GiB package download and removes ~1.2 GiB of
+  retained package cache from installed systems. `kova-install --network`
+  keeps the repository-based `pacstrap` path as an explicit fallback.
+- Trimmed live and installed package manifests: ext4-only tooling (dropped
+  `btrfs-progs` and `parted`), dropped `git`, `vim`, `man-db`, `man-pages`,
+  `alsa-utils`, `pavucontrol`, `vulkan-intel`, `vulkan-radeon`, `ttf-liberation`,
+  and the full `linux-firmware` meta package; installed systems use the same
+  split Wi-Fi/Bluetooth/GPU firmware sets; replaced `gnome-calculator` with
+  `galculator`; added `grub` and `rsync` to the live manifest so offline installs
+  are self-contained.
 - Post-install now copies `.zshrc`, `mimeapps.list`, waypoint sessions, Helium
   payloads, and installs Helium into the target via the pinned installer when it
   was not already staged in the live image.
@@ -72,6 +86,10 @@ for constrained and high-end hardware.
   `kova drawer`, `kova lock`, and screenshot toasts reach the running shell.
 - Added explicit `xz` to the ISO workflow build dependencies for Helium archive
   extraction and kept the downloaded Helium cache between local builds.
+- Fixed installer sudo re-exec to preserve `KOVA_INSTALL_MODE` via `sudo env`,
+  switched partition table refresh from `partprobe` (parted) to `partx`
+  (util-linux), and avoided recopying the Helium payload during local-clone
+  post-install when it is already present.
 - Documented ext4 as the supported root filesystem for the first stable release
   (replacing an inaccurate Btrfs claim in the README).
 

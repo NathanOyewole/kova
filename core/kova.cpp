@@ -1143,6 +1143,10 @@ bool syncKovaCore(const std::string &repo) {
   }
 
   step("Synchronizing KOVA repository...");
+  if (!hasCommand("git")) {
+    warn("git not installed; install git with 'sudo pacman -S git' to sync from source");
+    return false;
+  }
   if (runCommand({"git", "-C", repo, "pull"}) != 0) {
     warn("git pull failed");
     return false;
