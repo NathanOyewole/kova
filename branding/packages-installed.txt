@@ -15,10 +15,12 @@ linux-firmware-amdgpu
 linux-firmware-radeon
 linux-firmware-amd
 mkinitcpio
+plymouth
 intel-ucode
 amd-ucode
 grub
 efibootmgr
+memtest86+
 dosfstools
 e2fsprogs
 gptfdisk

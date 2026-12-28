@@ -22,6 +22,8 @@ mkdir -p \
     "$AIROOT/usr/libexec/kova" \
     "$AIROOT/usr/local/bin" \
     "$AIROOT/usr/share/kova" \
+    "$AIROOT/usr/share/plymouth/themes" \
+    "$AIROOT/etc/plymouth" \
     "$AIROOT/etc/skel/.config/hypr" \
     "$AIROOT/etc/skel/.config/niri" \
     "$AIROOT/etc/skel/.config/kitty" \
@@ -47,6 +49,11 @@ cp -a "$REPO_DIR/compositor" "$AIROOT/usr/share/kova/compositor"
 cp -a "$REPO_DIR/branding" "$AIROOT/usr/share/kova/branding"
 cp "$REPO_DIR/branding/packages-installed.txt" \
    "$AIROOT/usr/share/kova/packages-installed.txt"
+rm -rf "$AIROOT/usr/share/plymouth/themes/kova"
+cp -a "$REPO_DIR/branding/boot/plymouth/kova" \
+    "$AIROOT/usr/share/plymouth/themes/kova"
+install -Dm644 "$REPO_DIR/branding/boot/plymouth/plymouthd.conf" \
+    "$AIROOT/etc/plymouth/plymouthd.conf"
 printf '%s\n' "$VERSION" > "$AIROOT/usr/share/kova/version"
 if [ -d "$REPO_DIR/licenses" ]; then
     cp -a "$REPO_DIR/licenses" "$AIROOT/usr/share/kova/licenses"

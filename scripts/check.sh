@@ -43,9 +43,14 @@ LIVE_ONLY="$(comm -23 \
 if [ "$LIVE_ONLY" != "$EXPECTED_LIVE_ONLY" ]; then
     fail "unexpected live-only packages (installer removes a fixed set): $LIVE_ONLY"
 fi
-for pkg in linux hyprland niri quickshell firefox kitty sddm grub mkinitcpio rsync; do
+for pkg in linux hyprland niri quickshell firefox kitty sddm grub mkinitcpio \
+    rsync plymouth memtest86+; do
     printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq "$pkg" \
         || fail "required live package missing: $pkg"
+done
+for pkg in plymouth memtest86+; do
+    printf '%s\n' "${INSTALLED_PKGS[@]}" | grep -Fxq "$pkg" \
+        || fail "required installed package missing: $pkg"
 done
 grep -Fq 'INSTALL_MODE="${KOVA_INSTALL_MODE:-local}"' scripts/kova-install.sh \
     || fail "installer default mode must be the offline local clone"
@@ -67,6 +72,237 @@ if command -v pacman >/dev/null 2>&1 \
         || fail "live package manifest contains packages unavailable in sync repos"
 fi
 pass "package manifests"
+
+echo "[KOVA] Checking brand assets and token parity..."
+for asset in \
+    branding/logo/kova-mark.svg \
+    branding/logo/kova-wordmark.svg \
+    branding/icons/kova.svg \
+    branding/wallpapers/default-dark/kova-dark.svg \
+    branding/wallpapers/default-dark/kova-dark.png \
+    branding/boot/syslinux/splash.svg \
+    branding/boot/syslinux/splash.png \
+    branding/boot/grub/kova/theme.txt \
+    branding/boot/grub/kova/background.png \
+    branding/boot/plymouth/plymouthd.conf \
+    branding/boot/plymouth/kova/kova.plymouth \
+    branding/boot/plymouth/kova/kova.script \
+    branding/boot/plymouth/kova/mark.png \
+    branding/boot/plymouth/kova/wordmark.png \
+    branding/boot/plymouth/kova/descriptor.png \
+    branding/boot/plymouth/kova/track.png \
+    branding/boot/plymouth/kova/progress.png \
+    branding/tokens/colors.json \
+    branding/README.md; do
+    [ -s "$asset" ] || fail "missing brand asset: $asset"
+done
+cmp -s branding/boot/syslinux/splash.png iso/profile/syslinux/splash.png \
+    || fail "iso/profile/syslinux/splash.png is out of sync with branding/boot/syslinux/splash.png"
+if command -v xmllint >/dev/null 2>&1; then
+    while IFS= read -r -d '' svg; do
+        xmllint --noout "$svg" || fail "invalid SVG/XML: $svg"
+    done < <(find branding -type f -name '*.svg' -print0)
+fi
+python3 - <<'PY'
+import json, re, struct, sys
+from pathlib import Path
+
+root = Path(".")
+# Verify rendered PNG dimensions without external image dependencies.
+for rel, expected_dims in (
+    ("branding/wallpapers/default-dark/kova-dark.png", (2560, 1440)),
+    ("branding/boot/syslinux/splash.png", (640, 480)),
+    ("iso/profile/syslinux/splash.png", (640, 480)),
+    ("branding/boot/grub/kova/background.png", (1920, 1080)),
+    ("branding/boot/plymouth/kova/mark.png", (96, 96)),
+    ("branding/boot/plymouth/kova/wordmark.png", (424, 128)),
+    ("branding/boot/plymouth/kova/descriptor.png", (260, 16)),
+    ("branding/boot/plymouth/kova/track.png", (260, 3)),
+    ("branding/boot/plymouth/kova/progress.png", (260, 3)),
+):
+    png = (root / rel).read_bytes()
+    if png[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SystemExit(f"{rel} has invalid PNG signature")
+    width, height = struct.unpack(">II", png[16:24])
+    if (width, height) != expected_dims:
+        raise SystemExit(f"{rel} must be {expected_dims[0]}x{expected_dims[1]}, got {width}x{height}")
+
+tokens_text = (root / "shell/theme/Tokens.qml").read_text()
+data = json.loads((root / "branding/tokens/colors.json").read_text())
+
+qml_colors = dict(re.findall(r'readonly property color (\w+):\s*"(#[0-9A-Fa-f]+)"', tokens_text))
+qml_ints = {k: int(v) for k, v in re.findall(r'readonly property int (\w+):\s*(\d+)', tokens_text)}
+qml_strings = dict(re.findall(r'readonly property string (\w+):\s*"([^"]*)"', tokens_text))
+qml_vars = {}
+for name, body in re.findall(r'readonly property var (\w+):\s*\[([^\]]*)\]', tokens_text):
+    nums = [float(n) if "." in n else int(n) for n in re.findall(r'[0-9]+(?:\.[0-9]+)?', body)]
+    qml_vars[name] = nums
+
+expected_colors = data["colors"]
+if qml_colors != expected_colors:
+    missing = sorted(set(expected_colors) - set(qml_colors))
+    extra = sorted(set(qml_colors) - set(expected_colors))
+    changed = sorted(k for k in set(qml_colors) & set(expected_colors) if qml_colors[k] != expected_colors[k])
+    raise SystemExit(f"token drift: missing={missing} extra={extra} changed={changed}")
+
+scalar_groups = ("typography", "spacing", "geometry", "motion")
+qml_scalars = dict(qml_ints)
+qml_scalars.update(qml_strings)
+json_scalars = {}
+for group in scalar_groups:
+    for key, value in data[group].items():
+        if isinstance(value, list):
+            continue
+        json_scalars[key] = value
+if qml_scalars != json_scalars:
+    raise SystemExit("token drift between Tokens.qml and colors.json scalar groups")
+
+for key, value in data["motion"].items():
+    if isinstance(value, list) and qml_vars.get(key) != value:
+        raise SystemExit(f"token drift: motion {key}")
+
+qml_gradients = {}
+for name, body in re.findall(r'readonly property Gradient (\w+): Gradient \{(.*?)\n    \}', tokens_text, re.S):
+    qml_gradients[name] = [
+        {"position": float(pos), "color": col}
+        for pos, col in re.findall(r'position:\s*([0-9.]+);\s*color:\s*"(#[0-9A-Fa-f]+)"', body)
+    ]
+if qml_gradients != data["gradients"]:
+    raise SystemExit("token drift: gradients")
+PY
+pass "brand assets and token parity"
+
+echo "[KOVA] Checking boot configuration..."
+grep -Fq "bootmodes=('bios.syslinux'" iso/profile/profiledef.sh \
+    || fail "active bios.syslinux bootmode missing"
+grep -Fq "'uefi.systemd-boot')" iso/profile/profiledef.sh \
+    || fail "active uefi.systemd-boot bootmode missing"
+grep -Fq 'MENU TITLE KOVA // ENGINEERED LINUX ENVIRONMENT' iso/profile/syslinux/archiso_head.cfg \
+    || fail "Syslinux menu title missing brand identity"
+grep -Fq 'MENU COLOR sel' iso/profile/syslinux/archiso_head.cfg \
+    || fail "Syslinux menu selection colors missing"
+grep -Fq 'TIMEOUT 50' iso/profile/syslinux/archiso_sys.cfg \
+    || fail "Syslinux timeout must stay aligned at 5 seconds"
+for needle in \
+    'LABEL arch' \
+    'LABEL archspeech' \
+    'accessibility=on' \
+    'LABEL existing' \
+    'chain.c32' \
+    'LABEL memtest' \
+    'memtest86+' \
+    'LABEL hdt' \
+    'hdt.c32' \
+    'LABEL reboot' \
+    'reboot.c32' \
+    'LABEL poweroff' \
+    'poweroff.c32'; do
+    grep -RqF "$needle" iso/profile/syslinux/archiso_sys-linux.cfg iso/profile/syslinux/archiso_tail.cfg \
+        || fail "Syslinux boot entry/option missing: $needle"
+done
+grep -Fq 'timeout 5' iso/profile/efiboot/loader/loader.conf \
+    || fail "systemd-boot timeout must stay at 5 seconds"
+grep -Fq 'beep off' iso/profile/efiboot/loader/loader.conf \
+    || fail "systemd-boot beep must be disabled"
+grep -Fq 'default 01-archiso-linux.conf' iso/profile/efiboot/loader/loader.conf \
+    || fail "systemd-boot default entry missing"
+grep -Fq 'Boot KOVA Live Environment' iso/profile/efiboot/loader/entries/01-archiso-linux.conf \
+    || fail "systemd-boot live entry label missing"
+for needle in 'archisobasedir=%INSTALL_DIR%' 'archisosearchuuid=%ARCHISO_UUID%' '%KERNEL_PARAMS%'; do
+    grep -Fq "$needle" iso/profile/efiboot/loader/entries/01-archiso-linux.conf \
+        || fail "systemd-boot kernel options missing: $needle"
+done
+grep -Fq 'GRUB_THEME_PATH="/usr/share/kova/branding/boot/grub/kova/theme.txt"' scripts/kova-postinstall.sh \
+    || fail "installed-system GRUB theme is not wired in postinstall"
+grep -Fq 'GRUB_THEME=' scripts/kova-postinstall.sh \
+    || fail "installed-system GRUB_THEME configuration missing"
+for needle in \
+    'desktop-image: "background.png"' \
+    'title-text: "KOVA // ENGINEERED LINUX ENVIRONMENT"' \
+    '+ boot_menu' \
+    '+ progress_bar'; do
+    grep -Fq "$needle" branding/boot/grub/kova/theme.txt \
+        || fail "GRUB theme definition missing: $needle"
+done
+grep -Fq 'quiet splash' iso/profile/syslinux/archiso_sys-linux.cfg \
+    || fail "Syslinux live entry must pass quiet splash"
+grep -Fq 'quiet splash' iso/profile/efiboot/loader/entries/01-archiso-linux.conf \
+    || fail "systemd-boot live entry must pass quiet splash"
+if awk '/^LABEL archspeech/{found=1} found && /^APPEND/{print; exit}' \
+    iso/profile/syslinux/archiso_sys-linux.cfg | grep -qE '(^|[[:space:]])(quiet|splash)([[:space:]]|$)'; then
+    fail "Syslinux accessibility entry must not enable the graphical splash"
+fi
+grep -Fq 'HOOKS=(base udev plymouth microcode' iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf \
+    || fail "live initramfs is missing the Plymouth hook"
+for unit in plymouth-quit.service plymouth-quit-wait.service; do
+    [ -L "iso/profile/airootfs/etc/systemd/system/$unit" ] \
+        && [ "$(readlink "iso/profile/airootfs/etc/systemd/system/$unit")" = "/dev/null" ] \
+        || fail "live splash handoff requires masking $unit"
+done
+for needle in \
+    'Theme=kova' \
+    'ModuleName=script' \
+    'ImageDir=/usr/share/plymouth/themes/kova' \
+    'Plymouth.SetBootProgressFunction' \
+    'Plymouth.SetRefreshFunction'; do
+    grep -RqF "$needle" branding/boot/plymouth || fail "Plymouth theme definition missing: $needle"
+done
+grep -Fq 'Window.SetBackgroundTopColor(0.0353, 0.0353, 0.0431);' \
+    branding/boot/plymouth/kova/kova.script \
+    || fail "Plymouth background top must match bgBase #09090B"
+grep -Fq 'Window.SetBackgroundBottomColor(0.0235, 0.0235, 0.0275);' \
+    branding/boot/plymouth/kova/kova.script \
+    || fail "Plymouth background bottom must match bgBack #060607"
+if grep -Eq '^[[:space:]]*local[[:space:]]+[A-Za-z_]' \
+    branding/boot/plymouth/kova/kova.script; then
+    fail "Plymouth script uses unsupported C-style local declarations"
+fi
+grep -Fq 'mkinitcpio", "-P"' core/kova.cpp \
+    || fail "updater must refresh the initramfs for Plymouth theme changes"
+grep -Fq '/etc/mkinitcpio.conf.d/archiso.conf' core/kova.cpp \
+    || fail "updater must skip the initramfs rebuild on the live root"
+grep -Fq 'arch-chroot /mnt mkinitcpio -P' scripts/kova-install.sh \
+    || fail "installer must build the target initramfs after postinstall"
+grep -Fq 'branding/boot/plymouth/kova' scripts/build-iso.sh \
+    || fail "build-iso must stage the Plymouth theme"
+grep -Fq 'etc/plymouth/plymouthd.conf' scripts/build-iso.sh \
+    || fail "build-iso must stage plymouthd.conf"
+grep -Fq 'branding/boot/plymouth/kova' scripts/build-update.sh \
+    || fail "build-update must stage the Plymouth theme"
+grep -Fq 'etc/plymouth/plymouthd.conf' scripts/build-update.sh \
+    || fail "build-update must stage plymouthd.conf"
+grep -Fq 'Configuring Plymouth startup splash' scripts/kova-postinstall.sh \
+    || fail "postinstall must configure Plymouth"
+grep -Fq '/etc/mkinitcpio.conf' scripts/kova-postinstall.sh \
+    || fail "postinstall must add the Plymouth initramfs hook"
+grep -Fq 'append_grub_cmdline_param quiet' scripts/kova-postinstall.sh \
+    || fail "postinstall must add quiet to installed kernel cmdline"
+grep -Fq 'append_grub_cmdline_param splash' scripts/kova-postinstall.sh \
+    || fail "postinstall must add splash to installed kernel cmdline"
+if grep -q 'plymouth' shell/shell.qml; then
+    fail "splash handoff must happen in kova-session before the compositor starts"
+fi
+grep -Fq 'trap release_plymouth EXIT' scripts/kova-session.sh \
+    || fail "kova-session must release the splash on early failure"
+grep -Fq 'release_plymouth' scripts/kova-session.sh \
+    || fail "kova-session must release the splash before starting the compositor"
+# The release call must run immediately before exec, not only in the EXIT trap.
+awk '/^release_plymouth$/ {seen=1; next} seen && /^trap - EXIT$/ {trapped=1; next} trapped && /^[[:space:]]*exec / {found=1} END {exit !found}' \
+    scripts/kova-session.sh \
+    || fail "kova-session must release Plymouth before exec'ing the compositor"
+grep -Fq 'pgrep -x plymouthd' scripts/kova-session.sh \
+    || fail "kova-session must only touch Plymouth when it is running"
+grep -Fq 'plymouth --wait' scripts/kova-session.sh \
+    || fail "kova-session must wait for plymouthd to release DRM master"
+grep -Fq 'plymouth quit' iso/profile/airootfs/etc/skel/.zprofile \
+    || fail "tty1 fallback must release the splash"
+for unit in plymouth-quit.service plymouth-quit-wait.service; do
+    grep -Fq -- "--exclude=/etc/systemd/system/$unit" scripts/kova-install.sh \
+        || fail "offline installer must not clone live Plymouth mask: $unit"
+    grep -Fq "/mnt/etc/systemd/system/$unit" scripts/kova-install.sh \
+        || fail "offline installer must remove live Plymouth mask: $unit"
+done
+pass "boot configuration"
 
 if command -v zsh >/dev/null 2>&1; then
     while IFS= read -r -d '' profile; do
@@ -129,6 +365,25 @@ test -f "$TMP/root/etc/xdg/mimeapps.list" \
     || fail "bundled mimeapps.list missing"
 test -f "$TMP/root/etc/skel/.zshrc" \
     || fail "bundled skel zshrc missing"
+test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.plymouth" \
+    || fail "bundled Plymouth theme descriptor missing"
+test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.script" \
+    || fail "bundled Plymouth theme script missing"
+test -f "$TMP/root/etc/plymouth/plymouthd.conf" \
+    || fail "bundled plymouthd.conf missing"
+for asset in \
+    usr/share/kova/branding/logo/kova-mark.svg \
+    usr/share/kova/branding/logo/kova-wordmark.svg \
+    usr/share/kova/branding/icons/kova.svg \
+    usr/share/kova/branding/wallpapers/default-dark/kova-dark.png \
+    usr/share/kova/branding/boot/syslinux/splash.png \
+    usr/share/kova/branding/boot/grub/kova/theme.txt \
+    usr/share/kova/branding/boot/grub/kova/background.png \
+    usr/share/kova/branding/boot/plymouth/kova/kova.script \
+    usr/share/kova/branding/boot/plymouth/kova/descriptor.png \
+    usr/share/kova/branding/tokens/colors.json; do
+    test -f "$TMP/root/$asset" || fail "bundled brand asset missing: $asset"
+done
 python3 - "$REPO_DIR/dist/latest.json" "$VERSION" <<'PY'
 import json, sys
 manifest = json.load(open(sys.argv[1]))

@@ -151,6 +151,8 @@ install_local_root() {
         --exclude=/etc/systemd/system/pacman-init.service \
         --exclude=/etc/systemd/system/etc-pacman.d-gnupg.mount \
         --exclude=/etc/systemd/system/multi-user.target.wants/pacman-init.service \
+        --exclude=/etc/systemd/system/plymouth-quit.service \
+        --exclude=/etc/systemd/system/plymouth-quit-wait.service \
         --exclude=/etc/pacman.d/hooks \
         --exclude=/etc/pacman.d/gnupg \
         --exclude=/etc/mkinitcpio.conf.d/archiso.conf \
@@ -178,6 +180,8 @@ install_local_root() {
         /mnt/etc/systemd/system/pacman-init.service \
         /mnt/etc/systemd/system/etc-pacman.d-gnupg.mount \
         /mnt/etc/systemd/system/multi-user.target.wants/pacman-init.service \
+        /mnt/etc/systemd/system/plymouth-quit.service \
+        /mnt/etc/systemd/system/plymouth-quit-wait.service \
         /mnt/etc/sudoers.d/90-kova-live \
         /mnt/etc/skel/.zprofile \
         /mnt/var/lib/dbus/machine-id

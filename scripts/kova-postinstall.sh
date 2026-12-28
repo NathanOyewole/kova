@@ -100,6 +100,45 @@ cat > "$TARGET/etc/hosts" <<EOF
 127.0.1.1 ${HOSTNAME_VALUE}.localdomain ${HOSTNAME_VALUE}
 EOF
 
+say "Configuring Plymouth startup splash..."
+PLYMOUTH_SRC="$BRAND_SRC/boot/plymouth/kova"
+PLYMOUTH_DST="$TARGET/usr/share/plymouth/themes/kova"
+if [ -d "$PLYMOUTH_SRC" ]; then
+    mkdir -p "$TARGET/usr/share/plymouth/themes" "$TARGET/etc/plymouth"
+    rm -rf "$PLYMOUTH_DST"
+    cp -a "$PLYMOUTH_SRC" "$PLYMOUTH_DST"
+    install -m 644 "$BRAND_SRC/boot/plymouth/plymouthd.conf" \
+        "$TARGET/etc/plymouth/plymouthd.conf"
+else
+    warn "Plymouth theme assets missing from $BRAND_SRC"
+fi
+
+# Live images mask the stock Plymouth quit units so only kova-session controls
+# the handoff; installed systems must use the stock handoff into SDDM instead.
+for unit in plymouth-quit.service plymouth-quit-wait.service; do
+    if [ -L "$TARGET/etc/systemd/system/$unit" ] \
+        && [ "$(readlink "$TARGET/etc/systemd/system/$unit")" = "/dev/null" ]; then
+        rm -f "$TARGET/etc/systemd/system/$unit"
+    fi
+done
+
+if [ -f "$TARGET/etc/mkinitcpio.conf" ]; then
+    if ! grep -qE '^HOOKS=\(.*\bplymouth\b' "$TARGET/etc/mkinitcpio.conf"; then
+        if grep -qE '^HOOKS=\(.*\budev\b' "$TARGET/etc/mkinitcpio.conf"; then
+            sed -i -E '/^HOOKS=\(/ s/\budev\b/udev plymouth/' \
+                "$TARGET/etc/mkinitcpio.conf"
+        elif grep -qE '^HOOKS=\(.*\bsystemd\b' "$TARGET/etc/mkinitcpio.conf"; then
+            sed -i -E '/^HOOKS=\(/ s/\bsystemd\b/systemd plymouth/' \
+                "$TARGET/etc/mkinitcpio.conf"
+        else
+            sed -i -E '/^HOOKS=\(/ s/^HOOKS=\(/HOOKS=(plymouth /' \
+                "$TARGET/etc/mkinitcpio.conf"
+        fi
+    fi
+else
+    warn "mkinitcpio.conf not found; Plymouth hook not added"
+fi
+
 # Make sure the installer delivered every file the desktop session needs.
 for required in \
     usr/share/kova/shell/shell.qml \
@@ -112,6 +151,14 @@ for required in \
     usr/libexec/kova/kova-telemetry \
     usr/share/wayland-sessions/kova-hyprland.desktop \
     usr/share/wayland-sessions/kova-niri.desktop \
+    usr/share/plymouth/themes/kova/kova.plymouth \
+    usr/share/plymouth/themes/kova/kova.script \
+    usr/share/plymouth/themes/kova/mark.png \
+    usr/share/plymouth/themes/kova/wordmark.png \
+    usr/share/plymouth/themes/kova/descriptor.png \
+    usr/share/plymouth/themes/kova/track.png \
+    usr/share/plymouth/themes/kova/progress.png \
+    etc/plymouth/plymouthd.conf \
     etc/xdg/mimeapps.list \
     etc/skel/.zshrc; do
     [ -e "$TARGET/$required" ] || {
@@ -191,10 +238,35 @@ if [ "$TARGET" != "/" ] || [ -L "$TARGET/etc/resolv.conf" ] || [ ! -e "$TARGET/e
     ln -sf /run/systemd/resolve/stub-resolv.conf "$TARGET/etc/resolv.conf"
 fi
 
+append_grub_cmdline_param() {
+    local param="$1" file="$2" line
+    line="$(grep -E '^GRUB_CMDLINE_LINUX_DEFAULT=' "$file" | tail -n 1 || true)"
+    if printf '%s\n' "$line" | grep -qE "(^|[[:space:]\"=])${param}([[:space:]\"=]|$)"; then
+        return 0
+    fi
+    if [ -n "$line" ]; then
+        sed -i -E "s|^(GRUB_CMDLINE_LINUX_DEFAULT=\")([^\"]*)(\")|\1\2 ${param}\3|" "$file"
+    else
+        printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "$param" >> "$file"
+    fi
+}
+
 if [ -f "$TARGET/etc/default/grub" ]; then
     say "Branding GRUB defaults..."
     sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="KOVA"/' "$TARGET/etc/default/grub"
     sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=3/' "$TARGET/etc/default/grub"
+    append_grub_cmdline_param quiet "$TARGET/etc/default/grub"
+    append_grub_cmdline_param splash "$TARGET/etc/default/grub"
+    GRUB_THEME_PATH="/usr/share/kova/branding/boot/grub/kova/theme.txt"
+    if [ -f "$TARGET$GRUB_THEME_PATH" ]; then
+        if grep -q '^GRUB_THEME=' "$TARGET/etc/default/grub"; then
+            sed -i "s|^GRUB_THEME=.*|GRUB_THEME=\"$GRUB_THEME_PATH\"|" "$TARGET/etc/default/grub"
+        else
+            printf '\nGRUB_THEME="%s"\n' "$GRUB_THEME_PATH" >> "$TARGET/etc/default/grub"
+        fi
+    else
+        warn "GRUB theme missing at $GRUB_THEME_PATH; keeping default GRUB appearance"
+    fi
 fi
 
 say "KOVA post-install complete."

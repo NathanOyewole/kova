@@ -4,6 +4,32 @@ set -euo pipefail
 
 compositor="${1:-hyprland}"
 
+release_plymouth() {
+    if command -v pgrep >/dev/null 2>&1; then
+        pgrep -x plymouthd >/dev/null 2>&1 || return 0
+    fi
+    command -v plymouth >/dev/null 2>&1 || return 0
+    if plymouth quit >/dev/null 2>&1; then
+        if command -v timeout >/dev/null 2>&1; then
+            timeout 5 plymouth --wait >/dev/null 2>&1 || true
+        else
+            plymouth --wait >/dev/null 2>&1 || true
+        fi
+        return 0
+    fi
+    if command -v sudo >/dev/null 2>&1; then
+        sudo -n /usr/bin/plymouth quit >/dev/null 2>&1 || true
+        if command -v timeout >/dev/null 2>&1; then
+            timeout 5 sudo -n /usr/bin/plymouth --wait >/dev/null 2>&1 || true
+        else
+            sudo -n /usr/bin/plymouth --wait >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+# Never leave the graphical splash covering the tty if early setup exits.
+trap release_plymouth EXIT
+
 # Resolve the adaptive hardware profile before the compositor and shell start.
 # Environment override wins, then ~/.config/kova/profile, then /etc/kova/profile.
 resolve_profile() {
@@ -103,6 +129,14 @@ user_config() {
         printf '%s\n' "$system_path"
     fi
 }
+
+# Plymouth holds DRM/KMS master while the splash is visible. Release it and
+# wait for plymouthd to drop the display immediately before exec so the Wayland
+# compositor can take over the DRM device; keeping the splash alive until
+# Quickshell loads would deadlock compositor startup. The tty fallback in
+# .zprofile remains visible if exec fails.
+release_plymouth
+trap - EXIT
 
 case "$compositor" in
     niri)

@@ -1,0 +1,86 @@
+{
+  "$comment": "Canonical mirror of shell/theme/Tokens.qml. Keep both in sync; scripts/check.sh enforces parity.",
+  "colors": {
+    "bgBack": "#060607",
+    "bgBase": "#09090B",
+    "bgSurface": "#111114",
+    "bgElevated": "#18181B",
+    "bgGlass": "#CC111114",
+    "textPrimary": "#EDEDED",
+    "textSecondary": "#85858D",
+    "textMuted": "#52525B",
+    "borderSubtle": "#27272A",
+    "borderActive": "#3F3F46",
+    "panelSurface": "#C2111114",
+    "panelBorder": "#733F3F46",
+    "panelOutline": "#99EDEDED",
+    "cardFill": "#0DFFFFFF",
+    "cardHover": "#14FFFFFF",
+    "cardBorder": "#14FFFFFF",
+    "rowHover": "#0FFFFFFF",
+    "controlFill": "#0DFFFFFF",
+    "controlHover": "#1AFFFFFF",
+    "fieldFill": "#12FFFFFF",
+    "fieldFocus": "#1FFFFFFF",
+    "sliderTrack": "#14FFFFFF",
+    "accent": "#A3E635",
+    "accentSoft": "#26A3E635",
+    "accentGlow": "#4DA3E635",
+    "statusWarn": "#F59E0B",
+    "statusWarnSoft": "#26F59E0B",
+    "statusCrit": "#EF4444",
+    "statusCritSoft": "#26EF4444"
+  },
+  "gradients": {
+    "panelGradient": [
+      { "position": 0.0, "color": "#D91B1B20" },
+      { "position": 0.55, "color": "#D9111114" },
+      { "position": 1.0, "color": "#E609090B" }
+    ],
+    "glowGradient": [
+      { "position": 0.0, "color": "#24A3E635" },
+      { "position": 1.0, "color": "#00A3E635" }
+    ]
+  },
+  "typography": {
+    "fontSans": "Inter, Geist, sans-serif",
+    "fontMono": "JetBrains Mono, monospace",
+    "textXs": 10,
+    "textSm": 12,
+    "textMd": 14,
+    "textLg": 18,
+    "textHero": 34
+  },
+  "spacing": {
+    "spaceXxs": 2,
+    "spaceXs": 4,
+    "spaceSm": 8,
+    "spaceMd": 12,
+    "spaceLg": 16,
+    "spaceXl": 24
+  },
+  "geometry": {
+    "radiusSm": 8,
+    "radiusMd": 12,
+    "radiusLg": 16,
+    "radiusXl": 22,
+    "borderWidth": 1
+  },
+  "motion": {
+    "animFast": 120,
+    "animNormal": 220,
+    "animSlow": 320,
+    "motionCurve": [0.2, 0, 0, 1, 1, 1],
+    "toggleCurve": [0.77, 0, 0.175, 1, 1, 1]
+  },
+  "shadows": {
+    "panelShadows": [
+      { "x": 0, "y": 8, "blur": 26, "alpha": 0.16 },
+      { "x": 0, "y": 2, "blur": 8, "alpha": 0.2 }
+    ],
+    "controlShadows": [
+      { "x": 0, "y": 10, "blur": 24, "alpha": 0.12 },
+      { "x": 0, "y": 4, "blur": 8, "alpha": 0.16 }
+    ]
+  }
+}

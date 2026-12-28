@@ -1354,6 +1354,42 @@ int applyKovaUpdate(bool force) {
          ") does not match release manifest (" + manifest.version + ")");
   }
 
+  // The Plymouth theme and daemon config are embedded in the initramfs, so
+  // extract-only updates need an initramfs rebuild on installed systems.
+  const bool installedSystem =
+      targetRoot == "/" && fs::exists("/etc/mkinitcpio.conf") &&
+      !fs::exists("/etc/mkinitcpio.conf.d/archiso.conf");
+  if (installedSystem) {
+    bool plymouthHook = false;
+    std::istringstream mkinitcpioConf(readFile("/etc/mkinitcpio.conf"));
+    std::string line;
+    while (std::getline(mkinitcpioConf, line)) {
+      line = trim(line);
+      if (line.rfind("HOOKS=", 0) == 0 &&
+          line.find("plymouth") != std::string::npos) {
+        plymouthHook = true;
+        break;
+      }
+    }
+    const bool plymouthConfigured =
+        plymouthHook &&
+        fs::exists("/usr/share/plymouth/themes/kova/kova.script") &&
+        fs::exists("/etc/plymouth/plymouthd.conf");
+    if (!plymouthConfigured) {
+      warn("Plymouth boot splash is not configured; reinstall KOVA or add "
+           "the plymouth hook and run 'sudo mkinitcpio -P'");
+    } else if (hasCommand("mkinitcpio")) {
+      step("Refreshing initramfs with updated KOVA splash...");
+      if (runCommand(privileged({"mkinitcpio", "-P"})) != 0) {
+        warn("could not rebuild initramfs; run 'sudo mkinitcpio -P' to embed "
+             "the updated Plymouth theme");
+      }
+    } else {
+      warn("mkinitcpio not found; run 'sudo mkinitcpio -P' to embed the "
+           "updated Plymouth theme");
+    }
+  }
+
   step("KOVA updated: " + current + " -> " + manifest.version);
   std::cout << MUTED
             << "Restart Quickshell (or sign out and back in) to load updated "

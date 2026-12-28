@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440" width="2560" height="1440" role="img" aria-label="KOVA dark default wallpaper">
+  <title>KOVA default dark wallpaper</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E0E12"/>
+      <stop offset="0.52" stop-color="#09090B"/>
+      <stop offset="1" stop-color="#060607"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="1950" cy="120" r="1050" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A3E635" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#A3E635" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="160" height="160" patternUnits="userSpaceOnUse">
+      <path d="M160 0 H0 V160" fill="none" stroke="#27272A" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="2560" height="1440" fill="url(#bg)"/>
+  <rect width="2560" height="1440" fill="url(#grid)" opacity="0.28"/>
+  <rect width="2560" height="1440" fill="url(#glow)"/>
+
+  <!-- Faint engineered K monogram, resting off-axis on the right. -->
+  <g transform="translate(1710 380) scale(11)" fill="#EDEDED" opacity="0.022">
+    <rect x="10" y="8" width="9" height="48"/>
+    <path d="M21 32 L44 8 H55 L32 32 Z"/>
+    <path d="M21 32 L44 56 H55 L32 32 Z"/>
+  </g>
+
+  <line x1="205" y1="720" x2="2355" y2="720" stroke="#A3E635" stroke-width="1" stroke-opacity="0.14"/>
+</svg>

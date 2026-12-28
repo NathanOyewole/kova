@@ -1,0 +1,33 @@
+# KOVA GRUB theme for installed systems.
+# Uses the default GRUB font loaded from unicode.pf2; no custom font files.
+
+title-text: "KOVA // ENGINEERED LINUX ENVIRONMENT"
+title-color: "#85858D"
+desktop-color: "#09090B"
+desktop-image: "background.png"
+
++ boot_menu {
+    left = 12%
+    top = 28%
+    width = 76%
+    height = 54%
+    item_color = "#C0EDEDED"
+    selected_item_color = "#A3E635"
+    item_height = 34
+    item_padding = 8
+    item_spacing = 4
+    icon_width = 0
+    icon_height = 0
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 12%
+    top = 88%
+    width = 76%
+    height = 2
+    fg_color = "#A3E635"
+    bg_color = "#27272A"
+    border_color = "#27272A"
+    text = ""
+}

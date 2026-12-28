@@ -22,6 +22,8 @@ mkdir -p \
     "$ROOT/usr/libexec/kova" \
     "$ROOT/usr/local/bin" \
     "$ROOT/usr/share/kova" \
+    "$ROOT/usr/share/plymouth/themes" \
+    "$ROOT/etc/plymouth" \
     "$ROOT/etc/skel/.config/hypr" \
     "$ROOT/etc/skel/.config/niri" \
     "$ROOT/etc/skel/.config/kitty" \
@@ -46,6 +48,11 @@ cp -a "$REPO_DIR/compositor" "$ROOT/usr/share/kova/compositor"
 cp -a "$REPO_DIR/branding" "$ROOT/usr/share/kova/branding"
 cp "$REPO_DIR/branding/packages-installed.txt" \
    "$ROOT/usr/share/kova/packages-installed.txt"
+rm -rf "$ROOT/usr/share/plymouth/themes/kova"
+cp -a "$REPO_DIR/branding/boot/plymouth/kova" \
+    "$ROOT/usr/share/plymouth/themes/kova"
+install -Dm644 "$REPO_DIR/branding/boot/plymouth/plymouthd.conf" \
+    "$ROOT/etc/plymouth/plymouthd.conf"
 printf '%s\n' "$VERSION" > "$ROOT/usr/share/kova/version"
 if [ -d "$REPO_DIR/licenses" ]; then
     cp -a "$REPO_DIR/licenses" "$ROOT/usr/share/kova/licenses"

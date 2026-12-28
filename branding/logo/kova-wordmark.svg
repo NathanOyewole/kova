@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212 64" width="212" height="64" role="img" aria-label="KOVA">
+  <title>KOVA wordmark</title>
+  <g fill="none" stroke="#EDEDED" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M12 12 V52 M12 32 L36 12 M12 32 L36 52"/>
+    <path d="M60 12 H76 L86 22 V42 L76 52 H60 L50 42 V22 Z"/>
+    <path d="M100 12 L118 52 L136 12"/>
+    <path d="M150 52 L172 12 L194 52 M159 38 H185"/>
+  </g>
+</svg>

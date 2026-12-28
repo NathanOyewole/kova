@@ -5,6 +5,16 @@ if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ] \
     && [ "$(id -u)" -ne 0 ] && [ -x /usr/local/bin/kova-session ]; then
     /usr/local/bin/kova-session hyprland
     kova_session_status=$?
+    if ! command -v pgrep >/dev/null 2>&1 || pgrep -x plymouthd >/dev/null 2>&1; then
+        if command -v plymouth >/dev/null 2>&1; then
+            if plymouth quit >/dev/null 2>&1; then
+                timeout 5 plymouth --wait >/dev/null 2>&1 || true
+            else
+                sudo -n /usr/bin/plymouth quit >/dev/null 2>&1 || true
+                timeout 5 sudo -n /usr/bin/plymouth --wait >/dev/null 2>&1 || true
+            fi
+        fi
+    fi
     stty sane 2>/dev/null || true
     printf '\033[?25h\033[0m'
     if [ "$kova_session_status" -ne 0 ]; then

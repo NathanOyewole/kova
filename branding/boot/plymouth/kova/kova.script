@@ -1,0 +1,113 @@
+# KOVA Plymouth splash theme.
+# All artwork is committed PNG so the initramfs needs no font files or SVG
+# renderer. The progress line is driven only by Plymouth boot progress events.
+# Background colors are bgBase (#09090B) fading to bgBack (#060607).
+
+Window.SetBackgroundTopColor(0.0353, 0.0353, 0.0431);
+Window.SetBackgroundBottomColor(0.0235, 0.0235, 0.0275);
+
+mark_image = Image("mark.png");
+mark_sprite = Sprite(mark_image);
+
+wordmark_image = Image("wordmark.png");
+wordmark_sprite = Sprite(wordmark_image);
+
+descriptor_image = Image("descriptor.png");
+descriptor_sprite = Sprite(descriptor_image);
+
+track_image = Image("track.png");
+track_sprite = Sprite(track_image);
+
+progress_original = Image("progress.png");
+progress_sprite = Sprite();
+progress_sprite.SetOpacity(0);
+
+global.progress = 0.0;
+global.last_progress_px = -1;
+global.window_width = 0;
+global.window_height = 0;
+global.track_x = 0;
+global.track_y = 0;
+
+fun layout_sprites()
+{
+    local.w = Window.GetWidth();
+    local.h = Window.GetHeight();
+    local.center_x = Window.GetX() + local.w / 2;
+    local.mark_y = Window.GetY() + local.h * 0.36 - mark_image.GetHeight() / 2;
+    local.wordmark_y = local.mark_y + mark_image.GetHeight() + 20;
+    local.descriptor_y = local.wordmark_y + wordmark_image.GetHeight() + 14;
+    local.line_y = Window.GetY() + local.h * 0.68;
+
+    # Keep the progress line below the lockup on short 640x480 fallbacks.
+    if (local.line_y < local.descriptor_y + descriptor_image.GetHeight() + 18)
+      {
+        local.line_y = local.descriptor_y + descriptor_image.GetHeight() + 18;
+      }
+
+    mark_sprite.SetPosition(local.center_x - mark_image.GetWidth() / 2,
+                            local.mark_y, 1);
+    wordmark_sprite.SetPosition(local.center_x - wordmark_image.GetWidth() / 2,
+                                local.wordmark_y, 1);
+    descriptor_sprite.SetPosition(
+        local.center_x - descriptor_image.GetWidth() / 2,
+        local.descriptor_y, 1);
+
+    global.track_x = local.center_x - track_image.GetWidth() / 2;
+    global.track_y = local.line_y;
+    track_sprite.SetPosition(global.track_x, global.track_y, 1);
+    progress_sprite.SetPosition(global.track_x, global.track_y, 2);
+
+    global.window_width = local.w;
+    global.window_height = local.h;
+}
+
+fun apply_progress()
+{
+    local.full_width = progress_original.GetWidth();
+    local.target = Math.Int(local.full_width * global.progress);
+    local.bar = progress_original;
+
+    if (local.target < 0)
+      {
+        local.target = 0;
+      }
+    if (local.target > local.full_width)
+      {
+        local.target = local.full_width;
+      }
+    if (local.target != global.last_progress_px)
+      {
+        global.last_progress_px = local.target;
+        if (local.target < 2)
+          {
+            progress_sprite.SetOpacity(0);
+          }
+        else
+          {
+            local.bar = progress_original.Scale(
+                local.target, progress_original.GetHeight());
+            progress_sprite.SetImage(local.bar);
+            progress_sprite.SetOpacity(1);
+          }
+      }
+}
+
+fun progress_callback(duration, progress_value)
+{
+    global.progress = progress_value;
+    apply_progress();
+}
+
+fun refresh_callback()
+{
+    if (Window.GetWidth() != global.window_width || Window.GetHeight() != global.window_height)
+      {
+        layout_sprites();
+      }
+    apply_progress();
+}
+
+layout_sprites();
+Plymouth.SetBootProgressFunction(progress_callback);
+Plymouth.SetRefreshFunction(refresh_callback);

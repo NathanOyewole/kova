@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="KOVA monogram">
+  <title>KOVA monogram</title>
+  <g fill="#EDEDED">
+    <rect x="10" y="8" width="9" height="48"/>
+    <path d="M21 32 L44 8 H55 L32 32 Z"/>
+    <path d="M21 32 L44 56 H55 L32 32 Z"/>
+  </g>
+</svg>
