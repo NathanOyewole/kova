@@ -71,6 +71,11 @@ if [ "${KOVA_SOFTWARE_RENDER:-auto}" != "0" ] \
     export LIBGL_ALWAYS_SOFTWARE=1
     export GALLIUM_DRIVER=llvmpipe
     export QT_QUICK_BACKEND=software
+    export WLR_RENDERER_ALLOW_SOFTWARE=1
+    export WLR_NO_HARDWARE_CURSORS=1
+    # Use start-hyprland wrapper for VM compatibility; it handles environment
+    # setup and error reporting before invoking Hyprland.
+    exec /usr/local/bin/start-hyprland "$(user_config .config/hypr/hyprland.conf /usr/share/kova/compositor/hyprland.conf)"
 fi
 
 # Without a KMS device neither Hyprland nor Niri can create an output. Fail

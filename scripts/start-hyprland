@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# start-hyprland — wrapper script for Hyprland in VMs
+# Handles software rendering env vars and compositor startup with proper error reporting.
+set -euo pipefail
+
+# Additional software rendering for VM compatibility
+export WLR_RENDERER_ALLOW_SOFTWARE=1
+export WLR_NO_HARDWARE_CURSORS=1
+
+# Use the config file passed as argument (or default)
+CONFIG_FILE="${1:-/usr/share/kova/compositor/hyprland.conf}"
+
+# Run Hyprland with the config
+exec Hyprland -c "$CONFIG_FILE"

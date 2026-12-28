@@ -35,6 +35,8 @@ package() {
         "$pkgdir/usr/libexec/kova/kova-telemetry"
     install -Dm755 "$_source_dir/scripts/kova-session.sh" \
         "$pkgdir/usr/local/bin/kova-session"
+    install -Dm755 "$_source_dir/scripts/start-hyprland" \
+        "$pkgdir/usr/local/bin/start-hyprland"
     install -Dm755 "$_source_dir/scripts/kova-postinstall.sh" \
         "$pkgdir/usr/local/bin/kova-postinstall"
     install -Dm755 "$_source_dir/scripts/kova-install.sh" \
