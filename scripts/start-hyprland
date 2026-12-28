@@ -1,9 +1,25 @@
 #!/usr/bin/env bash
-# start-hyprland — wrapper script for Hyprland in VMs
+# start-hyprland — wrapper script for Hyprland/Niri in VMs
 # Handles software rendering env vars and compositor startup with proper error reporting.
+# Integrates kova-scan for automatic VM/hardware detection.
+
 set -euo pipefail
 
-# Additional software rendering for VM compatibility
+# Run kova-scan for hardware/environment auto-detection
+SCAN_OUTPUT=$(/usr/local/bin/kova-scan env 2>/dev/null || true)
+
+# Parse scan output for VM detection
+if echo "$SCAN_OUTPUT" | grep -q "KOVA_SCAN_VM=1"; then
+    echo "[kova-scan] VM environment detected (VirtualBox/QEMU/KVM)"
+    # Auto-enable safe software rendering defaults for VMs
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export WLR_RENDERER_ALLOW_SOFTWARE=1
+    export WLR_NO_HARDWARE_CURSORS=1
+    export KOVA_ECO_MODE=1
+    echo "[kova-scan] Software rendering enabled for VM compatibility"
+fi
+
+# Additional software rendering for VM compatibility (always-on fallback)
 export WLR_RENDERER_ALLOW_SOFTWARE=1
 export WLR_NO_HARDWARE_CURSORS=1
 
