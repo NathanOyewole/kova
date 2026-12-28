@@ -36,11 +36,13 @@ FloatingWindow {
                     KovaState.netDown = s.netDown
                     KovaState.netUp = s.netUp
                     KovaState.uptime = s.uptime
-                    KovaState.gitRepo = s.gitRepo
-                    KovaState.gitBranch = s.gitBranch
-                    KovaState.gitModified = s.gitModified
-                    KovaState.gitAhead = s.gitAhead
-                    KovaState.gitDirty = s.gitDirty
+                    KovaState.gitState = s.gitState || "unavailable"
+                    KovaState.gitRepo = s.gitRepo || ""
+                    KovaState.gitBranch = s.gitBranch || ""
+                    KovaState.gitModified = s.gitModified || 0
+                    KovaState.gitAhead = s.gitAhead || 0
+                    KovaState.gitDirty = Boolean(s.gitDirty)
+                    KovaState.telemetryReady = true
                 } catch (e) {
                     console.warn("Telemetry parse error", e)
                 }

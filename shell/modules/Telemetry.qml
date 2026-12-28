@@ -7,6 +7,8 @@ import "../components"
 KovaPanel {
     id: root
 
+    readonly property bool ready: KovaState.telemetryReady
+
     implicitWidth: 340
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
 
@@ -117,11 +119,11 @@ KovaPanel {
                     width: 6
                     height: 6
                     radius: 3
-                    color: Tokens.accent
+                    color: root.ready ? Tokens.accent : Tokens.textMuted
                 }
                 Text {
-                    text: "OPERATIONAL"
-                    color: Tokens.accent
+                    text: root.ready ? "OPERATIONAL" : "WAITING"
+                    color: root.ready ? Tokens.accent : Tokens.textMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     font.bold: true
@@ -131,23 +133,30 @@ KovaPanel {
 
         MetricRow {
             label: "CPU"
-            valueText: KovaState.cpuUsage + "% · " + KovaState.cpuTemp + "°C"
-            ratio: KovaState.cpuUsage / 100.0
-            high: KovaState.cpuUsage > 80
+            valueText: root.ready
+                       ? KovaState.cpuUsage + "%" +
+                         (KovaState.cpuTemp >= 0 ? " · " + KovaState.cpuTemp + "°C" : "")
+                       : "--"
+            ratio: root.ready ? KovaState.cpuUsage / 100.0 : 0
+            high: root.ready && KovaState.cpuUsage > 80
         }
 
         MetricRow {
             label: "MEMORY"
-            valueText: KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GB"
-            ratio: KovaState.memUsed / Math.max(0.1, KovaState.memTotal)
-            high: KovaState.memUsed / Math.max(0.1, KovaState.memTotal) > 0.8
+            valueText: root.ready
+                       ? KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GB"
+                       : "--"
+            ratio: root.ready ? KovaState.memUsed / Math.max(0.1, KovaState.memTotal) : 0
+            high: root.ready && KovaState.memUsed / Math.max(0.1, KovaState.memTotal) > 0.8
         }
 
         MetricRow {
             label: "DISK"
-            valueText: KovaState.diskUsed.toFixed(0) + " / " + KovaState.diskTotal.toFixed(0) + " GB"
-            ratio: KovaState.diskUsed / Math.max(1, KovaState.diskTotal)
-            high: KovaState.diskUsed / Math.max(1, KovaState.diskTotal) > 0.85
+            valueText: root.ready
+                       ? KovaState.diskUsed.toFixed(0) + " / " + KovaState.diskTotal.toFixed(0) + " GB"
+                       : "--"
+            ratio: root.ready ? KovaState.diskUsed / Math.max(1, KovaState.diskTotal) : 0
+            high: root.ready && KovaState.diskUsed / Math.max(1, KovaState.diskTotal) > 0.85
         }
 
         Rectangle {
@@ -158,12 +167,12 @@ KovaPanel {
 
         DataRow {
             keyText: "NETWORK"
-            valueText: "↓ " + KovaState.netDown + "  ↑ " + KovaState.netUp
+            valueText: root.ready ? "↓ " + KovaState.netDown + "  ↑ " + KovaState.netUp : "--"
         }
 
         DataRow {
             keyText: "UPTIME"
-            valueText: KovaState.uptime
+            valueText: root.ready ? KovaState.uptime : "--"
         }
     }
 }

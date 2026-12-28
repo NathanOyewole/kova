@@ -21,7 +21,7 @@ Designed from the ground up to run fast on constrained hardware (**8GB RAM / 128
 | **Base**             | Arch Linux (`linux`) | Rolling, zero-bloat core with ZRAM & automated cache cleanup |
 | **Compositor**       | Hyprland / Niri          | Dynamic & scrollable Wayland tiling                          |
 | **Shell & UI**       | Quickshell (QML)         | Unified top strip, slide-out command drawer, and widgets     |
-| **Telemetry Core**   | C++ / Bash               | Native `/proc` and Git repository state streamer             |
+| **Telemetry Core**   | C++ / Bash               | Native `/proc` telemetry and optional `$HOME` Git state streamer |
 | **Terminal & Shell** | Kitty + Zsh              | GPU-accelerated terminal with low-latency prompt             |
 
 ---
@@ -51,11 +51,11 @@ with KOVA's own monochrome/lime palette and typography. See
 
 ## 04. V1 Widget Roadmap
 
-- [x] **`SYSTEM / TELEMETRY`** — Live CPU, ZRAM/Memory pressure, Disk, and Network throughput.
+- [x] **`SYSTEM / TELEMETRY`** — Live CPU, memory, disk, and network throughput from `kova-telemetry`, with neutral waiting placeholders until real samples arrive.
 - [x] **`WORKSPACES`** — Minimal Hyprland/Niri workspace indicator with active window state.
 - [x] **`CLOCK & CALENDAR`** — High-hierarchy monospace time and compact monthly grid.
 - [x] **`CONNECTIVITY`** — Wi-Fi picker with password prompt, saved-network auto-connect, and Bluetooth scan/pair/connect.
-- [x] **`DEVELOPMENT / GIT`** — Active terminal directory watcher (branch, modified files, ahead/behind status).
+- [x] **`DEVELOPMENT / GIT`** — Optional status for a repository at `$HOME` (branch, modified files, ahead count). It requires `git`, which is not installed by default, and reports no-repository or unavailable state truthfully when those prerequisites are absent.
 - [x] **`NOW PLAYING`** — Restrained MPRIS media controller.
 
 ---

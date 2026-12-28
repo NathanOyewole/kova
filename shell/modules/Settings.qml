@@ -212,8 +212,10 @@ PanelWindow {
                             Text { text: "Profile"; color: Tokens.textMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                             Text {
                                 Layout.fillWidth: true
-                                text: KovaState.profile.toUpperCase() + "  ·  " + KovaState.profileReason
-                                color: Tokens.accent
+                                text: KovaState.telemetryReady
+                                      ? KovaState.profile.toUpperCase() + "  ·  " + KovaState.profileReason
+                                      : "DETECTING"
+                                color: KovaState.telemetryReady ? Tokens.accent : Tokens.textSecondary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
                                 elide: Text.ElideRight
@@ -231,7 +233,9 @@ PanelWindow {
                             Text { text: "Battery"; color: Tokens.textMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                             Text {
                                 Layout.fillWidth: true
-                                text: KovaState.battery > 0 ? KovaState.battery + "%" : "No battery (desktop)"
+                                text: !KovaState.telemetryReady
+                                      ? "Waiting for telemetry"
+                                      : KovaState.battery > 0 ? KovaState.battery + "%" : "No battery (desktop)"
                                 color: Tokens.textPrimary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
@@ -240,7 +244,9 @@ PanelWindow {
                             Text { text: "Memory"; color: Tokens.textMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                             Text {
                                 Layout.fillWidth: true
-                                text: KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GiB"
+                                text: KovaState.telemetryReady
+                                      ? KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GiB"
+                                      : "Waiting for telemetry"
                                 color: Tokens.textPrimary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs

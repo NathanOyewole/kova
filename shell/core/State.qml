@@ -8,23 +8,26 @@ QtObject {
   property bool launcherOpen: false
   property bool settingsOpen: false
 
-  // the System Telemetry (my 8GB RAM / 128GB SSD baseline)
-  property int cpuUsage: 24
-  property int cpuTemp: 48
-  property real memUsed: 3.1
-  property real memTotal: 8.0
-  property real diskUsed: 18.4
-  property real diskTotal: 128.0
-  property string netDown: "2.4MB/s"
-  property string netUp: "840KB/s"
-  property string uptime: "04D 12H 38M"
+  // System telemetry (populated by kova-telemetry; neutral until first sample)
+  property bool telemetryReady: false
+  property int cpuUsage: 0
+  property int cpuTemp: -1
+  property real memUsed: 0
+  property real memTotal: 0
+  property real diskUsed: 0
+  property real diskTotal: 0
+  property string netDown: "--"
+  property string netUp: "--"
+  property string uptime: "--"
 
-  // Development / Git State
-  property string gitRepo: "kova"
-  property string gitBranch: "main"
-  property int gitModified: 2
-  property int gitAhead: 1
-  property bool gitDirty: true
+  // Optional Git state for a repository at $HOME (requires git)
+  property string gitState: "waiting"
+  property string gitRepo: ""
+  property string gitBranch: ""
+  property int gitModified: 0
+  property int gitAhead: 0
+  property bool gitDirty: false
+  readonly property bool gitReady: telemetryReady && gitState === "ready"
 
   // Media State
   property bool mediaPlaying: false

@@ -85,7 +85,9 @@ WlSessionLock {
                 Item { Layout.fillWidth: true }
 
                 Text {
-                    text: "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G  ·  CPU " + KovaState.cpuUsage + "%  ·  UP " + KovaState.uptime
+                    text: KovaState.telemetryReady
+                          ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G  ·  CPU " + KovaState.cpuUsage + "%  ·  UP " + KovaState.uptime
+                          : "TELEMETRY WAITING"
                     color: Tokens.textMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs

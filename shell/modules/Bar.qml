@@ -290,15 +290,17 @@ PanelWindow {
                         Rectangle {
                             anchors.bottom: parent.bottom
                             width: parent.width
-                            height: Math.max(2, parent.height * Math.min(1, KovaState.memTotal > 0 ? KovaState.memUsed / KovaState.memTotal : 0))
+                            height: Math.max(2, parent.height * (KovaState.telemetryReady && KovaState.memTotal > 0 ? Math.min(1, KovaState.memUsed / KovaState.memTotal) : 0))
                             radius: 2
-                            color: (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.accent
+                            color: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.accent
                         }
                     }
 
                     Text {
-                        readonly property bool highMem: (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8
-                        text: "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G"
+                        readonly property bool highMem: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8
+                        text: KovaState.telemetryReady
+                              ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G"
+                              : "MEM --"
                         color: highMem ? Tokens.statusWarn : Tokens.textSecondary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
@@ -318,14 +320,14 @@ PanelWindow {
                         Rectangle {
                             anchors.bottom: parent.bottom
                             width: parent.width
-                            height: Math.max(2, parent.height * Math.min(1, KovaState.cpuUsage / 100))
+                            height: Math.max(2, parent.height * (KovaState.telemetryReady ? Math.min(1, KovaState.cpuUsage / 100) : 0))
                             radius: 2
                             color: Tokens.accent
                         }
                     }
 
                     Text {
-                        text: "CPU " + KovaState.cpuUsage + "%"
+                        text: KovaState.telemetryReady ? "CPU " + KovaState.cpuUsage + "%" : "CPU --"
                         color: Tokens.textSecondary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs

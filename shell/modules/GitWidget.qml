@@ -10,6 +10,62 @@ KovaPanel {
     implicitWidth: 340
     implicitHeight: contentCol.implicitHeight + (Tokens.spaceLg * 2)
 
+    readonly property bool gitWaiting: !KovaState.telemetryReady || KovaState.gitState === "waiting"
+    readonly property bool gitReady: KovaState.gitReady
+    readonly property bool gitNoRepo: KovaState.telemetryReady && KovaState.gitState === "no-repository"
+    readonly property bool gitUnavailable: KovaState.telemetryReady && KovaState.gitState === "unavailable"
+    readonly property bool gitError: KovaState.telemetryReady && KovaState.gitState === "error"
+
+    readonly property string stateLabel: {
+        if (gitWaiting)
+            return "WAITING"
+        if (gitReady)
+            return KovaState.gitDirty ? "DIRTY" : "CLEAN"
+        if (gitNoRepo)
+            return "NO REPO"
+        if (gitUnavailable)
+            return "NO GIT"
+        return "ERROR"
+    }
+
+    readonly property color stateColor: {
+        if (gitReady)
+            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.accent
+        return gitError ? Tokens.statusWarn : Tokens.textSecondary
+    }
+
+    readonly property color stateBackground: {
+        if (gitReady)
+            return KovaState.gitDirty ? Tokens.statusWarnSoft : Tokens.accentSoft
+        return Tokens.controlFill
+    }
+
+    readonly property color stateBorder: {
+        if (gitReady)
+            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.accentGlow
+        return Tokens.cardBorder
+    }
+
+    readonly property string titleText: {
+        if (gitWaiting)
+            return "Waiting for telemetry"
+        if (gitReady)
+            return KovaState.gitRepo
+        if (gitNoRepo)
+            return "No repository at ~"
+        if (gitUnavailable)
+            return "Git not installed"
+        return "Git status unavailable"
+    }
+
+    readonly property string repoSummary: {
+        if (gitReady)
+            return KovaState.gitRepo
+        if (gitNoRepo)
+            return "Not found at ~"
+        return "--"
+    }
+
     component DataRow: RowLayout {
         property string keyText: ""
         property string valText: ""
@@ -59,18 +115,18 @@ KovaPanel {
             Item { Layout.fillWidth: true }
 
             Rectangle {
-                implicitWidth: dirtyText.implicitWidth + Tokens.spaceMd
+                implicitWidth: stateText.implicitWidth + Tokens.spaceMd
                 implicitHeight: 22
                 radius: 7
-                color: KovaState.gitDirty ? Tokens.statusWarnSoft : Tokens.accentSoft
+                color: root.stateBackground
                 border.width: Tokens.borderWidth
-                border.color: KovaState.gitDirty ? Tokens.statusWarn : Tokens.accentGlow
+                border.color: root.stateBorder
 
                 Text {
-                    id: dirtyText
+                    id: stateText
                     anchors.centerIn: parent
-                    text: KovaState.gitDirty ? "DIRTY" : "CLEAN"
-                    color: KovaState.gitDirty ? Tokens.statusWarn : Tokens.accent
+                    text: root.stateLabel
+                    color: root.stateColor
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
                     font.bold: true
@@ -90,8 +146,8 @@ KovaPanel {
 
             Text {
                 Layout.fillWidth: true
-                text: KovaState.gitRepo
-                color: Tokens.textPrimary
+                text: root.titleText
+                color: root.gitReady ? Tokens.textPrimary : Tokens.textSecondary
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textMd
                 font.weight: Font.Medium
@@ -99,6 +155,7 @@ KovaPanel {
             }
 
             Rectangle {
+                visible: root.gitReady
                 implicitWidth: branchText.implicitWidth + Tokens.spaceMd
                 implicitHeight: 24
                 radius: 8
@@ -109,7 +166,7 @@ KovaPanel {
                 Text {
                     id: branchText
                     anchors.centerIn: parent
-                    text: KovaState.gitBranch
+                    text: KovaState.gitBranch || "detached"
                     color: Tokens.accent
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
@@ -120,23 +177,23 @@ KovaPanel {
 
         DataRow {
             keyText: "REPOSITORY"
-            valText: KovaState.gitRepo
+            valText: root.repoSummary
         }
 
         DataRow {
             keyText: "BRANCH"
-            valText: KovaState.gitBranch
-            valColor: Tokens.accent
+            valText: root.gitReady ? KovaState.gitBranch : "--"
+            valColor: root.gitReady ? Tokens.accent : Tokens.textPrimary
         }
 
         DataRow {
             keyText: "CHANGES"
-            valText: KovaState.gitModified + " MODIFIED"
+            valText: root.gitReady ? KovaState.gitModified + " MODIFIED" : "--"
         }
 
         DataRow {
             keyText: "COMMITS"
-            valText: KovaState.gitAhead + " AHEAD"
+            valText: root.gitReady ? KovaState.gitAhead + " AHEAD" : "--"
         }
     }
 }

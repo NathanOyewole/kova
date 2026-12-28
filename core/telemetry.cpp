@@ -10,6 +10,7 @@
 #include <sstream>
 #include <string>
 #include <sys/statvfs.h>
+#include <sys/wait.h>
 #include <thread>
 
 namespace fs = std::filesystem;
@@ -28,8 +29,9 @@ struct NetBytes {
 };
 
 struct GitInfo {
-  std::string repo = "none";
-  std::string branch = "detached";
+  std::string state = "no-repository";
+  std::string repo;
+  std::string branch;
   int modified = 0;
   int ahead = 0;
   bool dirty = false;
@@ -176,7 +178,7 @@ int readCpuTemp() {
   long milliC = 0;
   if (file >> milliC)
     return static_cast<int>(milliC / 1000);
-  return 0; // Fallback on virtual kernels like WSL2
+  return -1; // No readable sensor on virtual kernels like WSL2
 }
 
 void readMem(double &usedGb, double &totalGb) {
@@ -252,45 +254,96 @@ std::string readUptime() {
   return std::string(buf);
 }
 
+std::string shellQuote(const std::string &value) {
+  std::string quoted = "'";
+  for (char c : value) {
+    if (c == '\'')
+      quoted += "'\\''";
+    else
+      quoted.push_back(c);
+  }
+  quoted.push_back('\'');
+  return quoted;
+}
+
 GitInfo readGit(const std::string &repoPath) {
   GitInfo info;
-  fs::path absPath = fs::weakly_canonical(repoPath);
-  if (!fs::exists(absPath / ".git"))
+  std::error_code ec;
+  const fs::path absPath = fs::weakly_canonical(repoPath, ec);
+  if (ec || !fs::exists(absPath / ".git", ec))
     return info;
 
-  info.repo = absPath.filename().string();
-  std::string cmd =
-      "git -C \"" + absPath.string() + "\" status --porcelain -b 2>/dev/null";
+  const std::string cmd = "git -C " + shellQuote(absPath.string()) +
+                          " status --porcelain -b 2>/dev/null";
   FILE *pipe = popen(cmd.c_str(), "r");
-  if (!pipe)
+  if (!pipe) {
+    info.state = "error";
     return info;
+  }
 
-  char line[256];
+  GitInfo parsed;
+  const std::string repoName = absPath.filename().string();
+  parsed.repo = repoName.empty() ? absPath.string() : repoName;
+
+  char line[1024];
   bool firstLine = true;
   while (fgets(line, sizeof(line), pipe)) {
     std::string s(line);
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
+      s.pop_back();
     if (firstLine) {
       firstLine = false;
-      // Parse "## main...origin/main [ahead 1]"
-      auto dots = s.find("...");
-      if (dots != std::string::npos && s.size() > 3) {
-        info.branch = s.substr(3, dots - 3);
-      } else if (s.size() > 3) {
-        info.branch = s.substr(3);
-        if (!info.branch.empty() && info.branch.back() == '\n')
-          info.branch.pop_back();
+      // Parse "## main...origin/main [ahead 1]".
+      if (s.rfind("## ", 0) == 0) {
+        s = s.substr(3);
+        const auto dots = s.find("...");
+        if (dots != std::string::npos) {
+          parsed.branch = s.substr(0, dots);
+        } else {
+          const auto bracket = s.find(" [");
+          if (bracket != std::string::npos)
+            s = s.substr(0, bracket);
+          const std::string noCommits = "No commits yet on ";
+          const std::string initial = "Initial commit on ";
+          if (s.rfind(noCommits, 0) == 0)
+            parsed.branch = s.substr(noCommits.size());
+          else if (s.rfind(initial, 0) == 0)
+            parsed.branch = s.substr(initial.size());
+          else
+            parsed.branch = s;
+        }
       }
-      auto aheadPos = s.find("ahead ");
+      const auto aheadPos = s.find("ahead ");
       if (aheadPos != std::string::npos) {
-        info.ahead = std::stoi(s.substr(aheadPos + 6));
+        try {
+          parsed.ahead = std::stoi(s.substr(aheadPos + 6));
+        } catch (...) {
+          parsed.ahead = 0;
+        }
       }
-    } else {
-      info.modified++;
-      info.dirty = true;
+    } else if (!s.empty()) {
+      parsed.modified++;
+      parsed.dirty = true;
     }
   }
-  pclose(pipe);
-  return info;
+  const int status = pclose(pipe);
+  if (status == -1 || !WIFEXITED(status)) {
+    info.state = "error";
+    return info;
+  }
+  const int code = WEXITSTATUS(status);
+  if (code == 127) {
+    info.state = "unavailable";
+    return info;
+  }
+  if (code != 0) {
+    info.state = "error";
+    return info;
+  }
+  if (parsed.branch.empty())
+    parsed.branch = "detached";
+  parsed.state = "ready";
+  return parsed;
 }
 
 int main(int argc, char *argv[]) {
@@ -331,8 +384,9 @@ int main(int argc, char *argv[]) {
               << "\""
               << ",\"netUp\":\"" << netUp << "\""
               << ",\"uptime\":\"" << readUptime() << "\""
-              << ",\"gitRepo\":\"" << git.repo << "\""
-              << ",\"gitBranch\":\"" << git.branch << "\""
+              << ",\"gitState\":\"" << git.state << "\""
+              << ",\"gitRepo\":\"" << jsonEscape(git.repo) << "\""
+              << ",\"gitBranch\":\"" << jsonEscape(git.branch) << "\""
               << ",\"gitModified\":" << git.modified
               << ",\"gitAhead\":" << git.ahead
               << ",\"gitDirty\":" << (git.dirty ? "true" : "false")

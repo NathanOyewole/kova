@@ -40,11 +40,12 @@ ShellRoot {
                     KovaState.uptime = s.uptime
                     KovaState.netDown = s.netDown
                     KovaState.netUp = s.netUp
-                    KovaState.gitRepo = s.gitRepo
-                    KovaState.gitBranch = s.gitBranch
-                    KovaState.gitModified = s.gitModified
-                    KovaState.gitAhead = s.gitAhead
-                    KovaState.gitDirty = s.gitDirty
+                    KovaState.gitState = s.gitState || "unavailable"
+                    KovaState.gitRepo = s.gitRepo || ""
+                    KovaState.gitBranch = s.gitBranch || ""
+                    KovaState.gitModified = s.gitModified || 0
+                    KovaState.gitAhead = s.gitAhead || 0
+                    KovaState.gitDirty = Boolean(s.gitDirty)
                     if (s.profile)
                         KovaState.profile = s.profile
                     if (s.profileReason)
@@ -55,6 +56,7 @@ ShellRoot {
                         KovaState.compositor = s.compositor
                     if (s.battery !== undefined)
                         KovaState.battery = s.battery
+                    KovaState.telemetryReady = true
                 } catch (e) {
                     console.warn("Telemetry parse error", e)
                 }

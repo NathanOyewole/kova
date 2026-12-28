@@ -360,6 +360,70 @@ else
     echo "  (skipped: qmlformat not installed)"
 fi
 
+echo "[KOVA] Checking telemetry and Git truthfulness..."
+for fake in \
+    'property int cpuUsage: 24' \
+    'property int cpuTemp: 48' \
+    'property real memUsed: 3.1' \
+    'property real memTotal: 8.0' \
+    'property real diskUsed: 18.4' \
+    'property real diskTotal: 128.0' \
+    'property string netDown: "2.4MB/s"' \
+    'property string netUp: "840KB/s"' \
+    'property string uptime: "04D 12H 38M"' \
+    'property string gitRepo: "kova"' \
+    'property string gitBranch: "main"' \
+    'property int gitModified: 2' \
+    'property int gitAhead: 1' \
+    'property bool gitDirty: true'; do
+    if grep -Fq "$fake" shell/core/State.qml; then
+        fail "fabricated default in State.qml: $fake"
+    fi
+done
+grep -Fq 'property bool telemetryReady: false' shell/core/State.qml \
+    || fail "telemetry must start in a neutral not-ready state"
+grep -Fq 'property string netDown: "--"' shell/core/State.qml \
+    || fail "telemetry placeholders must be neutral"
+grep -Fq 'property string gitState: "waiting"' shell/core/State.qml \
+    || fail "Git state must start neutral until telemetry arrives"
+grep -Fq 'KovaState.telemetryReady = true' shell/shell.qml \
+    || fail "shell telemetry must mark state ready only after a sample"
+grep -Fq 'KovaState.telemetryReady = true' shell/preview.qml \
+    || fail "preview telemetry must mark state ready only after a sample"
+grep -Fq 'KovaState.gitState = s.gitState' shell/shell.qml \
+    || fail "shell must consume telemetry Git state"
+grep -Fq 'gitState' core/telemetry.cpp \
+    || fail "telemetry must distinguish Git states"
+grep -Fq 'no-repository' core/telemetry.cpp \
+    || fail "telemetry must report missing repositories explicitly"
+grep -Fq 'unavailable' core/telemetry.cpp \
+    || fail "telemetry must report missing git explicitly"
+grep -Fq 'WEXITSTATUS' core/telemetry.cpp \
+    || fail "telemetry must check git command exit status"
+if grep -Fq 'std::string repo = "none"' core/telemetry.cpp; then
+    fail "telemetry must not fabricate a default repository name"
+fi
+for needle in 'NO REPO' 'NO GIT' 'No repository at ~' 'Git not installed'; do
+    grep -Fq "$needle" shell/modules/GitWidget.qml \
+        || fail "Git widget missing truthful state: $needle"
+done
+grep -Fq 'root.ready ? "OPERATIONAL" : "WAITING"' shell/modules/Telemetry.qml \
+    || fail "telemetry widget must show waiting state before samples"
+grep -Fq 'KovaState.cpuTemp >= 0' shell/modules/Telemetry.qml \
+    || fail "telemetry widget must not render a missing temperature sensor as 0C"
+for module in shell/modules/Bar.qml shell/modules/LockScreen.qml shell/modules/Settings.qml; do
+    grep -Fq 'KovaState.telemetryReady' "$module" \
+        || fail "$module must guard telemetry placeholders"
+done
+if grep -Fq 'Active terminal directory watcher' README.md; then
+    fail "README must not claim an active-terminal Git watcher"
+fi
+grep -Fq 'repository at `$HOME`' README.md \
+    || fail "README must document the actual Git watch location"
+grep -Fq 'not installed by default' README.md \
+    || fail "README must note that git is not installed by default"
+pass "telemetry and Git truthfulness"
+
 echo "[KOVA] Verifying update bundle..."
 KOVA_ISO="$TMP/no.iso" KOVA_BUILD_DIR="$TMP/update-build" \
     ./scripts/build-update.sh >/dev/null
