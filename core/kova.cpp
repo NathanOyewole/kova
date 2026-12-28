@@ -1902,6 +1902,35 @@ int main(int argc, char *argv[]) {
       op = "doctor --fix";
     if (op == "check-update")
       return checkKovaUpdate();
+
+    // Integrate Config Schema Validator: catch config errors before building ISO
+    const char* validator_path = "/home/bola/kova/kova-config-validator/target/release/kova-config-validator";
+    const char* schemas[] = {"hyprland", "zsh"};
+    bool all_passed = true;
+    for (int s = 0; s < 2; s++) {
+      const char* schema = schemas[s];
+      const char* config_files[2];
+      int cfg_count = 0;
+      if (strcmp(schema, "hyprland") == 0) {
+        config_files[cfg_count++] = "/etc/skel/.config/hypr/hyprland.conf";
+      } else if (strcmp(schema, "zsh") == 0) {
+        config_files[cfg_count++] = "/etc/skel/.zshrc";
+      }
+      for (int c = 0; c < cfg_count; c++) {
+        const char* config_file = config_files[c];
+        if (config_file != nullptr && access(config_file, F_OK) == 0) {
+          char cmd[512];
+          snprintf(cmd, sizeof(cmd), "%s --config %s --schema %s", validator_path, config_file, schema);
+          int exit_code = system(cmd);
+          if (exit_code != 0) {
+            all_passed = false;
+            warn(("Config schema validation failed for " + std::string(schema) + " (" + std::string(config_file) + ")").c_str());
+          }
+        }
+      }
+    }
+    if (!all_passed) { return 1; }
+
     printDoctor();
     if (std::find(args.begin() + 2, args.end(), "--fix") != args.end())
       return applyDoctorFixes();

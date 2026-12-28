@@ -2,3 +2,8 @@ core/kova-telemetry
 iso/out/
 core/kova
 dist/
+
+
+# Added by cargo
+/target
+/kova-config-validator/target

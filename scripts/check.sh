@@ -716,6 +716,17 @@ if grep -RIn --exclude-dir=.git --exclude=check.sh 'qs ipc' compositor scripts s
 fi
 pass "shell IPC path"
 
+echo "[KOVA] Checking config schemas with kova-config-validator..."
+if [ -f "$REPO_ROOT/kova-config-validator/target/release/kova-config-validator" ]; then
+    "$REPO_ROOT/kova-config-validator/target/release/kova-config-validator" --config "$REPO_ROOT/compositor/hyprland.conf" --schema hyprland \
+        || fail "hyprland.conf failed schema validation"
+    "$REPO_ROOT/kova-config-validator/target/release/kova-config-validator" --config "$REPO_ROOT/iso/profile/airootfs/etc/skel/.zshrc" --schema zsh \
+        || fail ".zshrc failed schema validation"
+    pass "config schema validation"
+else
+    echo "  (skipped config schema validator: binary not built)"
+fi
+
 echo "[KOVA] Checking working tree whitespace..."
 git diff --check
 pass "git diff --check"
