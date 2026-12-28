@@ -27,8 +27,6 @@ build() {
         "$_source_dir/core/kova.cpp" -o "$srcdir/kova"
     g++ -O2 -std=c++17 -DKOVA_VERSION="\"$pkgver\"" \
         "$_source_dir/core/telemetry.cpp" -o "$srcdir/kova-telemetry"
-    cargo build --release -q --manifest-path "$_source_dir/kova-config-validator/Cargo.toml"
-    cargo build --release -q --manifest-path "$_source_dir/kova-scan/Cargo.toml"
 }
 
 package() {
