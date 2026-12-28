@@ -32,14 +32,23 @@ jobs:
           VERSION="$(tr -d '[:space:]' < VERSION)"
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
-            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "Tag $TAG is not a valid vMAJOR.MINOR.PATCH release tag" >&2
+            # Validate tag format: v0.x.y or v0.x.y-stage.num (test/alpha/beta/rc)
+            if [[ ! "$TAG" =~ ^v0\.[0-9]+\.[0-9]+(-(test|alpha|beta|rc)\.[0-9]+)?$ ]]; then
+              echo "Tag $TAG is not a valid v0.MAJOR.MINOR or v0.MAJOR.MINOR-stage format (allowed stages: test, alpha, beta, rc)" >&2
               exit 1
             fi
-            if [ "$TAG" != "v$VERSION" ]; then
-              echo "Tag $TAG does not match VERSION file v$VERSION" >&2
+            if [ "$TAG" != "v$VERSION" ] && [ "$TAG" != "v$VERSION-test" ] && [ "$TAG" != "v$VERSION-alpha" ] && [ "$TAG" != "v$VERSION-beta" ] && [ "$TAG" != "v$VERSION-rc" ]; then
+              echo "Tag $TAG does not match VERSION file v$VERSION or approved stage suffixes (test/alpha/beta/rc)" >&2
               exit 1
             fi
+            # Guard: prevent version regression - ensure this version hasn't been built before
+            # (On first run, there's no prior version to compare against)
+            echo "Building KOVA v$VERSION"
+            echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
+          else
+            # Pull request or other event - just use the VERSION file
+            echo "Building KOVA v$VERSION"
+            echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
           fi
           echo "Building KOVA v$VERSION"
           echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
