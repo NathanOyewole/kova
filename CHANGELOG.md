@@ -24,7 +24,14 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
 - **Hardware-aware sensors**: Missing CPU temperature sensors are reported
   as `-1` and hidden from the UI instead of rendering as `0°C`.
 - **Branded GRUB**: Installed systems now use the KOVA GRUB theme and
-  properly configure Plymouth for encrypted or standard root.
+  properly configure Plymouth for the standard root.
+- **ISO-driven updates**: Every ISO built by `scripts/build-iso.sh` embeds the
+  matching platform update bundle, and `kova update --iso <file.iso>` mounts
+  the ISO read-only, verifies the bundle checksum, and applies the KOVA layer
+  offline (including initramfs refresh on installed systems).
+- **Rolling update ergonomics**: `kova update` now detects the `main-latest`
+  rolling tag and applies it without requiring `--force`; `kova check-update`
+  reports the rolling build as available instead of "up to date".
 - **Developer guard**: Added truthfulness assertions to `scripts/check.sh`
   to prevent fabricated telemetry or inaccurate documentation regressions.
 
@@ -32,7 +39,10 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
 
 - `kova update` now rebuilds initramfs on installed systems to apply
   Plymouth/branding changes, while skipping the live environment.
-- README aligned with actual Git watcher behavior and `git` requirement.
+- Rolling `main-latest` updates can be applied with
+  `kova channel main-latest` followed by `kova update --kova-only`.
+- README aligned with actual Git watcher behavior, `git` requirement, and the
+  ISO-driven/rolling update paths.
 
 ## [1.0.0] - 2026-12-27
 

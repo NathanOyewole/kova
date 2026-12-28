@@ -1030,6 +1030,7 @@ void printHelp() {
             << "      Search official + AUR repositories\n"
             << "  " << LIME << "update" << RESET
             << "             Arch package upgrade + latest KOVA release\n"
+            << "             (--iso <file.iso> applies the KOVA layer offline)\n"
             << "  " << LIME << "check-update" << RESET
             << "       Check for a newer KOVA release without installing\n"
             << "  " << LIME << "clean" << RESET
@@ -1059,7 +1060,7 @@ void printHelp() {
             << "  " << LIME << "version" << RESET
             << "            Show KOVA CLI & distro version\n\n"
             << RESET << MUTED
-            << "Update flags: --system-only, --kova-only, --force\n"
+            << "Update flags: --system-only, --kova-only, --force, --iso <path.iso>\n"
             << "Update channel: KOVA_UPDATE_URL or /etc/kova/update.conf\n";
 }
 
@@ -1251,6 +1252,104 @@ void printStatus() {
   printDivider();
 }
 
+bool isRollingManifest(const UpdateManifest &manifest) {
+  return manifest.tag == "main-latest";
+}
+
+bool verifySha256(const fs::path &file, const std::string &expected,
+                  const std::string &label) {
+  std::string output;
+  if (!runCapture({"sha256sum", file.string()}, output) || output.empty()) {
+    warn("could not verify " + label + " checksum");
+    return false;
+  }
+  std::string actual = output.substr(0, output.find_first_of(" \t\n"));
+  std::string wanted = expected;
+  std::transform(actual.begin(), actual.end(), actual.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  std::transform(wanted.begin(), wanted.end(), wanted.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  if (actual != wanted) {
+    warn(label + " checksum mismatch");
+    return false;
+  }
+  return true;
+}
+
+bool extractKovaBundle(const fs::path &bundlePath,
+                       const std::string &targetRoot) {
+  std::vector<std::string> extractCmd = {
+      "tar", "-xzf", bundlePath.string(), "-C", targetRoot,
+      "--no-same-owner"};
+  if (targetRoot == "/")
+    extractCmd = privileged(extractCmd);
+  if (runCommand(extractCmd) != 0) {
+    warn("failed to apply KOVA update bundle");
+    return false;
+  }
+  return true;
+}
+
+void refreshInstalledInitramfs(const std::string &targetRoot) {
+  // The Plymouth theme and daemon config are embedded in the initramfs, so
+  // extract-only updates need an initramfs rebuild on installed systems.
+  const bool installedSystem =
+      targetRoot == "/" && fs::exists("/etc/mkinitcpio.conf") &&
+      !fs::exists("/etc/mkinitcpio.conf.d/archiso.conf");
+  if (!installedSystem)
+    return;
+  bool plymouthHook = false;
+  std::istringstream mkinitcpioConf(readFile("/etc/mkinitcpio.conf"));
+  std::string line;
+  while (std::getline(mkinitcpioConf, line)) {
+    line = trim(line);
+    if (line.rfind("HOOKS=", 0) == 0 &&
+        line.find("plymouth") != std::string::npos) {
+      plymouthHook = true;
+      break;
+    }
+  }
+  const bool plymouthConfigured =
+      plymouthHook &&
+      fs::exists("/usr/share/plymouth/themes/kova/kova.script") &&
+      fs::exists("/etc/plymouth/plymouthd.conf");
+  if (!plymouthConfigured) {
+    warn("Plymouth boot splash is not configured; reinstall KOVA or add "
+         "the plymouth hook and run 'sudo mkinitcpio -P'");
+  } else if (hasCommand("mkinitcpio")) {
+    step("Refreshing initramfs with updated KOVA splash...");
+    if (runCommand(privileged({"mkinitcpio", "-P"})) != 0) {
+      warn("could not rebuild initramfs; run 'sudo mkinitcpio -P' to embed "
+           "the updated Plymouth theme");
+    }
+  } else {
+    warn("mkinitcpio not found; run 'sudo mkinitcpio -P' to embed the "
+         "updated Plymouth theme");
+  }
+}
+
+void announceKovaUpdate(const std::string &current, const std::string &next,
+                        const std::string &suffix) {
+  step("KOVA updated: " + current + " -> " + next + suffix);
+  std::cout << MUTED
+            << "Restart Quickshell (or sign out and back in) to load updated "
+               "shell/components."
+            << RESET << "\n";
+}
+
+struct MountGuard {
+  fs::path path;
+  bool active = false;
+  void release() {
+    if (!active)
+      return;
+    active = false;
+    if (runCommand(privileged({"umount", path.string()})) != 0)
+      warn("could not unmount temporary KOVA ISO mount: " + path.string());
+  }
+  ~MountGuard() { release(); }
+};
+
 int checkKovaUpdate() {
   UpdateManifest manifest;
   std::string error;
@@ -1261,6 +1360,7 @@ int checkKovaUpdate() {
 
   const std::string current = installedKovaVersion();
   const int cmp = compareVersions(manifest.version, current);
+  const bool rolling = isRollingManifest(manifest);
   std::cout << LIME << BOLD << "KOVA // UPDATE CHECK" << RESET << "\n";
   printDivider();
   std::cout << WHITE << "INSTALLED : " << RESET << current << "\n";
@@ -1268,7 +1368,15 @@ int checkKovaUpdate() {
   if (!manifest.tag.empty())
     std::cout << MUTED << "  (" << manifest.tag << ")" << RESET;
   std::cout << "\n";
-  if (cmp > 0) {
+  if (rolling) {
+    std::cout << LIME << BOLD << "STATUS    : " << RESET << LIME
+              << "update available" << RESET << MUTED << "  (rolling build)"
+              << RESET << "\n";
+    std::cout << MUTED
+              << "Run 'kova update --kova-only' to refresh the rolling KOVA "
+                 "layer."
+              << RESET << "\n";
+  } else if (cmp > 0) {
     std::cout << LIME << BOLD << "STATUS    : " << RESET << LIME
               << "update available" << RESET << "\n";
     std::cout << MUTED << "Run 'kova update' to install it." << RESET << "\n";
@@ -1289,7 +1397,9 @@ int applyKovaUpdate(bool force) {
   }
 
   const std::string current = installedKovaVersion();
-  if (!force && compareVersions(manifest.version, current) <= 0) {
+  const bool rolling = isRollingManifest(manifest);
+  if (!force && !rolling &&
+      compareVersions(manifest.version, current) <= 0) {
     step("KOVA platform is already up to date (v" + current + ").");
     return 0;
   }
@@ -1310,22 +1420,8 @@ int applyKovaUpdate(bool force) {
   }
 
   if (!manifest.sha256.empty()) {
-    std::string output;
-    if (!runCapture({"sha256sum", bundlePath.string()}, output) ||
-        output.empty()) {
-      warn("could not verify update bundle checksum");
+    if (!verifySha256(bundlePath, manifest.sha256, "update bundle"))
       return 1;
-    }
-    std::string actual = output.substr(0, output.find_first_of(" \t\n"));
-    std::string expected = manifest.sha256;
-    std::transform(actual.begin(), actual.end(), actual.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
-    std::transform(expected.begin(), expected.end(), expected.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
-    if (actual != expected) {
-      warn("update bundle checksum mismatch");
-      return 1;
-    }
   } else {
     warn("update manifest has no checksum; continuing without verification");
   }
@@ -1337,15 +1433,8 @@ int applyKovaUpdate(bool force) {
   }
 
   step("Installing KOVA " + manifest.version + " platform layer...");
-  std::vector<std::string> extractCmd = {
-      "tar", "-xzf", bundlePath.string(), "-C", targetRoot,
-      "--no-same-owner"};
-  if (targetRoot == "/")
-    extractCmd = privileged(extractCmd);
-  if (runCommand(extractCmd) != 0) {
-    warn("failed to apply KOVA update bundle");
+  if (!extractKovaBundle(bundlePath, targetRoot))
     return 1;
-  }
 
   const std::string installedAfter =
       trim(readFile(rooted("/usr/share/kova/version")));
@@ -1353,48 +1442,110 @@ int applyKovaUpdate(bool force) {
     warn("installed version marker (" + installedAfter +
          ") does not match release manifest (" + manifest.version + ")");
   }
+  refreshInstalledInitramfs(targetRoot);
+  announceKovaUpdate(current, manifest.version,
+                     rolling ? " (rolling main-latest)" : "");
+  return 0;
+}
 
-  // The Plymouth theme and daemon config are embedded in the initramfs, so
-  // extract-only updates need an initramfs rebuild on installed systems.
-  const bool installedSystem =
-      targetRoot == "/" && fs::exists("/etc/mkinitcpio.conf") &&
-      !fs::exists("/etc/mkinitcpio.conf.d/archiso.conf");
-  if (installedSystem) {
-    bool plymouthHook = false;
-    std::istringstream mkinitcpioConf(readFile("/etc/mkinitcpio.conf"));
-    std::string line;
-    while (std::getline(mkinitcpioConf, line)) {
-      line = trim(line);
-      if (line.rfind("HOOKS=", 0) == 0 &&
-          line.find("plymouth") != std::string::npos) {
-        plymouthHook = true;
+int applyKovaUpdateFromIso(const std::string &isoPath) {
+  const fs::path iso = isoPath;
+  std::error_code ec;
+  if (!fs::exists(iso, ec) || !fs::is_regular_file(iso, ec)) {
+    warn("KOVA ISO does not exist: " + isoPath);
+    return 1;
+  }
+
+  TempDir tmp;
+  if (tmp.path.empty()) {
+    warn("could not create temporary update directory");
+    return 1;
+  }
+  const fs::path mountDir = tmp.path / "iso";
+  fs::create_directories(mountDir, ec);
+  if (ec) {
+    warn("could not create temporary mount directory");
+    return 1;
+  }
+
+  step("Mounting KOVA ISO " + iso.filename().string() + "...");
+  if (runCommand(privileged({"mount", "-o", "loop,ro", iso.string(),
+                             mountDir.string()})) != 0) {
+    warn("could not mount ISO read-only (loop mounts require root)");
+    return 1;
+  }
+  MountGuard mount;
+  mount.path = mountDir;
+  mount.active = true;
+
+  const fs::path updateDir = mountDir / "usr" / "share" / "kova" / "update";
+  fs::path bundlePath;
+  if (fs::exists(updateDir, ec) && fs::is_directory(updateDir, ec)) {
+    fs::directory_iterator it(updateDir, ec);
+    for (; !ec && it != fs::directory_iterator(); it.increment(ec)) {
+      const fs::path candidate = it->path();
+      std::error_code typeEc;
+      if (!it->is_regular_file(typeEc))
+        continue;
+      const std::string name = candidate.filename().string();
+      const std::string prefix = "kova-update-";
+      const std::string suffix = ".tar.gz";
+      if (name.rfind(prefix, 0) == 0 &&
+          name.size() > prefix.size() + suffix.size() &&
+          name.compare(name.size() - suffix.size(), suffix.size(), suffix) ==
+              0) {
+        bundlePath = candidate;
         break;
       }
     }
-    const bool plymouthConfigured =
-        plymouthHook &&
-        fs::exists("/usr/share/plymouth/themes/kova/kova.script") &&
-        fs::exists("/etc/plymouth/plymouthd.conf");
-    if (!plymouthConfigured) {
-      warn("Plymouth boot splash is not configured; reinstall KOVA or add "
-           "the plymouth hook and run 'sudo mkinitcpio -P'");
-    } else if (hasCommand("mkinitcpio")) {
-      step("Refreshing initramfs with updated KOVA splash...");
-      if (runCommand(privileged({"mkinitcpio", "-P"})) != 0) {
-        warn("could not rebuild initramfs; run 'sudo mkinitcpio -P' to embed "
-             "the updated Plymouth theme");
-      }
-    } else {
-      warn("mkinitcpio not found; run 'sudo mkinitcpio -P' to embed the "
-           "updated Plymouth theme");
-    }
+  }
+  if (bundlePath.empty()) {
+    warn("KOVA ISO has no embedded update bundle; rebuild it with the "
+         "current scripts/build-iso.sh");
+    return 1;
   }
 
-  step("KOVA updated: " + current + " -> " + manifest.version);
-  std::cout << MUTED
-            << "Restart Quickshell (or sign out and back in) to load updated "
-               "shell/components."
-            << RESET << "\n";
+  const fs::path checksumFile = fs::path(bundlePath.string() + ".sha256");
+  std::string expected;
+  if (fs::exists(checksumFile, ec)) {
+    std::istringstream checksumStream(readFile(checksumFile.string()));
+    checksumStream >> expected;
+  }
+  if (!expected.empty()) {
+    if (!verifySha256(bundlePath, expected, "ISO update bundle"))
+      return 1;
+  } else {
+    warn("ISO update bundle has no checksum; continuing without verification");
+  }
+
+  const std::string isoVersion =
+      trim(readFile((mountDir / "usr/share/kova/version").string()));
+  const std::string current = installedKovaVersion();
+  const std::string targetRoot = installRoot().empty() ? "/" : installRoot();
+  if (targetRoot != "/" && !fs::exists(targetRoot)) {
+    warn("update target root does not exist: " + targetRoot);
+    return 1;
+  }
+
+  step("Installing KOVA " + (isoVersion.empty() ? "platform" : isoVersion) +
+       " layer from ISO...");
+  if (!extractKovaBundle(bundlePath, targetRoot))
+    return 1;
+
+  const std::string installedAfter =
+      trim(readFile(rooted("/usr/share/kova/version")));
+  if (!isoVersion.empty() && !installedAfter.empty() &&
+      installedAfter != isoVersion) {
+    warn("installed version marker (" + installedAfter +
+         ") does not match ISO bundle (" + isoVersion + ")");
+  }
+  const std::string next =
+      !isoVersion.empty()
+          ? isoVersion
+          : (installedAfter.empty() ? current : installedAfter);
+  refreshInstalledInitramfs(targetRoot);
+  mount.release();
+  announceKovaUpdate(current, next, "");
   return 0;
 }
 
@@ -1484,6 +1635,7 @@ int main(int argc, char *argv[]) {
     bool systemOnly = false;
     bool kovaOnly = false;
     bool forceKova = false;
+    std::string isoPath;
     std::vector<std::string> passthrough;
     for (size_t i = 2; i < args.size(); ++i) {
       if (args[i] == "--system-only" || args[i] == "--no-kova")
@@ -1492,8 +1644,25 @@ int main(int argc, char *argv[]) {
         kovaOnly = true;
       else if (args[i] == "--force")
         forceKova = true;
+      else if (args[i] == "--iso") {
+        if (i + 1 >= args.size()) {
+          warn("usage: kova update --iso <path.iso>");
+          return 1;
+        }
+        isoPath = args[++i];
+      } else if (args[i].rfind("--iso=", 0) == 0)
+        isoPath = args[i].substr(6);
       else
         passthrough.push_back(args[i]);
+    }
+
+    if (!isoPath.empty()) {
+      if (systemOnly) {
+        warn("--iso cannot be combined with --system-only");
+        return 1;
+      }
+      step("Applying KOVA platform layer from ISO (packages unchanged)...");
+      return applyKovaUpdateFromIso(isoPath);
     }
 
     if (!kovaOnly) {

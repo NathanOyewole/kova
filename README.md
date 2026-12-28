@@ -102,6 +102,7 @@ kova install <pkg...>       # pacman, or yay when installed and not root
 kova remove <pkg...>        # pacman -Rns
 kova search <term>          # pacman -Ss / yay -Ss
 kova update                 # Arch package upgrade + latest KOVA platform release
+kova update --iso <file.iso>  # apply the KOVA layer from a local KOVA ISO (offline)
 kova check-update           # check whether a newer KOVA release is available
 kova clean                  # prune old package caches and vacuum journal logs
 kova sync                   # pull + recompile from a local git checkout (install git first)
@@ -162,9 +163,17 @@ Override with `kova profile set eco|balanced|performance` (stored in
    `mkarchiso`.
 5. Restart Quickshell or sign out/in to load the updated shell.
 
-Useful flags: `--system-only`, `--kova-only`, `--force`. If no release channel
-is reachable, `git` is installed, and a local KOVA git checkout exists (`~/kova`
-or `$KOVA_REPO`), `kova update` falls back to pulling and rebuilding it.
+Useful flags: `--system-only`, `--kova-only`, `--force`, and `--iso <path.iso>`.
+If no release channel is reachable, `git` is installed, and a local KOVA git
+checkout exists (`~/kova` or `$KOVA_REPO`), `kova update` falls back to pulling
+and rebuilding it.
+
+Every ISO built by `scripts/build-iso.sh` embeds its matching platform update
+bundle at `/usr/share/kova/update/`. `kova update --iso <file.iso>` mounts the
+ISO read-only, verifies the embedded bundle checksum, applies the KOVA layer
+offline, and refreshes the initramfs on installed systems. It does not touch
+Arch packages (use a normal `kova update` for package upgrades), so a freshly
+downloaded ISO can refresh an installed test system without reinstalling it.
 
 ### Update channel configuration
 
@@ -191,16 +200,21 @@ the KOVA platform update bundle, manifest, and checksums — not an ISO. To appl
 the latest KOVA layer to an installed system without downloading another image:
 
 ```bash
-export KOVA_GITHUB_TOKEN=...   # or authenticate with gh
-export KOVA_UPDATE_TAG=main-latest
-kova update --kova-only --force
+kova channel main-latest
+kova update --kova-only
 ```
 
-`--force` is needed because rolling builds keep the current `VERSION` until a
-release tag is cut. This updates the KOVA shell, CLI, telemetry, session
-scripts, compositor defaults, and branding. Boot-critical changes such as
-kernel packages, the live autologin user, or installer partitioning still
-require a new ISO. `kova channel main-latest` persists this rolling channel in
+`kova update` detects the `main-latest` release tag and applies the rolling
+layer even when `VERSION` is unchanged, so `--force` is no longer required (it
+is still accepted). `kova check-update` reports the rolling build as available.
+For a private repository, authenticate first (`export KOVA_GITHUB_TOKEN=...` or
+`gh auth login`); you can also bypass the persisted channel with
+`KOVA_UPDATE_TAG=main-latest kova update --kova-only`.
+
+This updates the KOVA shell, CLI, telemetry, session scripts, compositor
+defaults, and branding. Boot-critical changes such as kernel packages, the live
+autologin user, or installer partitioning still require a new ISO.
+`kova channel main-latest` persists this rolling channel in
 `~/.config/kova/update.conf`; `kova channel stable` returns to tagged releases.
 
 ---
@@ -211,7 +225,8 @@ require a new ISO. `kova channel main-latest` persists this rolling channel in
 bundle. Bump it, commit, and tag the matching `v<version>` (for example
 `1.0.0` → `v1.0.0`). Pushes to `main` publish only the rolling `main-latest`
 update bundle (no ISO); version tags or manual workflow runs build the ISO and
-publish a release.
+publish a release. Every built ISO embeds the matching platform update bundle
+so `kova update --iso <file.iso>` can apply that ISO's KOVA layer offline.
 
 ### Build locally (Arch Linux)
 

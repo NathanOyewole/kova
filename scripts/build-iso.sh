@@ -100,6 +100,23 @@ else
     echo "[KOVA] Skipping Helium install (KOVA_SKIP_HELIUM=1)."
 fi
 
+echo "[KOVA] Building embedded platform update bundle..."
+UPDATE_OUT="$CACHE_DIR/update-out"
+rm -rf "$UPDATE_OUT"
+KOVA_OUT_DIR="$UPDATE_OUT" KOVA_NO_ISO_LOOKUP=1 \
+    "$REPO_DIR/scripts/build-update.sh"
+UPDATE_BUNDLE="$UPDATE_OUT/kova-update-$VERSION.tar.gz"
+[ -f "$UPDATE_BUNDLE" ] || {
+    echo "[KOVA] error: update bundle was not produced" >&2
+    exit 1
+}
+mkdir -p "$AIROOT/usr/share/kova/update"
+cp "$UPDATE_BUNDLE" "$AIROOT/usr/share/kova/update/"
+(
+    cd "$AIROOT/usr/share/kova/update"
+    sha256sum "kova-update-$VERSION.tar.gz" > "kova-update-$VERSION.tar.gz.sha256"
+)
+
 echo "[KOVA] Building ISO with mkarchiso..."
 sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$STAGE_DIR"
 

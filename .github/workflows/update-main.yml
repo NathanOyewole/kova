@@ -67,6 +67,13 @@ jobs:
             `${{ github.sha }}`.
 
             This is a lightweight update bundle for `kova update`, not an ISO.
+            On an installed system:
+
+            ```bash
+            kova channel main-latest
+            kova update --kova-only
+            ```
+
             Boot-critical changes still require a tagged or manually built ISO.
           files: |
             dist/kova-update-*.tar.gz

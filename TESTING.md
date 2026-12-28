@@ -73,6 +73,10 @@ checking graceful "no hardware" fallbacks.
 - [ ] Telemetry starts with neutral `--` placeholders and updates truthfully.
 - [ ] Git widget correctly identifies `$HOME` repository state (or "NO REPO").
 - [ ] `kova update --kova-only` reports up to date or updates cleanly.
+- [ ] `kova update --iso <newer.iso>` applies the KOVA layer offline from an
+  embedded ISO bundle and refreshes the initramfs.
+- [ ] `kova channel main-latest; kova update --kova-only` applies the rolling
+  `main-latest` bundle without requiring `--force` (online/authenticated).
 - [ ] `kova update --system-only` upgrades packages.
 - [ ] `kova profile set eco|balanced|performance` persists and applies on next login.
 - [ ] `kova channel stable|main-latest` persists update channel selection.

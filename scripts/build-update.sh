@@ -6,7 +6,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE_DIR="${KOVA_BUILD_DIR:-$HOME/.cache/kova-update}"
 STAGE_DIR="$CACHE_DIR/root"
-OUT_DIR="$REPO_DIR/dist"
+OUT_DIR="${KOVA_OUT_DIR:-$REPO_DIR/dist}"
 VERSION="${KOVA_VERSION:-$(tr -d '[:space:]' < "$REPO_DIR/VERSION")}"
 VERSION_DEFINE="-DKOVA_VERSION=\"$VERSION\""
 BUNDLE_NAME="kova-update-$VERSION.tar.gz"
@@ -100,7 +100,7 @@ BUNDLE_SIZE="$(stat -c%s "$BUNDLE_PATH")"
 
 ISO_NAME=""
 ISO_PATH="${KOVA_ISO:-}"
-if [ -z "$ISO_PATH" ]; then
+if [ -z "$ISO_PATH" ] && [ -z "${KOVA_NO_ISO_LOOKUP:-}" ]; then
     shopt -s nullglob
     candidates=("$REPO_DIR"/iso/out/*.iso)
     if [ "${#candidates[@]}" -gt 0 ]; then

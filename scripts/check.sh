@@ -477,6 +477,52 @@ if not manifest.get("bundle") or not manifest.get("sha256"):
 PY
 pass "update bundle smoke test"
 
+echo "[KOVA] Checking ISO-driven and rolling updates..."
+grep -Fq 'usr/share/kova/update' scripts/build-iso.sh \
+    || fail "build-iso must embed the platform update bundle in the ISO"
+grep -Fq 'KOVA_NO_ISO_LOOKUP=1' scripts/build-iso.sh \
+    || fail "build-iso must build the embedded bundle without ISO lookup"
+grep -Fq 'args[i] == "--iso"' core/kova.cpp \
+    || fail "kova update must accept --iso"
+grep -Fq 'applyKovaUpdateFromIso' core/kova.cpp \
+    || fail "kova update must implement ISO-driven updates"
+grep -Fq '"mount", "-o", "loop,ro"' core/kova.cpp \
+    || fail "ISO-driven update must mount the ISO read-only"
+grep -Fq 'manifest.tag == "main-latest"' core/kova.cpp \
+    || fail "rolling main-latest builds must bypass the version gate"
+cp "$BUNDLE" "$TMP/"
+BUNDLE_SHA="$(sha256sum "$BUNDLE" | awk '{print $1}')"
+cat > "$TMP/rolling.json" <<EOF
+{
+  "version": "$VERSION",
+  "tag": "main-latest",
+  "bundle": "kova-update-$VERSION.tar.gz",
+  "sha256": "$BUNDLE_SHA"
+}
+EOF
+mkdir -p "$TMP/rolling-root/usr/share/kova" "$TMP/rolling-home"
+printf '%s\n' "$VERSION" > "$TMP/rolling-root/usr/share/kova/version"
+if ! HOME="$TMP/rolling-home" KOVA_UPDATE_ROOT="$TMP/rolling-root" \
+    KOVA_UPDATE_URL="$TMP/rolling.json" \
+    "$TMP/kova" update --kova-only >"$TMP/rolling.out" 2>&1; then
+    cat "$TMP/rolling.out" >&2
+    fail "rolling update smoke test failed"
+fi
+grep -Fq 'rolling main-latest' "$TMP/rolling.out" \
+    || fail "rolling update must bypass the version gate"
+test -x "$TMP/rolling-root/usr/local/bin/kova" \
+    || fail "rolling update did not extract the platform bundle"
+if HOME="$TMP/rolling-home" KOVA_UPDATE_ROOT="$TMP/rolling-root" \
+    KOVA_UPDATE_URL="$REPO_DIR/dist/latest.json" \
+    "$TMP/kova" update --kova-only >"$TMP/stable.out" 2>&1; then
+    grep -Fq 'already up to date' "$TMP/stable.out" \
+        || fail "stable same-version update must stay a no-op"
+else
+    cat "$TMP/stable.out" >&2
+    fail "stable same-version update check failed"
+fi
+pass "ISO-driven and rolling updates"
+
 echo "[KOVA] Checking shell IPC invocations..."
 if grep -RIn --exclude-dir=.git --exclude=check.sh 'qs ipc' compositor scripts shell core; then
     fail "qs ipc without -p /usr/share/kova/shell breaks keybind IPC"
