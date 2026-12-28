@@ -14,26 +14,8 @@ FloatingWindow {
     implicitHeight: 760
     color: Tokens.bgBase
 
-    // Small preview backdrop matching the desktop layer.
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#0E0E12" }
-            GradientStop { position: 0.55; color: "#09090B" }
-            GradientStop { position: 1.0; color: "#060607" }
-        }
-    }
-
-    Rectangle {
-        width: parent.height * 0.8
-        height: width
-        radius: width / 2
-        x: parent.width - width * 0.55
-        y: -height * 0.5
-        color: Tokens.accent
-        opacity: 0.035
-        antialiasing: true
-    }
+    // Preview shares the shipped desktop backdrop.
+    BrandBackdrop {}
 
     Process {
         id: telemetryProc

@@ -172,6 +172,24 @@ if qml_gradients != data["gradients"]:
 PY
 pass "brand assets and token parity"
 
+echo "[KOVA] Checking desktop branding integration..."
+grep -Fq 'BrandBackdrop 1.0 BrandBackdrop.qml' shell/components/qmldir \
+    || fail "BrandBackdrop component is not registered"
+grep -Fq '/usr/share/kova/branding/wallpapers/default-dark/kova-dark.png' \
+    shell/components/BrandBackdrop.qml \
+    || fail "desktop backdrop must use the staged KOVA wallpaper"
+for module in shell/modules/Background.qml shell/modules/LockScreen.qml shell/preview.qml; do
+    grep -Fq 'BrandBackdrop' "$module" \
+        || fail "$module must use the shared KOVA backdrop"
+done
+grep -Fq 'Icon=kova' iso/profile/airootfs/usr/share/applications/kova-install.desktop \
+    || fail "installer launcher must use the KOVA icon"
+for script in scripts/build-iso.sh scripts/build-update.sh scripts/kova-postinstall.sh; do
+    grep -Fq 'usr/share/icons/hicolor/scalable/apps/kova.svg' "$script" \
+        || fail "$script must stage the KOVA launcher icon"
+done
+pass "desktop branding integration"
+
 echo "[KOVA] Checking boot configuration..."
 grep -Fq "bootmodes=('bios.syslinux'" iso/profile/profiledef.sh \
     || fail "active bios.syslinux bootmode missing"
@@ -381,7 +399,8 @@ for asset in \
     usr/share/kova/branding/boot/grub/kova/background.png \
     usr/share/kova/branding/boot/plymouth/kova/kova.script \
     usr/share/kova/branding/boot/plymouth/kova/descriptor.png \
-    usr/share/kova/branding/tokens/colors.json; do
+    usr/share/kova/branding/tokens/colors.json \
+    usr/share/icons/hicolor/scalable/apps/kova.svg; do
     test -f "$TMP/root/$asset" || fail "bundled brand asset missing: $asset"
 done
 python3 - "$REPO_DIR/dist/latest.json" "$VERSION" <<'PY'

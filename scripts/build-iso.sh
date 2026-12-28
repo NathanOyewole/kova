@@ -47,6 +47,8 @@ rm -rf "$AIROOT/usr/share/kova/shell" "$AIROOT/usr/share/kova/compositor" \
 cp -a "$REPO_DIR/shell" "$AIROOT/usr/share/kova/shell"
 cp -a "$REPO_DIR/compositor" "$AIROOT/usr/share/kova/compositor"
 cp -a "$REPO_DIR/branding" "$AIROOT/usr/share/kova/branding"
+install -Dm644 "$REPO_DIR/branding/icons/kova.svg" \
+    "$AIROOT/usr/share/icons/hicolor/scalable/apps/kova.svg"
 cp "$REPO_DIR/branding/packages-installed.txt" \
    "$AIROOT/usr/share/kova/packages-installed.txt"
 rm -rf "$AIROOT/usr/share/plymouth/themes/kova"

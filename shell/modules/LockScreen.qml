@@ -52,52 +52,7 @@ WlSessionLock {
             anchors.fill: parent
             color: Tokens.bgBase
 
-            Rectangle {
-                anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#0E0E12" }
-                    GradientStop { position: 0.55; color: "#09090B" }
-                    GradientStop { position: 1.0; color: "#060607" }
-                }
-            }
-
-            // Ambient accent orb, echoing the desktop backdrop.
-            Rectangle {
-                width: lockSurface.height * 0.95
-                height: width
-                radius: width / 2
-                x: lockSurface.width - width * 0.65
-                y: -height * 0.45
-                color: Tokens.accent
-                opacity: 0.035
-                antialiasing: true
-            }
-
-            // Faint engineered grid.
-            Item {
-                anchors.fill: parent
-                opacity: 0.55
-                Repeater {
-                    model: 13
-                    Rectangle {
-                        x: parent.width * index / 12
-                        width: 1
-                        height: parent.height
-                        color: Tokens.borderSubtle
-                        opacity: 0.14
-                    }
-                }
-                Repeater {
-                    model: 9
-                    Rectangle {
-                        y: parent.height * index / 8
-                        width: parent.width
-                        height: 1
-                        color: Tokens.borderSubtle
-                        opacity: 0.11
-                    }
-                }
-            }
+            BrandBackdrop {}
 
             // Top status strip
             RowLayout {

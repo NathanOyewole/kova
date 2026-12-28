@@ -1,4 +1,5 @@
 module components
+BrandBackdrop 1.0 BrandBackdrop.qml
 GradientFill 1.0 GradientFill.qml
 PanelBorder 1.0 PanelBorder.qml
 KovaShadow 1.0 KovaShadow.qml

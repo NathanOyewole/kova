@@ -58,6 +58,7 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/share/wayland-sessions/kova-hyprland.desktop"
     copy_item "usr/share/wayland-sessions/kova-niri.desktop"
     copy_item "usr/share/applications/kova-install.desktop"
+    copy_item "usr/share/icons/hicolor/scalable/apps/kova.svg"
 fi
 
 BRAND_SRC="/usr/share/kova/branding"
@@ -151,6 +152,7 @@ for required in \
     usr/libexec/kova/kova-telemetry \
     usr/share/wayland-sessions/kova-hyprland.desktop \
     usr/share/wayland-sessions/kova-niri.desktop \
+    usr/share/icons/hicolor/scalable/apps/kova.svg \
     usr/share/plymouth/themes/kova/kova.plymouth \
     usr/share/plymouth/themes/kova/kova.script \
     usr/share/plymouth/themes/kova/mark.png \

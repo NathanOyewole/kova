@@ -60,12 +60,23 @@ spacing, geometry, motion, and shadow tokens for build/brand tooling.
 `scripts/check.sh` fails if either file drifts from the other; update both in
 the same change.
 
+## Desktop integration
+
+Quickshell renders the desktop, lock screen, and preview through the shared
+`BrandBackdrop` component (`shell/components/BrandBackdrop.qml`). It loads
+`/usr/share/kova/branding/wallpapers/default-dark/kova-dark.png` from the
+bundled branding layer and falls back to the same token gradient, grid, and
+accent line if the asset is unavailable. The installer launcher entry uses the
+`kova` icon, staged to
+`/usr/share/icons/hicolor/scalable/apps/kova.svg` from `branding/icons/kova.svg`.
+
 ## Build integration
 
 `scripts/build-iso.sh` and `scripts/build-update.sh` copy the entire
 `branding/` directory to `/usr/share/kova/branding` in the live image and the
-update bundle. The installed target receives the same layer through the
-installer/postinstall copy of `/usr/share/kova`.
+update bundle. They also stage `branding/icons/kova.svg` into the hicolor icon
+theme for the installer launcher. The installed target receives the same layer
+through the installer/postinstall copy of `/usr/share/kova` and the icon path.
 
 Bootloaders read their own system locations, so boot assets must be staged
 explicitly rather than assumed to load from `/usr/share/kova/branding`:

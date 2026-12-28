@@ -46,6 +46,8 @@ echo "[KOVA] Staging runtime, shell, compositor defaults, and branding..."
 cp -a "$REPO_DIR/shell" "$ROOT/usr/share/kova/shell"
 cp -a "$REPO_DIR/compositor" "$ROOT/usr/share/kova/compositor"
 cp -a "$REPO_DIR/branding" "$ROOT/usr/share/kova/branding"
+install -Dm644 "$REPO_DIR/branding/icons/kova.svg" \
+    "$ROOT/usr/share/icons/hicolor/scalable/apps/kova.svg"
 cp "$REPO_DIR/branding/packages-installed.txt" \
    "$ROOT/usr/share/kova/packages-installed.txt"
 rm -rf "$ROOT/usr/share/plymouth/themes/kova"
