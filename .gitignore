@@ -8,3 +8,4 @@ dist/
 /target
 /kova-config-validator/target
 /kova-scan/target
+/kova-delta/target
