@@ -561,8 +561,23 @@ if grep -q 'TrustAll' branding/kova-repo.conf packaging/PKGBUILD; then
 fi
 grep -Fq 'publish_branch: gh-pages' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must publish to GitHub Pages gh-pages"
+grep -Fq 'publish_dir: ./site' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must publish the GitHub Pages site directory"
 grep -Fq 'scripts/build-repo.sh' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must build the pacman repository"
+[ -s site/index.html ] || fail "missing GitHub Pages landing page: site/index.html"
+for needle in \
+    'ENGINEERED TO BE QUIET.' \
+    'Less noise. More control.' \
+    'ENGINEERED LINUX ENVIRONMENT' \
+    '#09090B' \
+    '#A3E635'; do
+    grep -Fq "$needle" site/index.html \
+        || fail "GitHub Pages landing page missing: $needle"
+done
+if grep -Fq '/home/bola' site/index.html; then
+    fail "GitHub Pages landing page must not contain local checkout paths"
+fi
 grep -Fq 'KOVA_REPO_DIR' scripts/build-repo.sh \
     || fail "build-repo must support a configurable output directory"
 grep -Fq 'applyKovaUpdate' core/kova.cpp \

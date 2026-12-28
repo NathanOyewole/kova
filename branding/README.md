@@ -51,6 +51,7 @@ cyberpunk effects, fake diagnostics, and decorative boot delays.
 | `os-release`, `issue`, `motd` | System identity text |
 | `bluetooth-main.conf`, `kova-radio-init.service`, `update.conf`, `kova-repo.conf` | Runtime configuration |
 | `packages-installed.txt` | Installed target package manifest |
+| `../site/index.html` | KOVA GitHub Pages landing page, published alongside `repo/` |
 
 ## Token parity
 

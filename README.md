@@ -161,6 +161,9 @@ The stable repository is published to GitHub Pages by
 https://nathanoyewole.github.io/kova/repo/stable/x86_64
 ```
 
+The GitHub Pages site also serves the KOVA landing page at
+`https://nathanoyewole.github.io/kova/`.
+
 `kova update` uses the Arch-native path on stable installs:
 
 1. Run `pacman -Syu` (or `yay -Syu` when installed and running as a normal

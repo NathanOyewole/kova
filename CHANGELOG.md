@@ -14,7 +14,8 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
   branding, session scripts, and package config, while
   `scripts/kova-system-sync.sh` handles conflict-prone system files and
   initramfs refreshes. A new `.github/workflows/publish-repo.yml` publishes
-  the stable repository to `gh-pages`.
+  the stable repository and the KOVA landing page (`site/index.html`) to
+  GitHub Pages.
 - **Arch-native KOVA updates**: `kova update` now uses a single `pacman -Syu`
   transaction with `[kova-repo]` on stable installs, adopts existing raw KOVA
   files into `kova-system` with controlled overwrite patterns, and retains the

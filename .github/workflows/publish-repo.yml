@@ -48,9 +48,12 @@ jobs:
             test -f "site/repo/stable/x86_64/kova-system-$VERSION-1-x86_64.pkg.tar.zst"
           ' _ "$GITHUB_WORKSPACE"
 
-      - name: Smoke-test repository package
+      - name: Smoke-test repository package and landing page
         shell: bash
         run: |
+          test -s site/index.html
+          grep -Fq 'ENGINEERED TO BE QUIET.' site/index.html
+          grep -Fq 'Less noise. More control.' site/index.html
           VERSION="$(tr -d '[:space:]' < VERSION)"
           PKG="site/repo/stable/x86_64/kova-system-$VERSION-1-x86_64.pkg.tar.zst"
           WORK="$(mktemp -d)"

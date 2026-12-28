@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KOVA — Engineered Linux Environment</title>
+  <meta name="description" content="KOVA is a minimal, high-performance Arch Linux distribution built on Engineered Minimalism. Less noise. More control.">
+  <meta name="theme-color" content="#09090B">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%2309090B'/%3E%3Cg transform='translate(64 64) scale(2)' fill='%23EDEDED'%3E%3Crect x='10' y='8' width='9' height='48'/%3E%3Cpath d='M21 32 L44 8 H55 L32 32 Z'/%3E%3Cpath d='M21 32 L44 56 H55 L32 32 Z'/%3E%3C/g%3E%3Crect x='196' y='56' width='8' height='8' fill='%23A3E635'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-back: #060607;
+      --bg-base: #09090B;
+      --bg-surface: #111114;
+      --bg-elevated: #18181B;
+      --text-primary: #EDEDED;
+      --text-secondary: #85858D;
+      --text-muted: #52525B;
+      --border-subtle: #27272A;
+      --border-active: #3F3F46;
+      --accent: #A3E635;
+      --accent-soft: #26A3E635;
+      --font-sans: Inter, Geist, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 22px;
+      --border-width: 1px;
+      --anim-normal: 220ms;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+      --max-width: 1120px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(circle at 82% 0%, rgba(163, 230, 53, 0.07), transparent 46%),
+        linear-gradient(180deg, #0E0E12 0%, var(--bg-base) 52%, var(--bg-back) 100%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
+      background-size: 80px 80px;
+      opacity: 0.16;
+      mask-image: linear-gradient(180deg, black, transparent 70%);
+      -webkit-mask-image: linear-gradient(180deg, black, transparent 70%);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    a:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: var(--radius-sm);
+    }
+
+    code {
+      padding: 0.15em 0.4em;
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+    }
+
+    ::selection {
+      background: var(--accent);
+      color: var(--bg-base);
+    }
+
+    .wrap {
+      width: min(calc(100% - 48px), var(--max-width));
+      margin-inline: auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding-block: 22px;
+      border-bottom: var(--border-width) solid rgba(255, 255, 255, 0.06);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      flex: none;
+    }
+
+    .brand-wordmark {
+      width: 104px;
+      height: 31px;
+      flex: none;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .nav a {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      transition: color var(--anim-normal) var(--ease), background-color var(--anim-normal) var(--ease);
+    }
+
+    .nav a:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .nav .nav-ext {
+      color: var(--text-primary);
+      border: var(--border-width) solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .nav .nav-ext:hover {
+      border-color: var(--border-active);
+    }
+
+    .hero {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 48px;
+      padding-block: clamp(72px, 12vw, 140px) clamp(64px, 9vw, 108px);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      flex: none;
+      background: var(--accent);
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 820px;
+      font-size: clamp(42px, 7.2vw, 84px);
+      font-weight: 700;
+      line-height: 0.98;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+
+    .tagline {
+      margin: 26px 0 0;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: clamp(16px, 2.1vw, 21px);
+      letter-spacing: 0.01em;
+    }
+
+    .hero-copy {
+      margin: 22px 0 0;
+      max-width: 620px;
+      color: var(--text-secondary);
+      font-size: clamp(16px, 1.8vw, 18px);
+      line-height: 1.7;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 34px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 46px;
+      padding: 0 20px;
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      transition:
+        background-color var(--anim-normal) var(--ease),
+        border-color var(--anim-normal) var(--ease),
+        color var(--anim-normal) var(--ease),
+        transform var(--anim-normal) var(--ease);
+    }
+
+    .btn:hover {
+      border-color: var(--border-active);
+      background: rgba(255, 255, 255, 0.055);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--bg-base);
+    }
+
+    .btn-primary:hover {
+      border-color: #B7F24E;
+      background: #B7F24E;
+    }
+
+    .hero-mark {
+      width: clamp(120px, 18vw, 220px);
+      aspect-ratio: 1;
+      color: var(--text-primary);
+      opacity: 0.07;
+      justify-self: end;
+      user-select: none;
+    }
+
+    .hero-mark svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .spec-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-block: var(--border-width) solid rgba(255, 255, 255, 0.07);
+    }
+
+    .spec {
+      padding: 18px 20px;
+      border-left: var(--border-width) solid rgba(255, 255, 255, 0.07);
+    }
+
+    .spec:first-child {
+      border-left: 0;
+      padding-left: 0;
+    }
+
+    .spec dt {
+      margin: 0;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .spec dd {
+      margin: 5px 0 0;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    section {
+      padding-block: clamp(64px, 9vw, 104px);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .kicker {
+      margin: 0;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin: 10px 0 0;
+      max-width: 720px;
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      text-wrap: balance;
+    }
+
+    .section-note {
+      margin: 0;
+      max-width: 420px;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      padding: 24px;
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+    }
+
+    .card-index {
+      margin: 0 0 28px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+    }
+
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .panel {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: clamp(28px, 5vw, 64px);
+      align-items: center;
+      padding: clamp(24px, 4vw, 44px);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      background: linear-gradient(145deg, rgba(24, 24, 27, 0.9), rgba(17, 17, 20, 0.92));
+    }
+
+    .panel p {
+      margin: 16px 0 0;
+      color: var(--text-secondary);
+      font-size: 15px;
+      line-height: 1.75;
+    }
+
+    .panel p + p {
+      margin-top: 12px;
+    }
+
+    .code-block {
+      margin: 0;
+      overflow-x: auto;
+      padding: 20px;
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.8;
+      tab-size: 2;
+    }
+
+    .code-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .tok-key {
+      color: var(--accent);
+    }
+
+    .tok-muted {
+      color: var(--text-muted);
+    }
+
+    .download {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 32px;
+      padding: clamp(28px, 5vw, 52px);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      background:
+        radial-gradient(circle at 90% 0%, rgba(163, 230, 53, 0.08), transparent 45%),
+        var(--bg-surface);
+    }
+
+    .download p {
+      margin: 14px 0 0;
+      max-width: 600px;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    .download-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 190px;
+    }
+
+    footer {
+      padding-block: 32px 48px;
+      border-top: var(--border-width) solid rgba(255, 255, 255, 0.07);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-secondary);
+    }
+
+    .footer-brand svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links a {
+      transition: color var(--anim-normal) var(--ease);
+    }
+
+    .footer-links a:hover {
+      color: var(--text-primary);
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .hero-mark {
+        display: none;
+      }
+
+      .spec-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .spec:nth-child(3) {
+        border-left: 0;
+        padding-left: 0;
+      }
+
+      .spec:nth-child(n + 3) {
+        border-top: var(--border-width) solid rgba(255, 255, 255, 0.07);
+      }
+
+      .cards {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .panel,
+      .download {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .download-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .wrap {
+        width: min(calc(100% - 32px), var(--max-width));
+      }
+
+      .topbar {
+        align-items: flex-start;
+      }
+
+      .brand-wordmark {
+        display: none;
+      }
+
+      .nav {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 2px;
+      }
+
+      .nav a {
+        padding: 6px 8px;
+      }
+
+      .spec-strip {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .spec,
+      .spec:nth-child(3) {
+        border-left: 0;
+        padding-left: 0;
+      }
+
+      .spec + .spec {
+        border-top: var(--border-width) solid rgba(255, 255, 255, 0.07);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="KOVA home">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <g fill="#EDEDED">
+            <rect x="10" y="8" width="9" height="48"/>
+            <path d="M21 32 L44 8 H55 L32 32 Z"/>
+            <path d="M21 32 L44 56 H55 L32 32 Z"/>
+          </g>
+        </svg>
+        <svg class="brand-wordmark" viewBox="0 0 212 64" role="img" aria-label="KOVA">
+          <g fill="none" stroke="#EDEDED" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter">
+            <path d="M12 12 V52 M12 32 L36 12 M12 32 L36 52"/>
+            <path d="M60 12 H76 L86 22 V42 L76 52 H60 L50 42 V22 Z"/>
+            <path d="M100 12 L118 52 L136 12"/>
+            <path d="M150 52 L172 12 L194 52 M159 38 H185"/>
+          </g>
+        </svg>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#system">System</a>
+        <a href="#updates">Updates</a>
+        <a href="#download">Download</a>
+        <a class="nav-ext" href="https://github.com/NathanOyewole/kova">GitHub ↗</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <div class="eyebrow">ENGINEERED LINUX ENVIRONMENT</div>
+          <h1 id="hero-title">ENGINEERED TO BE QUIET.</h1>
+          <p class="tagline">Less noise. More control.</p>
+          <p class="hero-copy">
+            KOVA is a minimal, high-performance Arch Linux distribution built on
+            Engineered Minimalism. A cohesive Quickshell desktop, native C++
+            telemetry, and Arch-native package updates — without the clutter.
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/NathanOyewole/kova/releases">
+              Download releases <span aria-hidden="true">↗</span>
+            </a>
+            <a class="btn" href="https://github.com/NathanOyewole/kova">View source</a>
+          </div>
+        </div>
+        <div class="hero-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <g fill="currentColor">
+              <rect x="10" y="8" width="9" height="48"/>
+              <path d="M21 32 L44 8 H55 L32 32 Z"/>
+              <path d="M21 32 L44 56 H55 L32 32 Z"/>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <dl class="spec-strip" aria-label="KOVA platform summary">
+        <div class="spec">
+          <dt>Base</dt>
+          <dd>Arch Linux</dd>
+        </div>
+        <div class="spec">
+          <dt>Compositor</dt>
+          <dd>Hyprland / Niri</dd>
+        </div>
+        <div class="spec">
+          <dt>Shell</dt>
+          <dd>Quickshell</dd>
+        </div>
+        <div class="spec">
+          <dt>Core</dt>
+          <dd>Native C++</dd>
+        </div>
+      </dl>
+
+      <section id="system" aria-labelledby="system-title">
+        <div class="section-head">
+          <div>
+            <p class="kicker">01 / System</p>
+            <h2 id="system-title">One image. Nothing extra.</h2>
+          </div>
+          <p class="section-note">
+            Every component is chosen for function, low overhead, and a coherent
+            desktop surface across constrained and high-end hardware.
+          </p>
+        </div>
+        <div class="cards">
+          <article class="card">
+            <p class="card-index">A — BASE</p>
+            <h3>Arch Linux core</h3>
+            <p>
+              Rolling Arch Linux base with ZRAM, automated cache cleanup, and an
+              ext4 root. Adaptive hardware profiles scale telemetry and effects
+              from 2 GB VMs to bare-metal desktops.
+            </p>
+          </article>
+          <article class="card">
+            <p class="card-index">B — DESKTOP</p>
+            <h3>Hyprland &amp; Niri</h3>
+            <p>
+              Tiling Wayland sessions with matching KOVA defaults, Kitty and Zsh,
+              shared keybinds, and a restrained dark interface driven by exact
+              design tokens.
+            </p>
+          </article>
+          <article class="card">
+            <p class="card-index">C — SHELL</p>
+            <h3>Quickshell + native CLI</h3>
+            <p>
+              A single QML shell for telemetry, workspaces, connectivity, media,
+              and Git state — backed by a native C++ <code>kova</code> CLI and
+              truthful <code>/proc</code> sampling.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="updates" aria-labelledby="updates-title">
+        <div class="panel">
+          <div>
+            <p class="kicker">02 / Updates</p>
+            <h2 id="updates-title">Arch-native updates.</h2>
+            <p>
+              KOVA ships a real <code>kova-system</code> package through the
+              <code>[kova-repo]</code> pacman repository. On stable installs,
+              <code>kova update</code> runs one <code>pacman -Syu</code>
+              transaction for Arch packages and the KOVA layer together.
+            </p>
+            <p>
+              Release bundles, offline ISO-driven updates, and the rolling
+              <code>main-latest</code> channel remain available as fallbacks when
+              a package-managed path is not in use.
+            </p>
+          </div>
+          <div>
+            <p class="code-label">/etc/pacman.d/kova-repo.conf</p>
+            <pre class="code-block" aria-label="Pacman repository configuration"><span class="tok-muted"># KOVA stable package repository</span>
+[kova-repo]
+<span class="tok-key">SigLevel</span> = Optional DatabaseOptional
+<span class="tok-key">Server</span> = https://nathanoyewole.github.io/kova/repo/stable/$arch
+
+<span class="tok-muted"># upgrade Arch + KOVA together</span>
+sudo pacman -Syu</pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="download" aria-labelledby="download-title">
+        <div class="download">
+          <div>
+            <p class="kicker">03 / Get KOVA</p>
+            <h2 id="download-title">Engineered, built in the open.</h2>
+            <p>
+              Find release artifacts, checksums, source, and the package
+              repository on GitHub. Less noise. More control.
+            </p>
+          </div>
+          <div class="download-actions">
+            <a class="btn btn-primary" href="https://github.com/NathanOyewole/kova/releases">
+              Releases <span aria-hidden="true">↗</span>
+            </a>
+            <a class="btn" href="https://github.com/NathanOyewole/kova">
+              Source <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="footer-inner">
+        <span class="footer-brand">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <g fill="currentColor">
+              <rect x="10" y="8" width="9" height="48"/>
+              <path d="M21 32 L44 8 H55 L32 32 Z"/>
+              <path d="M21 32 L44 56 H55 L32 32 Z"/>
+            </g>
+          </svg>
+          KOVA — Engineered Linux Environment
+        </span>
+        <nav class="footer-links" aria-label="Footer">
+          <a href="https://github.com/NathanOyewole/kova">GitHub</a>
+          <a href="https://github.com/NathanOyewole/kova/releases">Releases</a>
+          <a href="https://github.com/NathanOyewole/kova/tree/main/licenses">Licenses</a>
+        </nav>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
