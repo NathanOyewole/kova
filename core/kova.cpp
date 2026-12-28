@@ -1061,7 +1061,9 @@ void printHelp() {
             << "            Show KOVA CLI & distro version\n\n"
             << RESET << MUTED
             << "Update flags: --system-only, --kova-only, --force, --iso <path.iso>\n"
-            << "Update channel: KOVA_UPDATE_URL or /etc/kova/update.conf\n";
+            << "Update channel: KOVA_UPDATE_URL or /etc/kova/update.conf\n"
+            << "Stable repo updates use pacman -Syu; force the bundle fallback "
+               "with KOVA_UPDATE_BACKEND=bundle\n";
 }
 
 bool isExecutable(const std::string &path) {
@@ -1337,6 +1339,84 @@ void announceKovaUpdate(const std::string &current, const std::string &next,
             << RESET << "\n";
 }
 
+void syncInstalledKovaConfig(const std::string &targetRoot) {
+  const fs::path script =
+      fs::path(targetRoot) / "usr/libexec/kova/kova-system-sync";
+  std::error_code ec;
+  if (!fs::exists(script, ec) || !fs::is_regular_file(script, ec))
+    return;
+  std::vector<std::string> cmd;
+  if (targetRoot == "/") {
+    cmd = privileged({"/usr/libexec/kova/kova-system-sync", "--config-only"});
+  } else {
+    cmd = {"env", "KOVA_SYNC_ROOT=" + targetRoot, script.string(),
+           "--config-only"};
+  }
+  if (runCommand(cmd) != 0)
+    warn("could not synchronize KOVA system configuration");
+}
+
+bool updateBackendForcesBundle() {
+  const std::string backend = trim(envOrEmpty("KOVA_UPDATE_BACKEND"));
+  return backend == "bundle" || backend == "bundle-only" ||
+         backend == "tarball";
+}
+
+bool isRollingUpdateChannel() {
+  std::string tag = trim(envOrEmpty("KOVA_UPDATE_TAG"));
+  if (tag.empty())
+    tag = trim(configValue("release_tag"));
+  return tag == "main-latest" || tag == "main";
+}
+
+bool kovaRepoConfigured() {
+  if (updateBackendForcesBundle())
+    return false;
+  if (!installRoot().empty())
+    return false;
+  if (!hasCommand("pacman"))
+    return false;
+  std::error_code ec;
+  if (!fs::exists(rooted("/etc/pacman.d/kova-repo.conf"), ec))
+    return false;
+  std::istringstream conf(readFile(rooted("/etc/pacman.conf")));
+  std::string line;
+  while (std::getline(conf, line)) {
+    line = trim(line);
+    if (line == "Include = /etc/pacman.d/kova-repo.conf" ||
+        line == "Include=/etc/pacman.d/kova-repo.conf")
+      return true;
+  }
+  return false;
+}
+
+bool kovaPackageInstalled() {
+  if (!hasCommand("pacman"))
+    return false;
+  std::string output;
+  return runCapture({"pacman", "-Qq", "kova-system"}, output) &&
+         trim(output) == "kova-system";
+}
+
+bool adoptKovaPackage() {
+  step("Registering KOVA platform with pacman (kova-system)...");
+  // pacman matches these patterns against package paths without a leading
+  // slash; '*' spans nested directories.
+  const std::string overwrite =
+      "usr/*,etc/skel/*,etc/systemd/system/kova-radio-init.service,"
+      "etc/systemd/system/multi-user.target.wants/kova-radio-init.service,"
+      "etc/pacman.d/kova-repo.conf";
+  const int rc = runCommand(privileged(
+      {"pacman", "-S", "--needed", "--noconfirm", "--overwrite", overwrite,
+       "kova-system"}));
+  if (rc != 0) {
+    warn("could not register kova-system with pacman; using update bundle "
+         "fallback");
+    return false;
+  }
+  return kovaPackageInstalled();
+}
+
 struct MountGuard {
   fs::path path;
   bool active = false;
@@ -1435,6 +1515,7 @@ int applyKovaUpdate(bool force) {
   step("Installing KOVA " + manifest.version + " platform layer...");
   if (!extractKovaBundle(bundlePath, targetRoot))
     return 1;
+  syncInstalledKovaConfig(targetRoot);
 
   const std::string installedAfter =
       trim(readFile(rooted("/usr/share/kova/version")));
@@ -1531,6 +1612,7 @@ int applyKovaUpdateFromIso(const std::string &isoPath) {
        " layer from ISO...");
   if (!extractKovaBundle(bundlePath, targetRoot))
     return 1;
+  syncInstalledKovaConfig(targetRoot);
 
   const std::string installedAfter =
       trim(readFile(rooted("/usr/share/kova/version")));
@@ -1665,7 +1747,10 @@ int main(int argc, char *argv[]) {
       return applyKovaUpdateFromIso(isoPath);
     }
 
+    const std::string versionBefore = installedKovaVersion();
+    bool repoFallback = false;
     if (!kovaOnly) {
+      const bool packageWasInstalled = kovaPackageInstalled();
       std::vector<std::string> cmd = packageRunner();
       const bool useYay = cmd[0] == "yay";
       cmd.push_back("-Syu");
@@ -1675,28 +1760,62 @@ int main(int argc, char *argv[]) {
       step("Synchronizing Arch Linux packages...");
       const int rc = runCommand(cmd);
       if (rc != 0) {
-        warn("package upgrade returned an error");
-        return rc;
+        if (!systemOnly && !packageWasInstalled &&
+            !isRollingUpdateChannel() && kovaRepoConfigured()) {
+          warn("package repository sync failed; falling back to the KOVA "
+               "update bundle");
+          repoFallback = true;
+        } else {
+          warn("package upgrade returned an error");
+          return rc;
+        }
+      }
+    }
+
+    bool repoManaged = false;
+    if (!systemOnly && !repoFallback && !isRollingUpdateChannel() &&
+        kovaRepoConfigured()) {
+      if (kovaPackageInstalled()) {
+        if (kovaOnly) {
+          warn("--kova-only is the bundle fallback, not the [kova-repo] path");
+          warn("Run 'kova update' (pacman -Syu) for repository-managed KOVA "
+               "updates, or set KOVA_UPDATE_BACKEND=bundle to force the "
+               "bundle.");
+          return 1;
+        }
+        repoManaged = true;
+      } else if (!kovaOnly) {
+        repoManaged = adoptKovaPackage();
       }
     }
 
     if (!systemOnly) {
-      const int rc = applyKovaUpdate(forceKova);
-      if (rc == 2) {
-        // Release channel unavailable (for example an offline dev machine).
-        if (fs::exists(fs::path(repo) / ".git")) {
-          if (!kovaOnly)
-            step("Falling back to local KOVA checkout...");
-          const bool ok = syncKovaCore(repo);
-          if (kovaOnly && !ok)
-            return 1;
-        } else if (kovaOnly) {
-          return 1;
+      if (repoManaged) {
+        const std::string versionAfter = installedKovaVersion();
+        if (versionAfter != versionBefore) {
+          announceKovaUpdate(versionBefore, versionAfter,
+                             " (pacman repository)");
         } else {
-          warn("KOVA platform update skipped (no release channel available)");
+          step("KOVA platform is up to date via [kova-repo].");
         }
-      } else if (rc != 0) {
-        return rc;
+      } else {
+        const int rc = applyKovaUpdate(forceKova);
+        if (rc == 2) {
+          // Release channel unavailable (for example an offline dev machine).
+          if (fs::exists(fs::path(repo) / ".git")) {
+            if (!kovaOnly)
+              step("Falling back to local KOVA checkout...");
+            const bool ok = syncKovaCore(repo);
+            if (kovaOnly && !ok)
+              return 1;
+          } else if (kovaOnly) {
+            return 1;
+          } else {
+            warn("KOVA platform update skipped (no release channel available)");
+          }
+        } else if (rc != 0) {
+          return rc;
+        }
       }
     }
 

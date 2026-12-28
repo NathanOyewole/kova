@@ -35,6 +35,7 @@ copy_item() {
 if [ "$TARGET" != "/" ]; then
     say "Installing KOVA runtime into $TARGET..."
     copy_item "usr/share/kova"
+    rm -rf "$TARGET/usr/share/kova/local"
     copy_item "usr/libexec/kova"
     copy_item "usr/local/bin/kova"
     copy_item "usr/local/bin/kova-session"
@@ -45,6 +46,7 @@ if [ "$TARGET" != "/" ]; then
     copy_item "etc/skel/.config"
     copy_item "etc/skel/.zshrc"
     copy_item "etc/xdg/mimeapps.list"
+    copy_item "etc/pacman.d/kova-repo.conf"
     if [ ! -x "$TARGET/opt/helium-browser-bin/helium-wrapper" ]; then
         copy_item "opt/helium-browser-bin"
         copy_item "usr/bin/helium-browser"
@@ -88,6 +90,24 @@ cp "$BRAND_SRC/motd" "$TARGET/etc/motd"
 mkdir -p "$TARGET/etc/kova"
 if [ ! -e "$TARGET/etc/kova/update.conf" ]; then
     install -m 644 "$BRAND_SRC/update.conf" "$TARGET/etc/kova/update.conf"
+fi
+
+say "Configuring the KOVA pacman repository..."
+mkdir -p "$TARGET/etc/pacman.d"
+if [ -f "$BRAND_SRC/kova-repo.conf" ]; then
+    install -m 644 "$BRAND_SRC/kova-repo.conf" \
+        "$TARGET/etc/pacman.d/kova-repo.conf"
+fi
+if [ -f "$TARGET/etc/pacman.conf" ]; then
+    if ! grep -qE '^[[:space:]]*Include[[:space:]]*=[[:space:]]*/etc/pacman\.d/kova-repo\.conf[[:space:]]*$' \
+        "$TARGET/etc/pacman.conf"; then
+        [ -z "$(tail -c 1 "$TARGET/etc/pacman.conf" 2>/dev/null || true)" ] \
+            || printf '\n' >> "$TARGET/etc/pacman.conf"
+        printf '\nInclude = /etc/pacman.d/kova-repo.conf\n' \
+            >> "$TARGET/etc/pacman.conf"
+    fi
+else
+    warn "pacman.conf not found; KOVA repository include not added"
 fi
 HOSTNAME_VALUE="${KOVA_HOSTNAME:-}"
 if [ -z "$HOSTNAME_VALUE" ] && [ -f "$TARGET/etc/hostname" ]; then
@@ -150,6 +170,8 @@ for required in \
     usr/local/bin/kova-screenshot \
     usr/local/bin/kova-install-helium \
     usr/libexec/kova/kova-telemetry \
+    usr/libexec/kova/kova-system-sync \
+    etc/pacman.d/kova-repo.conf \
     usr/share/wayland-sessions/kova-hyprland.desktop \
     usr/share/wayland-sessions/kova-niri.desktop \
     usr/share/icons/hicolor/scalable/apps/kova.svg \

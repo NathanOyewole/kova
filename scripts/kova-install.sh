@@ -144,6 +144,7 @@ install_local_root() {
         --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
         --exclude=/tmp --exclude=/mnt --exclude=/media --exclude=/lost+found \
         --exclude=/boot --exclude=/home --exclude=/root \
+        --exclude=/usr/share/kova/local \
         --exclude=/etc/machine-id \
         --exclude=/etc/sudoers.d/90-kova-live \
         --exclude=/etc/skel/.zprofile \
@@ -265,7 +266,30 @@ install_local_root() {
 install_network_root() {
     say "Downloading and installing packages from Arch repositories..."
     mapfile -t PKGS < <(grep -vE '^[[:space:]]*(#|$)' "$PKG_FILE")
-    pacstrap -K /mnt "${PKGS[@]}"
+    local -a OFFICIAL_PKGS=()
+    local has_kova_system=0
+    for pkg in "${PKGS[@]}"; do
+        if [ "$pkg" = "kova-system" ]; then
+            has_kova_system=1
+        else
+            OFFICIAL_PKGS+=("$pkg")
+        fi
+    done
+    pacstrap -K /mnt "${OFFICIAL_PKGS[@]}"
+    if [ "$has_kova_system" -eq 1 ]; then
+        say "Installing the embedded kova-system package..."
+        local local_pkg=""
+        local_pkg="$(find /usr/share/kova/local -maxdepth 1 \
+            -name 'kova-system-*.pkg.tar.zst' -type f 2>/dev/null \
+            | sort | tail -n 1 || true)"
+        [ -n "$local_pkg" ] \
+            || die "embedded kova-system package is missing; rebuild the ISO"
+        mkdir -p /mnt/var/cache/kova/local
+        cp "$local_pkg" /mnt/var/cache/kova/local/kova-system.pkg.tar.zst
+        arch-chroot /mnt pacman -U --noconfirm \
+            /var/cache/kova/local/kova-system.pkg.tar.zst
+        rm -rf /mnt/var/cache/kova/local
+    fi
     [ -x /mnt/usr/bin/grub-install ] || die "grub was not installed into the target"
 }
 
@@ -358,7 +382,7 @@ if [ -d /mnt/var/cache/pacman/pkg ]; then
     find /mnt/var/cache/pacman/pkg -mindepth 1 -maxdepth 1 \
         -exec rm -rf {} +
 fi
-rm -rf /mnt/var/cache/kova /mnt/var/cache/paccache
+rm -rf /mnt/var/cache/kova /mnt/var/cache/paccache /mnt/usr/share/kova/local
 
 mkdir -p /mnt/var/log
 install -m 644 "$LOG_FILE" /mnt/var/log/kova-install.log

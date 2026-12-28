@@ -24,6 +24,7 @@ mkdir -p \
     "$ROOT/usr/share/kova" \
     "$ROOT/usr/share/plymouth/themes" \
     "$ROOT/etc/plymouth" \
+    "$ROOT/etc/pacman.d" \
     "$ROOT/etc/skel/.config/hypr" \
     "$ROOT/etc/skel/.config/niri" \
     "$ROOT/etc/skel/.config/kitty" \
@@ -68,7 +69,10 @@ install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$ROOT/usr/local/bin/kova
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$ROOT/usr/local/bin/kova-install"
 install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$ROOT/usr/local/bin/kova-screenshot"
 install -Dm755 "$REPO_DIR/scripts/install-helium.sh" "$ROOT/usr/local/bin/kova-install-helium"
+install -Dm755 "$REPO_DIR/scripts/kova-system-sync.sh" "$ROOT/usr/libexec/kova/kova-system-sync"
+install -Dm644 "$REPO_DIR/branding/kova-repo.conf" "$ROOT/etc/pacman.d/kova-repo.conf"
 install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$ROOT/etc/xdg/mimeapps.list"
+install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$ROOT/usr/share/kova/etc/mimeapps.list"
 install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" "$ROOT/etc/skel/.zshrc"
 
 install -Dm644 "$REPO_DIR/branding/bluetooth-main.conf" "$ROOT/etc/bluetooth/main.conf"

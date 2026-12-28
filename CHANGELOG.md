@@ -7,6 +7,21 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
 
 ### Added
 
+- **Custom pacman repository (`[kova-repo]`)**: Added the `kova-system`
+  package (`packaging/PKGBUILD`), pacman `.install` scriptlet, and
+  `scripts/build-repo.sh` to build a `repo-add` database for GitHub Pages.
+  `kova-system` owns the CLI, telemetry core, shell, compositor defaults,
+  branding, session scripts, and package config, while
+  `scripts/kova-system-sync.sh` handles conflict-prone system files and
+  initramfs refreshes. A new `.github/workflows/publish-repo.yml` publishes
+  the stable repository to `gh-pages`.
+- **Arch-native KOVA updates**: `kova update` now uses a single `pacman -Syu`
+  transaction with `[kova-repo]` on stable installs, adopts existing raw KOVA
+  files into `kova-system` with controlled overwrite patterns, and retains the
+  release bundle/ISO/rolling paths as fallback (`KOVA_UPDATE_BACKEND=bundle`
+  forces the bundle). `scripts/build-iso.sh` builds/installs `kova-system`
+  from a local file repository so live images and offline-cloned targets are
+  package-owned; network installs use the embedded local package.
 - **Cohesive boot identity**: Branded Syslinux (BIOS) and systemd-boot (UEFI)
   ISO bootloaders, and a native KOVA Plymouth startup splash using the
   monogram and wordmark.
@@ -38,11 +53,14 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
 ### Changed
 
 - `kova update` now rebuilds initramfs on installed systems to apply
-  Plymouth/branding changes, while skipping the live environment.
+  Plymouth/branding changes, while skipping the live environment. With the
+  pacman package path, the `kova-system` `.install` hook performs the same
+  refresh and system-file sync.
 - Rolling `main-latest` updates can be applied with
-  `kova channel main-latest` followed by `kova update --kova-only`.
-- README aligned with actual Git watcher behavior, `git` requirement, and the
-  ISO-driven/rolling update paths.
+  `kova channel main-latest` followed by `kova update --kova-only`; stable
+  installs use `[kova-repo]` through `pacman -Syu`.
+- README aligned with actual Git watcher behavior, `git` requirement, the
+  ISO-driven/rolling update paths, and the pacman repository workflow.
 
 ## [1.0.0] - 2026-12-27
 

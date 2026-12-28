@@ -1,0 +1,102 @@
+# Maintainer: KOVA Linux
+pkgname=kova-system
+pkgver="${KOVA_VERSION:-$(tr -d '[:space:]' < "${KOVA_SOURCE_DIR:-$startdir/..}/VERSION")}"
+pkgrel="${KOVA_PKGREL:-1}"
+pkgdesc="KOVA Linux platform layer (shell, CLI, branding, session)"
+arch=('x86_64')
+url="https://github.com/NathanOyewole/kova"
+license=('custom')
+depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'pacman' 'sed' 'util-linux')
+makedepends=('gcc')
+install=kova-system.install
+backup=(
+    'etc/pacman.d/kova-repo.conf'
+    'etc/skel/.zshrc'
+    'etc/skel/.config/hypr/hyprland.conf'
+    'etc/skel/.config/niri/config.kdl'
+    'etc/skel/.config/kitty/kitty.conf'
+)
+options=('!debug')
+
+_source_dir="${KOVA_SOURCE_DIR:-$startdir/..}"
+_repo_url="${KOVA_REPO_URL:-https://nathanoyewole.github.io/kova/repo/stable/\$arch}"
+_repo_siglevel="${KOVA_REPO_SIGLEVEL:-Optional DatabaseOptional}"
+
+build() {
+    g++ -O2 -std=c++17 -DKOVA_VERSION="\"$pkgver\"" \
+        "$_source_dir/core/kova.cpp" -o "$srcdir/kova"
+    g++ -O2 -std=c++17 -DKOVA_VERSION="\"$pkgver\"" \
+        "$_source_dir/core/telemetry.cpp" -o "$srcdir/kova-telemetry"
+}
+
+package() {
+    install -Dm755 "$srcdir/kova" "$pkgdir/usr/local/bin/kova"
+    install -Dm755 "$srcdir/kova-telemetry" \
+        "$pkgdir/usr/libexec/kova/kova-telemetry"
+    install -Dm755 "$_source_dir/scripts/kova-session.sh" \
+        "$pkgdir/usr/local/bin/kova-session"
+    install -Dm755 "$_source_dir/scripts/kova-postinstall.sh" \
+        "$pkgdir/usr/local/bin/kova-postinstall"
+    install -Dm755 "$_source_dir/scripts/kova-install.sh" \
+        "$pkgdir/usr/local/bin/kova-install"
+    install -Dm755 "$_source_dir/scripts/kova-screenshot.sh" \
+        "$pkgdir/usr/local/bin/kova-screenshot"
+    install -Dm755 "$_source_dir/scripts/install-helium.sh" \
+        "$pkgdir/usr/local/bin/kova-install-helium"
+    install -Dm755 "$_source_dir/scripts/kova-system-sync.sh" \
+        "$pkgdir/usr/libexec/kova/kova-system-sync"
+
+    install -d "$pkgdir/usr/share/kova"
+    cp -a "$_source_dir/shell" "$pkgdir/usr/share/kova/shell"
+    cp -a "$_source_dir/compositor" "$pkgdir/usr/share/kova/compositor"
+    cp -a "$_source_dir/branding" "$pkgdir/usr/share/kova/branding"
+    if [ -d "$_source_dir/licenses" ]; then
+        cp -a "$_source_dir/licenses" "$pkgdir/usr/share/kova/licenses"
+    fi
+    if [ -f "$_source_dir/THIRD_PARTY_NOTICES.md" ]; then
+        install -Dm644 "$_source_dir/THIRD_PARTY_NOTICES.md" \
+            "$pkgdir/usr/share/kova/THIRD_PARTY_NOTICES.md"
+    fi
+    install -Dm644 "$_source_dir/branding/packages-installed.txt" \
+        "$pkgdir/usr/share/kova/packages-installed.txt"
+    install -Dm644 "$_source_dir/iso/profile/airootfs/etc/xdg/mimeapps.list" \
+        "$pkgdir/usr/share/kova/etc/mimeapps.list"
+    printf '%s\n' "$pkgver" > "$pkgdir/usr/share/kova/version"
+
+    install -d "$pkgdir/usr/share/plymouth/themes"
+    cp -a "$_source_dir/branding/boot/plymouth/kova" \
+        "$pkgdir/usr/share/plymouth/themes/kova"
+    install -Dm644 "$_source_dir/branding/icons/kova.svg" \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/kova.svg"
+    install -Dm644 \
+        "$_source_dir/iso/profile/airootfs/usr/share/wayland-sessions/kova-hyprland.desktop" \
+        "$pkgdir/usr/share/wayland-sessions/kova-hyprland.desktop"
+    install -Dm644 \
+        "$_source_dir/iso/profile/airootfs/usr/share/wayland-sessions/kova-niri.desktop" \
+        "$pkgdir/usr/share/wayland-sessions/kova-niri.desktop"
+    install -Dm644 \
+        "$_source_dir/iso/profile/airootfs/usr/share/applications/kova-install.desktop" \
+        "$pkgdir/usr/share/applications/kova-install.desktop"
+
+    install -Dm644 "$_source_dir/iso/profile/airootfs/etc/skel/.zshrc" \
+        "$pkgdir/etc/skel/.zshrc"
+    install -Dm644 "$_source_dir/compositor/hyprland.conf" \
+        "$pkgdir/etc/skel/.config/hypr/hyprland.conf"
+    install -Dm644 "$_source_dir/compositor/niri.kdl" \
+        "$pkgdir/etc/skel/.config/niri/config.kdl"
+    install -Dm644 "$_source_dir/compositor/kitty.conf" \
+        "$pkgdir/etc/skel/.config/kitty/kitty.conf"
+
+    install -Dm644 "$_source_dir/branding/kova-radio-init.service" \
+        "$pkgdir/etc/systemd/system/kova-radio-init.service"
+    install -d "$pkgdir/etc/systemd/system/multi-user.target.wants"
+    ln -sf ../kova-radio-init.service \
+        "$pkgdir/etc/systemd/system/multi-user.target.wants/kova-radio-init.service"
+
+    install -Dm644 "$_source_dir/branding/kova-repo.conf" \
+        "$pkgdir/etc/pacman.d/kova-repo.conf"
+    sed -i \
+        -e "s|^SigLevel = .*|SigLevel = $_repo_siglevel|" \
+        -e "s|^Server = .*|Server = $_repo_url|" \
+        "$pkgdir/etc/pacman.d/kova-repo.conf"
+}

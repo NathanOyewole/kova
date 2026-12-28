@@ -52,24 +52,39 @@ jobs:
         run: |
           pacman-key --init
           pacman-key --populate archlinux
-          pacman -Syu --noconfirm archiso syslinux grub gcc git sed sudo curl jq xz
+          pacman -Syu --noconfirm archiso syslinux grub gcc fakeroot git sed sudo curl jq xz zstd
+          # makepkg refuses to run as root; build scripts need a normal user
+          # with sudo for mkarchiso (the container itself is privileged).
+          useradd -m builder
+          echo 'builder ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chmod 0440 /etc/sudoers.d/builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
 
       - name: Build KOVA ISO
+        shell: bash
         run: |
-          chmod +x scripts/*.sh
-          ./scripts/build-iso.sh
+          runuser -u builder -- env HOME=/home/builder USER=builder bash -c '
+            set -euo pipefail
+            cd "$1"
+            chmod +x scripts/*.sh
+            ./scripts/build-iso.sh
+          ' _ "$GITHUB_WORKSPACE"
 
       - name: Build KOVA platform update bundle
         shell: bash
         run: |
-          ISO_PATH="$(ls iso/out/*.iso | head -n 1)"
-          KOVA_ISO="$ISO_PATH" ./scripts/build-update.sh
-          cp "$ISO_PATH" dist/
-          (
-            cd dist
-            sha256sum ./*.iso ./*.tar.gz latest.json > SHA256SUMS
-            cat SHA256SUMS
-          )
+          runuser -u builder -- env HOME=/home/builder USER=builder bash -c '
+            set -euo pipefail
+            cd "$1"
+            ISO_PATH="$(ls iso/out/*.iso | head -n 1)"
+            KOVA_ISO="$ISO_PATH" ./scripts/build-update.sh
+            cp "$ISO_PATH" dist/
+            (
+              cd dist
+              sha256sum ./*.iso ./*.tar.gz latest.json > SHA256SUMS
+              cat SHA256SUMS
+            )
+          ' _ "$GITHUB_WORKSPACE"
 
       - name: Smoke-test release artifacts
         shell: bash
@@ -80,6 +95,7 @@ jobs:
           "$WORK/usr/local/bin/kova" --version | grep -q "$VERSION"
           test -f "$WORK/usr/share/kova/shell/shell.qml"
           test -x "$WORK/usr/libexec/kova/kova-telemetry"
+          test -x "$WORK/usr/libexec/kova/kova-system-sync"
           rm -rf "$WORK"
           jq -e --arg v "$VERSION" '.version == $v and (.sha256 | length > 0) and (.bundle | length > 0)' dist/latest.json >/dev/null
 

@@ -3,6 +3,8 @@
 # installer clones the live root offline. scripts/check.sh enforces that.
 base
 linux
+# KOVA platform package (built from source in the ISO workflow).
+kova-system
 # Split firmware: common Wi-Fi/Bluetooth and AMD/Intel desktop GPUs. Extra
 # firmware (NVIDIA nouveau, obscure vendor sets) can be installed later with
 # `sudo pacman -S linux-firmware`.

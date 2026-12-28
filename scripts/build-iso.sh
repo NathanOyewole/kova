@@ -10,24 +10,50 @@ VERSION="${KOVA_VERSION:-$(tr -d '[:space:]' < "$REPO_DIR/VERSION")}"
 VERSION_DEFINE="-DKOVA_VERSION=\"$VERSION\""
 
 echo "[KOVA] Staging archiso profile (v$VERSION)..."
-rm -rf "$STAGE_DIR" "$WORK_DIR"
+sudo rm -rf "$STAGE_DIR" "$WORK_DIR"
 mkdir -p "$CACHE_DIR" "$OUT_DIR"
 cp -a "$REPO_DIR/iso/profile" "$STAGE_DIR"
 
 # Stamp the release version into the archiso profile used for this build.
 sed -i "s/^iso_version=.*/iso_version=\"$VERSION\"/" "$STAGE_DIR/profiledef.sh"
 
+# Build kova-system and add a local file:// repository for mkarchiso. The live
+# image and offline-cloned target then own KOVA files through pacman.
+LOCAL_REPO_DIR="$CACHE_DIR/local-repo/x86_64"
+KOVA_REPO_DIR="$LOCAL_REPO_DIR" \
+KOVA_REPO_BUILD_DIR="$CACHE_DIR/repo-build" \
+KOVA_REPO_ARCH="x86_64" \
+    "$REPO_DIR/scripts/build-repo.sh"
+LOCAL_PKG="$(find "$LOCAL_REPO_DIR" -maxdepth 1 \
+    -name 'kova-system-*.pkg.tar.zst' -type f | sort | tail -n 1)"
+[ -n "$LOCAL_PKG" ] || {
+    echo "[KOVA] error: build-repo did not produce kova-system" >&2
+    exit 1
+}
+printf '\n[kova-repo]\nSigLevel = Optional DatabaseOptional\nServer = file://%s\n' \
+    "$LOCAL_REPO_DIR" >> "$STAGE_DIR/pacman.conf"
+
 AIROOT="$STAGE_DIR/airootfs"
 mkdir -p \
     "$AIROOT/usr/libexec/kova" \
     "$AIROOT/usr/local/bin" \
     "$AIROOT/usr/share/kova" \
+    "$AIROOT/usr/share/kova/local" \
     "$AIROOT/usr/share/plymouth/themes" \
+    "$AIROOT/etc/pacman.d" \
     "$AIROOT/etc/plymouth" \
     "$AIROOT/etc/skel/.config/hypr" \
     "$AIROOT/etc/skel/.config/niri" \
     "$AIROOT/etc/skel/.config/kitty" \
     "$AIROOT/etc/sddm.conf.d"
+
+# Configure the live root's pacman and keep the local package for network
+# installs (where pacstrap cannot rely on the published repository yet).
+cp "$REPO_DIR/iso/profile/pacman.conf" "$AIROOT/etc/pacman.conf"
+printf '\nInclude = /etc/pacman.d/kova-repo.conf\n' >> "$AIROOT/etc/pacman.conf"
+install -Dm644 "$REPO_DIR/branding/kova-repo.conf" \
+    "$AIROOT/etc/pacman.d/kova-repo.conf"
+cp "$LOCAL_PKG" "$AIROOT/usr/share/kova/local/"
 
 echo "[KOVA] Compiling native C++ telemetry and kova CLI..."
 g++ -O2 -std=c++17 $VERSION_DEFINE "$REPO_DIR/core/telemetry.cpp" \
@@ -86,7 +112,9 @@ install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$AIROOT/usr/local/bin/ko
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$AIROOT/usr/local/bin/kova-install"
 install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$AIROOT/usr/local/bin/kova-screenshot"
 install -Dm755 "$REPO_DIR/scripts/install-helium.sh" "$AIROOT/usr/local/bin/kova-install-helium"
+install -Dm755 "$REPO_DIR/scripts/kova-system-sync.sh" "$AIROOT/usr/libexec/kova/kova-system-sync"
 install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$AIROOT/etc/xdg/mimeapps.list"
+install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$AIROOT/usr/share/kova/etc/mimeapps.list"
 install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" "$AIROOT/etc/skel/.zshrc"
 
 # Install the pinned Helium browser into the live image so it is the default
@@ -117,9 +145,22 @@ cp "$UPDATE_BUNDLE" "$AIROOT/usr/share/kova/update/"
     sha256sum "kova-update-$VERSION.tar.gz" > "kova-update-$VERSION.tar.gz.sha256"
 )
 
+# mkarchiso copies profile/airootfs before pacstrap installs kova-system.
+# Remove staged copies of files owned by the package so pacman can install
+# them without unowned-file conflicts; non-package live configs, the embedded
+# update bundle, and the local package copy stay in the airootfs.
+echo "[KOVA] Pruning staged files owned by kova-system..."
+while IFS= read -r pkg_path; do
+    pkg_path="${pkg_path#./}"
+    case "$pkg_path" in
+        ''|*/|.PKGINFO|.BUILDINFO|.MTREE|.INSTALL) continue ;;
+    esac
+    rm -f "$AIROOT/$pkg_path"
+done < <(tar --zstd -tf "$LOCAL_PKG")
+
 echo "[KOVA] Building ISO with mkarchiso..."
 sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$STAGE_DIR"
 
-rm -rf "$WORK_DIR" "$STAGE_DIR"
+sudo rm -rf "$WORK_DIR" "$STAGE_DIR"
 echo "[KOVA] Done! Bootable ISO ready at:"
 ls -lh "$OUT_DIR"

@@ -72,12 +72,21 @@ checking graceful "no hardware" fallbacks.
 - [ ] Hyprland session works; Niri session works as alternate.
 - [ ] Telemetry starts with neutral `--` placeholders and updates truthfully.
 - [ ] Git widget correctly identifies `$HOME` repository state (or "NO REPO").
-- [ ] `kova update --kova-only` reports up to date or updates cleanly.
+- [ ] `pacman -Q kova-system` reports the installed platform package, and
+  `/etc/pacman.conf` includes `/etc/pacman.d/kova-repo.conf`.
+- [ ] `kova update` uses `pacman -Syu` as one transaction and reports the
+  KOVA platform via `[kova-repo]` (or cleanly falls back to the bundle when
+  the repo is unavailable).
+- [ ] `KOVA_UPDATE_BACKEND=bundle kova update --kova-only` applies the release
+  bundle fallback and reports up to date/updates cleanly.
 - [ ] `kova update --iso <newer.iso>` applies the KOVA layer offline from an
   embedded ISO bundle and refreshes the initramfs.
 - [ ] `kova channel main-latest; kova update --kova-only` applies the rolling
   `main-latest` bundle without requiring `--force` (online/authenticated).
 - [ ] `kova update --system-only` upgrades packages.
+- [ ] GitHub Pages `gh-pages` serves
+  `/repo/stable/x86_64/kova-repo.db` and `kova-system-*.pkg.tar.zst`, and a
+  fresh `pacman -Syu` can fetch `kova-system` from `[kova-repo]`.
 - [ ] `kova profile set eco|balanced|performance` persists and applies on next login.
 - [ ] `kova channel stable|main-latest` persists update channel selection.
 - [ ] `kova doctor --fix` reports/fixes common config issues; `kova report` and

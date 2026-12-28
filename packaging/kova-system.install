@@ -1,0 +1,7 @@
+post_install() {
+    /usr/libexec/kova/kova-system-sync --post-install || true
+}
+
+post_upgrade() {
+    /usr/libexec/kova/kova-system-sync --post-install || true
+}

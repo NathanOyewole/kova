@@ -48,10 +48,12 @@ for pkg in linux hyprland niri quickshell firefox kitty sddm grub mkinitcpio \
     printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq "$pkg" \
         || fail "required live package missing: $pkg"
 done
-for pkg in plymouth memtest86+; do
+for pkg in plymouth memtest86+ kova-system; do
     printf '%s\n' "${INSTALLED_PKGS[@]}" | grep -Fxq "$pkg" \
         || fail "required installed package missing: $pkg"
 done
+printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq kova-system \
+    || fail "required live package missing: kova-system"
 grep -Fq 'INSTALL_MODE="${KOVA_INSTALL_MODE:-local}"' scripts/kova-install.sh \
     || fail "installer default mode must be the offline local clone"
 grep -Fq 'for pkg in arch-install-scripts mkinitcpio-archiso syslinux rsync; do' \
@@ -67,8 +69,13 @@ if command -v pacman >/dev/null 2>&1 \
     && compgen -G '/var/lib/pacman/sync/*.db' >/dev/null; then
     mkdir -p "$TMP/pacdb/local"
     cp -a /var/lib/pacman/sync "$TMP/pacdb/sync"
+    # kova-system is built from this checkout into a local file:// repo by
+    # scripts/build-iso.sh, not published in the official Arch repos.
+    mapfile -t OFFICIAL_LIVE_PKGS < <(
+        printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxv kova-system
+    )
     pacman -Sp --dbpath "$TMP/pacdb" --print-format '%n' \
-        "${LIVE_PKGS[@]}" >/dev/null \
+        "${OFFICIAL_LIVE_PKGS[@]}" >/dev/null \
         || fail "live package manifest contains packages unavailable in sync repos"
 fi
 pass "package manifests"
@@ -522,6 +529,132 @@ else
     fail "stable same-version update check failed"
 fi
 pass "ISO-driven and rolling updates"
+
+echo "[KOVA] Checking KOVA pacman repository and package..."
+for asset in packaging/PKGBUILD packaging/kova-system.install \
+    scripts/build-repo.sh scripts/kova-system-sync.sh branding/kova-repo.conf \
+    .github/workflows/publish-repo.yml; do
+    [ -s "$asset" ] || fail "missing pacman repository asset: $asset"
+done
+grep -Fq 'pkgname=kova-system' packaging/PKGBUILD \
+    || fail "PKGBUILD package name must be kova-system"
+grep -Fq 'install=kova-system.install' packaging/PKGBUILD \
+    || fail "PKGBUILD must wire the kova-system install scriptlet"
+grep -Fq 'post_upgrade()' packaging/kova-system.install \
+    || fail "kova-system install scriptlet must refresh on upgrade"
+grep -Fq '/usr/libexec/kova/kova-system-sync --post-install' \
+    packaging/kova-system.install \
+    || fail "kova-system scriptlet must invoke kova-system-sync"
+grep -Fq 'Include = /etc/pacman.d/kova-repo.conf' scripts/build-iso.sh \
+    || fail "build-iso must enable the KOVA repo in the live pacman.conf"
+grep -Fq 'scripts/build-repo.sh' scripts/build-iso.sh \
+    || fail "build-iso must build the local kova-system package"
+grep -Fq 'Pruning staged files owned by kova-system' scripts/build-iso.sh \
+    || fail "build-iso must remove package-owned staged files before mkarchiso"
+grep -Fq 'tar --zstd -tf "$LOCAL_PKG"' scripts/build-iso.sh \
+    || fail "build-iso must derive staged cleanup from the built package"
+grep -Fq 'Server = https://nathanoyewole.github.io/kova/repo/stable/$arch' \
+    branding/kova-repo.conf \
+    || fail "kova-repo.conf must point at the GitHub Pages stable repository"
+if grep -q 'TrustAll' branding/kova-repo.conf packaging/PKGBUILD; then
+    fail "KOVA repo configuration must not use insecure TrustAll"
+fi
+grep -Fq 'publish_branch: gh-pages' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must publish to GitHub Pages gh-pages"
+grep -Fq 'scripts/build-repo.sh' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must build the pacman repository"
+grep -Fq 'KOVA_REPO_DIR' scripts/build-repo.sh \
+    || fail "build-repo must support a configurable output directory"
+grep -Fq 'applyKovaUpdate' core/kova.cpp \
+    || fail "bundle fallback must remain available in kova update"
+grep -Fq 'KOVA_UPDATE_BACKEND' core/kova.cpp \
+    || fail "kova update must support forcing the bundle fallback"
+grep -Fq 'adoptKovaPackage' core/kova.cpp \
+    || fail "kova update must adopt existing systems into kova-system"
+grep -Fq 'etc/pacman.d/kova-repo.conf' scripts/build-update.sh \
+    || fail "update bundle must stage the KOVA repo config for fallback installs"
+grep -Fq 'kova-system-sync' scripts/build-update.sh \
+    || fail "update bundle must stage kova-system-sync"
+grep -Fq 'usr/share/kova/local' scripts/kova-install.sh \
+    || fail "offline/network installer must handle the embedded local package"
+grep -Fq '"-Qq", "kova-system"' core/kova.cpp \
+    || fail "kova update must detect the installed kova-system package"
+
+if command -v makepkg >/dev/null 2>&1 \
+    && command -v repo-add >/dev/null 2>&1 \
+    && command -v fakeroot >/dev/null 2>&1; then
+    KOVA_REPO_DIR="$TMP/repo/stable/x86_64" \
+    KOVA_REPO_BUILD_DIR="$TMP/repo-build" \
+        ./scripts/build-repo.sh >/dev/null
+    REPO_DIR_TMP="$TMP/repo/stable/x86_64"
+    PKG_TMP="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-system-*.pkg.tar.zst' -type f | head -n 1)"
+    [ -n "$PKG_TMP" ] || fail "build-repo did not produce kova-system package"
+    [ -f "$REPO_DIR_TMP/kova-repo.db" ] \
+        || fail "build-repo did not produce kova-repo.db"
+    [ ! -L "$REPO_DIR_TMP/kova-repo.db" ] \
+        || fail "kova-repo.db must be a real file for GitHub Pages"
+    [ -f "$REPO_DIR_TMP/kova-repo.files" ] \
+        || fail "build-repo did not produce kova-repo.files"
+    tar --zstd -xOf "$PKG_TMP" .PKGINFO | grep -q "^pkgver = $VERSION-1$" \
+        || fail "kova-system package version mismatch"
+    mapfile -t PKG_FILES < <(tar --zstd -tf "$PKG_TMP")
+    for needed in \
+        usr/local/bin/kova \
+        usr/local/bin/kova-session \
+        usr/local/bin/kova-postinstall \
+        usr/libexec/kova/kova-telemetry \
+        usr/libexec/kova/kova-system-sync \
+        etc/pacman.d/kova-repo.conf \
+        etc/systemd/system/kova-radio-init.service \
+        usr/share/kova/shell/shell.qml \
+        usr/share/kova/version \
+        usr/share/kova/branding/tokens/colors.json \
+        usr/share/kova/branding/boot/plymouth/kova/kova.script \
+        usr/share/plymouth/themes/kova/kova.plymouth \
+        usr/share/plymouth/themes/kova/kova.script \
+        usr/share/icons/hicolor/scalable/apps/kova.svg \
+        usr/share/wayland-sessions/kova-hyprland.desktop \
+        usr/share/wayland-sessions/kova-niri.desktop; do
+        printf '%s\n' "${PKG_FILES[@]}" | grep -Fxq "$needed" \
+            || fail "kova-system package missing: $needed"
+    done
+    grep -Fq "backup=(" packaging/PKGBUILD \
+        && grep -Fq "'etc/pacman.d/kova-repo.conf'" packaging/PKGBUILD \
+        || fail "kova-system must track kova-repo.conf as a backup file"
+    for forbidden in \
+        etc/os-release \
+        etc/issue \
+        etc/motd \
+        etc/bluetooth/main.conf \
+        etc/plymouth/plymouthd.conf \
+        etc/xdg/mimeapps.list \
+        etc/skel/.zprofile; do
+        if printf '%s\n' "${PKG_FILES[@]}" | grep -Fxq "$forbidden"; then
+            fail "kova-system must not own conflict-prone path: $forbidden"
+        fi
+    done
+    mkdir -p "$TMP/pkgroot/etc"
+    tar --zstd -xf "$PKG_TMP" -C "$TMP/pkgroot"
+    printf '[options]\nArchitecture = auto\n' > "$TMP/pkgroot/etc/pacman.conf"
+    KOVA_SYNC_ROOT="$TMP/pkgroot" \
+        "$TMP/pkgroot/usr/libexec/kova/kova-system-sync" --config-only
+    KOVA_SYNC_ROOT="$TMP/pkgroot" \
+        "$TMP/pkgroot/usr/libexec/kova/kova-system-sync" --config-only
+    [ "$(grep -cF 'Include = /etc/pacman.d/kova-repo.conf' \
+        "$TMP/pkgroot/etc/pacman.conf")" -eq 1 ] \
+        || fail "kova-system-sync must add the pacman include exactly once"
+    for synced in \
+        etc/os-release etc/issue etc/motd etc/bluetooth/main.conf \
+        etc/plymouth/plymouthd.conf etc/xdg/mimeapps.list \
+        etc/kova/update.conf; do
+        [ -f "$TMP/pkgroot/$synced" ] \
+            || fail "kova-system-sync did not write $synced"
+    done
+    pass "pacman repository package smoke test"
+else
+    echo "  (skipped package/repo build: makepkg, repo-add, or fakeroot missing)"
+fi
+pass "pacman repository integration"
 
 echo "[KOVA] Checking shell IPC invocations..."
 if grep -RIn --exclude-dir=.git --exclude=check.sh 'qs ipc' compositor scripts shell core; then

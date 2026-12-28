@@ -5,6 +5,8 @@
 # install.
 base
 linux
+# Built from this checkout and served from a local file:// repo during mkarchiso.
+kova-system
 # Split firmware: common Wi-Fi/Bluetooth and AMD/Intel desktop GPUs.
 linux-firmware-intel
 linux-firmware-atheros

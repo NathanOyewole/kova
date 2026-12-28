@@ -49,7 +49,7 @@ cyberpunk effects, fake diagnostics, and decorative boot delays.
 | `boot/plymouth/kova/progress.png` | Plymouth progress fill (260×3, lime) |
 | `tokens/colors.json` | Machine-readable mirror of `shell/theme/Tokens.qml` |
 | `os-release`, `issue`, `motd` | System identity text |
-| `bluetooth-main.conf`, `kova-radio-init.service`, `update.conf` | Runtime configuration |
+| `bluetooth-main.conf`, `kova-radio-init.service`, `update.conf`, `kova-repo.conf` | Runtime configuration |
 | `packages-installed.txt` | Installed target package manifest |
 
 ## Token parity
@@ -72,11 +72,13 @@ accent line if the asset is unavailable. The installer launcher entry uses the
 
 ## Build integration
 
-`scripts/build-iso.sh` and `scripts/build-update.sh` copy the entire
-`branding/` directory to `/usr/share/kova/branding` in the live image and the
-update bundle. They also stage `branding/icons/kova.svg` into the hicolor icon
-theme for the installer launcher. The installed target receives the same layer
-through the installer/postinstall copy of `/usr/share/kova` and the icon path.
+`scripts/build-iso.sh`, `scripts/build-update.sh`, and
+`packaging/PKGBUILD` copy the entire `branding/` directory to
+`/usr/share/kova/branding` in the live image, update bundle, and `kova-system`
+package. They also stage `branding/icons/kova.svg` into the hicolor icon theme
+for the installer launcher. The installed target receives the same layer
+through the package, the installer/postinstall copy of `/usr/share/kova`, and
+the icon path.
 
 Bootloaders read their own system locations, so boot assets must be staged
 explicitly rather than assumed to load from `/usr/share/kova/branding`:
