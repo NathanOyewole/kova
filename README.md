@@ -49,7 +49,7 @@ with KOVA's own monochrome/lime palette and typography. See
 
 ---
 
-## 04. V1 Widget Roadmap
+## 04. Core Widget Roadmap
 
 - [x] **`SYSTEM / TELEMETRY`** — Live CPU, memory, disk, and network throughput from `kova-telemetry`, with neutral waiting placeholders until real samples arrive.
 - [x] **`WORKSPACES`** — Minimal Hyprland/Niri workspace indicator with active window state.
@@ -64,7 +64,7 @@ with KOVA's own monochrome/lime palette and typography. See
 
 ```text
 kova/
-├── VERSION             # Release version source (e.g. 1.0.0)
+├── VERSION             # Release version source (e.g. 0.1.1)
 ├── core/               # C++ telemetry & git status engine + kova CLI
 ├── shell/
 │   ├── theme/          # Tokens.qml (colors, typography, spacing, motion)
@@ -268,10 +268,23 @@ repository is published; stable channel updates use `[kova-repo]` through
 
 `VERSION` is the single source of truth for both the ISO and the update
 bundle. Bump it, commit, and tag the matching `v<version>` (for example
-`1.0.0` → `v1.0.0`). Pushes to `main` publish only the rolling `main-latest`
+`0.1.1` → `v0.1.1`). Pushes to `main` publish only the rolling `main-latest`
 update bundle (no ISO); version tags or manual workflow runs build the ISO and
 publish a release. Every built ISO embeds the matching platform update bundle
 so `kova update --iso <file.iso>` can apply that ISO's KOVA layer offline.
+
+The enforced tag format is `v0.<minor>.<patch>` (e.g., `v0.1.1`) or
+`v0.<minor>.<patch>-<stage>.<num>` for pre-releases, where allowed stages
+in order are: `test` (internal VM/installer smoke-test builds),
+`alpha` (early feature builds, expect bugs), `beta` (feature-complete,
+public testing), and `rc` (release candidate, final verification before
+stable). No suffix (e.g., `v0.2.0`) is used ONLY when verified working
+end-to-end.
+
+A regression guard in `.github/workflows/build-iso.yml` blocks invalid or
+out-of-order tags from triggering builds; the `VERSION` file is the single
+source of truth and must match the Git tag exactly (e.g., `v0.1.1` matches
+`VERSION = 0.1.1`).
 
 ### Build locally (Arch Linux)
 
@@ -351,8 +364,8 @@ Push a version tag for a stable release, or run the workflow manually for a
 test pre-release:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v0.1.1
+git push origin v0.1.1
 
 # Or build a test pre-release from main without creating a stable tag:
 gh workflow run build-iso.yml --ref main

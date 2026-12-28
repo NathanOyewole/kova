@@ -101,4 +101,6 @@ package() {
         -e "s|^SigLevel = .*|SigLevel = $_repo_siglevel|" \
         -e "s|^Server = .*|Server = $_repo_url|" \
         "$pkgdir/etc/pacman.d/kova-repo.conf"
+    # Ensure all KOVA share directories have proper permissions
+    find "$pkgdir/usr/share/kova" "$pkgdir/usr/share/plymouth/themes/kova" -type d -exec chmod 755 {} +
 }
