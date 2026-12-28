@@ -22,3 +22,42 @@ install -d -m 0750 /etc/sudoers.d
 printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$LIVE_USER" \
     > /etc/sudoers.d/90-kova-live
 chmod 0440 /etc/sudoers.d/90-kova-live
+
+# Trim non-runtime files before mkarchiso builds the EROFS image. Hardware
+# firmware, locale-generation data (/usr/share/i18n), licenses, and package
+# databases stay intact for the offline installer. Because the offline clone
+# copies this root, the installed system inherits the same lean footprint.
+echo "[KOVA] Pruning live root docs, headers, static libs, and non-English locales..."
+for path in \
+    /usr/share/man \
+    /usr/share/doc \
+    /usr/share/info \
+    /usr/share/gtk-doc \
+    /usr/share/help \
+    /usr/share/gir-1.0 \
+    /usr/share/vala \
+    /usr/include; do
+    rm -rf -- "$path"
+done
+
+if [ -d /usr/share/locale ]; then
+    find /usr/share/locale -mindepth 1 -maxdepth 1 -type d \
+        ! -name 'en*' ! -name 'C*' -exec rm -rf -- {} +
+fi
+# Qt gets built-in English strings when translation packs are absent.
+rm -rf -- /usr/share/qt6/translations
+
+for libdir in /usr/lib /usr/lib64; do
+    [ -d "$libdir" ] || continue
+    find "$libdir" -type f -name '*.a' -delete
+done
+for pydir in /usr/lib/python*; do
+    [ -d "$pydir" ] || continue
+    rm -rf -- "$pydir"/config-* "$pydir/idlelib" "$pydir/turtledemo"
+done
+
+for root in /usr/lib /usr/share; do
+    [ -d "$root" ] || continue
+    find "$root" -type d -name __pycache__ -prune -exec rm -rf -- {} +
+    find "$root" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+done

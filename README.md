@@ -136,9 +136,9 @@ Override with `kova profile set eco|balanced|performance` (stored in
 ### Default desktop apps and keybinds
 
 - **Helium** is the default HTTP/HTTPS browser (`helium 0.23.4.1`, pinned and
-  SHA-256 verified by `/usr/local/bin/kova-install-helium`). **Firefox** from the
-  official Arch repositories is installed as the secondary browser; the Settings
-  panel can switch the default association.
+  SHA-256 verified by `/usr/local/bin/kova-install-helium`). Firefox is not
+  shipped in the slim image; install it on demand with `sudo pacman -S firefox`
+  if you want a secondary browser.
 - Lean applications: Thunar (files), tumbler (thumbnails), xarchiver (archives),
   imv (images), galculator, mousepad (editor), cliphist + fuzzel (clipboard
   history picker), and wlsunset (night light for Niri). Extras such as `git`,
@@ -294,8 +294,9 @@ during installation.
 
 ### ISO size, footprint, and offline install
 
-The live image is an EROFS image compressed with LZMA level 9 and an 8 MiB
-dictionary (`-zlzma,level=9,dictsize=8388608 -E ztailpacking`). To keep
+The live image is an EROFS image compressed with LZMA level 9, an 8 MiB
+dictionary, and 1 MiB physical clusters
+(`-zlzma,level=9,dictsize=8388608 -C1048576 -E ztailpacking`). To keep
 downloads smaller, both the live and installed lists ship only the firmware
 sets needed for common Wi-Fi/Bluetooth adapters and AMD/Intel desktop graphics;
 the full `linux-firmware` meta package and optional NVIDIA nouveau firmware
@@ -308,6 +309,20 @@ glyphs), omits base Noto fonts (emoji support stays), omits `archinstall` (KOVA
 has its own installer), and omits development/man pages packages (`git`, `vim`,
 `man-db`, `man-pages`) and Vulkan drivers; `nano` is available live and extras
 can be installed later. `gnome-calculator` was replaced by `galculator`.
+
+The slim release build also removes Firefox and its `ffmpeg`/codec dependency
+subtree (add it later with `sudo pacman -S firefox`), drops unused PXE hooks
+from the live initramfs, and prunes non-runtime files in
+`customize_airootfs.sh`: `man`/`doc`/`info`/`help` pages, headers, static
+libraries, Python bytecode caches, Qt translation packs, and non-English
+system gettext locales. `/usr/share/i18n` and `/usr/share/zoneinfo` are kept so
+the installer and `locale-gen` keep working, and Helium keeps its English
+locale/hyphenation packs while dropping the developer-only `chromedriver`. All shipped split firmware
+(`intel`, `atheros`, `realtek`, `broadcom`, `mediatek`, `amdgpu`, `radeon`,
+`amd`, plus `sof-firmware`) and `intel-ucode`/`amd-ucode` are preserved for
+Wi-Fi, Bluetooth, GPU, and audio hardware support. Because the default offline
+installer clones the live root, the installed system inherits the same lean
+footprint with no package downloads.
 
 The installer defaults to an **offline clone**: it copies the live KOVA root
 to the target disk with `rsync`, so the live ISO is the only download. No

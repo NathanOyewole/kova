@@ -26,7 +26,6 @@ PanelWindow {
 
     property string versionText: "..."
     property string channelText: "stable"
-    property string browserText: "helium"
     property bool softwareRender: false
 
     function run(args) {
@@ -56,14 +55,6 @@ PanelWindow {
         refreshInfo()
     }
 
-    function setBrowser(browser) {
-        settings.browserText = browser
-        const desktop = browser === "firefox" ? "firefox.desktop" : "helium.desktop"
-        run(["sh", "-c", "xdg-settings set default-web-browser " + desktop +
-             " 2>/dev/null || true"])
-        KovaState.notify("DEFAULT BROWSER", browser === "firefox" ? "Firefox" : "Helium")
-    }
-
     function toggleSoftwareRender(on) {
         settings.softwareRender = on
         run(["sh", "-c",
@@ -89,8 +80,6 @@ PanelWindow {
             "  echo main-latest; " +
             "elif [ -f /etc/kova/update.conf ] && grep -Eq '^[[:space:]]*release_tag=main-latest' /etc/kova/update.conf; then " +
             "  echo main-latest; else echo stable; fi; " +
-            "printf 'BROWSER='; " +
-            "xdg-settings get default-web-browser 2>/dev/null | sed 's/\\.desktop$//' | grep -i firefox >/dev/null && echo firefox || echo helium; " +
             "if [ -f \"$HOME/.config/kova/software-render\" ]; then echo 'SOFTWARE=1'; else echo 'SOFTWARE=0'; fi"]
         stdout: SplitParser {
             onRead: data => {
@@ -99,8 +88,6 @@ PanelWindow {
                     settings.versionText = line.slice(8).trim() || "dev"
                 else if (line.startsWith("CHANNEL="))
                     settings.channelText = line.slice(8).trim() || "stable"
-                else if (line.startsWith("BROWSER="))
-                    settings.browserText = line.slice(8).trim() || "helium"
                 else if (line.startsWith("SOFTWARE="))
                     settings.softwareRender = line.slice(9).trim() === "1"
             }
@@ -330,44 +317,6 @@ PanelWindow {
                                 text: "MAIN ROLLING"
                                 accent: settings.channelText === "main-latest"
                                 onClicked: settings.setChannel("main-latest")
-                            }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
-
-                    // Browser preference
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceXs
-
-                        Text {
-                            text: "DEFAULT BROWSER"
-                            color: Tokens.textMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: Tokens.textXs
-                            font.bold: true
-                            font.letterSpacing: 0.6
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 36
-                                text: "HELIUM (DEFAULT)"
-                                accent: settings.browserText !== "firefox"
-                                onClicked: settings.setBrowser("helium")
-                            }
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 36
-                                text: "FIREFOX (SECONDARY)"
-                                accent: settings.browserText === "firefox"
-                                onClicked: settings.setBrowser("firefox")
                             }
                         }
                     }

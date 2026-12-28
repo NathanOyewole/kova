@@ -12,9 +12,9 @@ application/x-7z-compressed=xarchiver.desktop
 application/x-tar=xarchiver.desktop
 
 [Added Associations]
-x-scheme-handler/http=helium.desktop;firefox.desktop;
-x-scheme-handler/https=helium.desktop;firefox.desktop;
-text/html=helium.desktop;firefox.desktop;
+x-scheme-handler/http=helium.desktop;
+x-scheme-handler/https=helium.desktop;
+text/html=helium.desktop;
 inode/directory=thunar.desktop;
 image/png=imv.desktop;
 image/jpeg=imv.desktop;

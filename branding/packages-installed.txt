@@ -70,14 +70,12 @@ less
 nano
 which
 
-# KOVA desktop apps, browser dependencies, and lean tools
-firefox
+# KOVA desktop apps, Helium runtime dependencies, and lean tools
 gtk3
 hicolor-icon-theme
 libcups
 libpulse
 libva
-libxss
 nss
 libsecret
 xdg-utils

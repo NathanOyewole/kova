@@ -43,13 +43,13 @@ checking graceful "no hardware" fallbacks.
 - [ ] Quick actions: audio mute toggle, night shift, power profile reflect state.
 - [ ] Connectivity card shows Wi-Fi/Bluetooth status with graceful empty states.
 - [ ] Typing in drawer fields (Wi-Fi password) works after opening the drawer.
-- [ ] Launcher opens (`Super+D`), searches apps, launches kitty/Helium/Firefox.
-- [ ] Settings panel opens and shows version, profile, update channel, browsers.
+- [ ] Launcher opens (`Super+D`), searches apps, launches kitty/Helium.
+- [ ] Settings panel opens and shows version, profile, and update channel.
 - [ ] Screenshot (`Print`) saves to `~/Pictures/Screenshots` and shows a toast.
 - [ ] Lock screen (`Super+L`) locks and unlocks with the live password (`kova`).
 - [ ] `kova doctor`, `kova status`, `kova profile status`, `kova report` run.
 - [ ] `kova check-update` handles missing token/offline network gracefully.
-- [ ] Helium launches as default browser; Firefox launches as secondary.
+- [ ] Helium launches as default browser; Firefox is absent from the live image.
 - [ ] Terminal, file manager, image viewer, archive manager, calculator work.
 - [ ] Clipboard history (`Super+Shift+V`) works after copying text.
 - [ ] `kova-install` preflight reports firmware mode, memory, and offline
@@ -91,7 +91,7 @@ checking graceful "no hardware" fallbacks.
 - [ ] `kova channel stable|main-latest` persists update channel selection.
 - [ ] `kova doctor --fix` reports/fixes common config issues; `kova report` and
   `kova logs` return useful diagnostics.
-- [ ] Helium is default HTTP/HTTPS handler; Firefox is secondary.
+- [ ] Helium is the default HTTP/HTTPS handler; Firefox is not preinstalled.
 - [ ] Screenshot, clipboard, lock, launcher, settings work after reboot.
 - [ ] ZRAM is active and sized according to RAM profile.
 - [ ] `paccache.timer`, fstrim, NetworkManager, Bluetooth, SDDM enabled.
@@ -99,7 +99,15 @@ checking graceful "no hardware" fallbacks.
   install (no retained package cache); live-only packages are absent.
 - [ ] `git` is absent by default, `kova sync` gives an install hint, and the
   zsh prompt still renders cleanly without git.
-- [ ] Split firmware is installed (no full `linux-firmware` meta package).
+- [ ] Split firmware is installed (no full `linux-firmware` meta package), and
+  `networkmanager`, `wpa_supplicant`, `bluez`, `bluez-utils`, `sof-firmware`,
+  `intel-ucode`, and `amd-ucode` are present.
+- [ ] Slim pruning is active: `/usr/share/man`, `/usr/share/doc`, and
+  `/usr/include` are absent, while `/usr/share/i18n`, `/usr/share/zoneinfo`,
+  and `/usr/share/licenses` remain; non-English `/usr/share/locale` entries
+  and Helium's `chromedriver` are absent.
+- [ ] Firefox is absent (`pacman -Q firefox` fails); installing it online with
+  `sudo pacman -S firefox` works when a network repository is reachable.
 
 ## Failure handling
 
@@ -113,7 +121,8 @@ checking graceful "no hardware" fallbacks.
 
 - VirtualBox host resources and VMSVGA can prevent DRM/KMS; use VBoxSVGA.
 - VirtualBox has no Wi-Fi/Bluetooth emulation.
-- Helium upstream is still labelled beta; Firefox is installed as fallback.
+- Helium upstream is still labelled beta; Firefox is intentionally not
+  preinstalled in the slim image (install it online if needed).
 - Disk encryption and Windows dual-boot are not part of the first stable
   installer; ext4 root is the supported filesystem.
 - Private GitHub release updates need a token, `gh auth login`, or a custom

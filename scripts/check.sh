@@ -15,7 +15,7 @@ fail() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*" >&2; exit 1; }
 echo "[KOVA] Checking shell syntax..."
 while IFS= read -r -d '' script; do
     bash -n "$script"
-done < <(find scripts -type f -name '*.sh' -print0)
+done < <(find scripts iso/profile/airootfs -type f -name '*.sh' -print0)
 pass "bash syntax"
 
 echo "[KOVA] Checking package manifests..."
@@ -43,7 +43,7 @@ LIVE_ONLY="$(comm -23 \
 if [ "$LIVE_ONLY" != "$EXPECTED_LIVE_ONLY" ]; then
     fail "unexpected live-only packages (installer removes a fixed set): $LIVE_ONLY"
 fi
-for pkg in linux hyprland niri quickshell firefox kitty sddm grub mkinitcpio \
+for pkg in linux hyprland niri quickshell kitty sddm grub mkinitcpio \
     rsync plymouth memtest86+; do
     printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq "$pkg" \
         || fail "required live package missing: $pkg"
@@ -52,6 +52,24 @@ for pkg in plymouth memtest86+ kova-system; do
     printf '%s\n' "${INSTALLED_PKGS[@]}" | grep -Fxq "$pkg" \
         || fail "required installed package missing: $pkg"
 done
+for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
+    if grep -vE '^[[:space:]]*(#|$)' "$manifest" | grep -Fxq firefox; then
+        fail "firefox must not ship in the slim image: $manifest"
+    fi
+done
+for pkg in \
+    linux-firmware-intel linux-firmware-atheros linux-firmware-realtek \
+    linux-firmware-broadcom linux-firmware-mediatek linux-firmware-amdgpu \
+    linux-firmware-radeon linux-firmware-amd sof-firmware \
+    intel-ucode amd-ucode networkmanager wpa_supplicant bluez bluez-utils; do
+    printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq "$pkg" \
+        || fail "hardware support package missing from live manifest: $pkg"
+    printf '%s\n' "${INSTALLED_PKGS[@]}" | grep -Fxq "$pkg" \
+        || fail "hardware support package missing from installed manifest: $pkg"
+done
+if grep -q 'firefox.desktop' iso/profile/airootfs/etc/xdg/mimeapps.list; then
+    fail "mimeapps.list must not reference removed firefox.desktop"
+fi
 printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq kova-system \
     || fail "required live package missing: kova-system"
 grep -Fq 'INSTALL_MODE="${KOVA_INSTALL_MODE:-local}"' scripts/kova-install.sh \
@@ -259,6 +277,27 @@ if awk '/^LABEL archspeech/{found=1} found && /^APPEND/{print; exit}' \
 fi
 grep -Fq 'HOOKS=(base udev plymouth microcode' iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf \
     || fail "live initramfs is missing the Plymouth hook"
+if grep -Eq 'archiso_pxe_(common|nbd|http|nfs)' \
+    iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf; then
+    fail "live initramfs must not embed unused PXE hooks"
+fi
+grep -Fq "airootfs_image_tool_options=('-zlzma,level=9,dictsize=8388608' '-C1048576'" \
+    iso/profile/profiledef.sh \
+    || fail "live EROFS must keep large physical clusters for compression"
+grep -Fq 'Pruning live root docs, headers, static libs, and non-English locales' \
+    iso/profile/airootfs/root/customize_airootfs.sh \
+    || fail "live root pruning step missing"
+for needle in /usr/share/man /usr/share/doc /usr/include __pycache__ \
+    /usr/share/locale /usr/share/qt6/translations; do
+    grep -Fq "$needle" iso/profile/airootfs/root/customize_airootfs.sh \
+        || fail "live root pruning list missing: $needle"
+done
+grep -Fq 'rm -f "$TARGET/opt/helium-browser-bin/chromedriver"' scripts/install-helium.sh \
+    || fail "Helium installer must drop the unused chromedriver"
+grep -Fq "! -name 'en-US*' ! -name 'en-GB*'" scripts/install-helium.sh \
+    || fail "Helium installer must trim non-English locale payloads"
+grep -Fq "! -name 'hyph-en-*' ! -name 'manifest.json'" scripts/install-helium.sh \
+    || fail "Helium installer must trim non-English hyphenation data"
 for unit in plymouth-quit.service plymouth-quit-wait.service; do
     [ -L "iso/profile/airootfs/etc/systemd/system/$unit" ] \
         && [ "$(readlink "iso/profile/airootfs/etc/systemd/system/$unit")" = "/dev/null" ] \

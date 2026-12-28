@@ -74,7 +74,7 @@ if [ ! -x "$TARGET/opt/helium-browser-bin/helium-wrapper" ] \
     say "Ensuring Helium browser is installed..."
     KOVA_HELIUM_CACHE="${KOVA_HELIUM_CACHE:-$TARGET/var/cache/kova}" \
         "$TARGET/usr/local/bin/kova-install-helium" "$TARGET" \
-        || say "Helium install failed; Firefox remains available as fallback."
+        || say "Helium install failed; run kova-install-helium later."
 fi
 
 say "Writing KOVA branding..."

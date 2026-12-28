@@ -53,6 +53,14 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
 
 ### Changed
 
+- **Slimmer ISO**: Removed Firefox and its `ffmpeg`/codec dependency subtree,
+  dropped unused PXE hooks from the live initramfs, switched EROFS to 1 MiB
+  physical clusters (`-C1048576`), and added live-root pruning for docs/man/
+  info/help, headers, static libraries, Python bytecode caches, and non-English
+  system gettext locales. Helium drops developer-only `chromedriver` and
+  non-English locale packs. All split Wi-Fi/Bluetooth/GPU/audio firmware,
+  microcode, `/usr/share/i18n` locale generation, and the offline installer
+  remain intact.
 - `kova update` now rebuilds initramfs on installed systems to apply
   Plymouth/branding changes, while skipping the live environment. With the
   pacman package path, the `kova-system` `.install` hook performs the same

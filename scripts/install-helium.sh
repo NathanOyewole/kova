@@ -64,6 +64,16 @@ chmod 755 "$TARGET/opt/helium-browser-bin/helium-wrapper"
 if [ -f "$TARGET/opt/helium-browser-bin/chrome-sandbox" ]; then
     chmod 4755 "$TARGET/opt/helium-browser-bin/chrome-sandbox"
 fi
+# Drop developer-only and non-English payload from the bundled Chromium tree.
+rm -f "$TARGET/opt/helium-browser-bin/chromedriver"
+if [ -d "$TARGET/opt/helium-browser-bin/locales" ]; then
+    find "$TARGET/opt/helium-browser-bin/locales" -type f \
+        ! -name 'en-US*' ! -name 'en-GB*' -delete
+fi
+if [ -d "$TARGET/opt/helium-browser-bin/hyphen-data" ]; then
+    find "$TARGET/opt/helium-browser-bin/hyphen-data" -type f \
+        ! -name 'hyph-en-*' ! -name 'manifest.json' -delete
+fi
 ln -sfn /opt/helium-browser-bin/helium-wrapper "$TARGET/usr/bin/helium-browser"
 
 if [ -f "$TARGET/opt/helium-browser-bin/product_logo_256.png" ]; then
