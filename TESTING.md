@@ -27,10 +27,16 @@ checking graceful "no hardware" fallbacks.
 
 ## Live ISO checklist
 
-- [ ] Boot reaches the KOVA branding/GRUB menu and live session.
-- [ ] TTY1 auto-logs in as `kova`; Hyprland starts or falls back to a usable shell.
+- [ ] Boot reaches the KOVA branded Syslinux (BIOS) or systemd-boot (UEFI) menu.
+- [ ] Boot entries include "KOVA Linux (Live Console / Recovery)" and "archspeech".
+- [ ] Selecting "archspeech" boots with speech synthesis and without `quiet splash`.
+- [ ] Standard boot displays the KOVA Plymouth startup splash (monogram + wordmark).
+- [ ] Plymouth hands off gracefully to the TTY1 login/Hyprland session.
+- [ ] TTY1 auto-logs in as `kova`; Hyprland starts with the KOVA branded wallpaper.
 - [ ] `Super+Space` opens and closes the command drawer.
-- [ ] Bar clock, workspace pills, memory/CPU strip update.
+- [ ] Bar clock, workspace pills, memory/CPU strip update (starts at neutral `--`).
+- [ ] Git widget (in drawer) reports `WAITING` then `NO REPO` (or repo status if `git` present).
+- [ ] `git` is absent by default; Git widget reports "Git not installed" if repo found.
 - [ ] Keybinds (`Super+Space`, `Super+D`, `Super+L`, `Super+Comma`, `Print`)
   drive the running shell through `qs -p /usr/share/kova/shell ipc`.
 - [ ] Workspace switching works from bar pills and drawer (Hyprland and Niri).
@@ -57,10 +63,15 @@ checking graceful "no hardware" fallbacks.
 
 ## Installed system checklist
 
-- [ ] Reboot lands on SDDM with **KOVA (Hyprland)** as default session.
-- [ ] Log in as created user; `~/.config` seeded with KOVA defaults.
+- [ ] Reboot lands on the KOVA branded GRUB menu.
+- [ ] Boot displays the KOVA Plymouth startup splash and hands off to SDDM.
+- [ ] SDDM shows the KOVA logo or branding elements.
+- [ ] Log in as created user; desktop starts with the KOVA branded wallpaper.
+- [ ] `~/.config` seeded with KOVA defaults.
 - [ ] `fastfetch`/welcome or shell MOTD shows KOVA identity.
 - [ ] Hyprland session works; Niri session works as alternate.
+- [ ] Telemetry starts with neutral `--` placeholders and updates truthfully.
+- [ ] Git widget correctly identifies `$HOME` repository state (or "NO REPO").
 - [ ] `kova update --kova-only` reports up to date or updates cleanly.
 - [ ] `kova update --system-only` upgrades packages.
 - [ ] `kova profile set eco|balanced|performance` persists and applies on next login.

@@ -3,6 +3,37 @@
 All notable changes to KOVA Linux are recorded here. Versions follow the
 `VERSION` file and release tags `v<version>`.
 
+## [Unreleased]
+
+### Added
+
+- **Cohesive boot identity**: Branded Syslinux (BIOS) and systemd-boot (UEFI)
+  ISO bootloaders, and a native KOVA Plymouth startup splash using the
+  monogram and wordmark.
+- **Desktop branding continuity**: Shared `BrandBackdrop` component provides a
+  consistent KOVA wallpaper across the desktop, lock screen, and preview,
+  with a token-accurate fallback. KOVA icon is now integrated into the
+  hicolor icon theme and used by the installer launcher.
+- **Truthful telemetry**: Removed fabricated defaults from the shell. UI now
+  starts in a neutral "waiting" state and reports real data only after a
+  successful sample.
+- **Robust Git state**: `kova-telemetry` now distinguishes between `ready`,
+  `no-repository`, `unavailable` (git missing), and `error` states for the
+  `$HOME` repository watch. Git widget in the shell reports these states
+  explicitly.
+- **Hardware-aware sensors**: Missing CPU temperature sensors are reported
+  as `-1` and hidden from the UI instead of rendering as `0°C`.
+- **Branded GRUB**: Installed systems now use the KOVA GRUB theme and
+  properly configure Plymouth for encrypted or standard root.
+- **Developer guard**: Added truthfulness assertions to `scripts/check.sh`
+  to prevent fabricated telemetry or inaccurate documentation regressions.
+
+### Changed
+
+- `kova update` now rebuilds initramfs on installed systems to apply
+  Plymouth/branding changes, while skipping the live environment.
+- README aligned with actual Git watcher behavior and `git` requirement.
+
 ## [1.0.0] - 2026-12-27
 
 First stable KOVA release. Built on Arch Linux with Hyprland as the default
