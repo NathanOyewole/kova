@@ -27,6 +27,8 @@ build() {
         "$_source_dir/core/kova.cpp" -o "$srcdir/kova"
     g++ -O2 -std=c++17 -DKOVA_VERSION="\"$pkgver\"" \
         "$_source_dir/core/telemetry.cpp" -o "$srcdir/kova-telemetry"
+    cargo build --release -q --manifest-path "$_source_dir/kova-config-validator/Cargo.toml"
+    cargo build --release -q --manifest-path "$_source_dir/kova-scan/Cargo.toml"
 }
 
 package() {
@@ -43,9 +45,10 @@ package() {
         "$pkgdir/usr/local/bin/kova-install"
     install -Dm755 "$_source_dir/scripts/kova-screenshot.sh" \
         "$pkgdir/usr/local/bin/kova-screenshot"
+    install -Dm755 "$_source_dir/kova-config-validator/target/release/kova-config-validator" "$pkgdir/usr/local/bin/kova-config-validator"
+    install -Dm755 "$_source_dir/kova-scan/target/release/kova-scan" "$pkgdir/usr/local/bin/kova-scan"
     install -Dm755 "$_source_dir/scripts/install-helium.sh" \
         "$pkgdir/usr/local/bin/kova-install-helium"
-    install -Dm755 "$_source_dir/scripts/kova-system-sync.sh" \
         "$pkgdir/usr/libexec/kova/kova-system-sync"
 
     install -d "$pkgdir/usr/share/kova"

@@ -113,14 +113,8 @@ start_bluetooth_agent() {
     if pgrep -f '[b]luetoothctl --agent NoInputNoOutput' >/dev/null 2>&1; then
         return 0
     fi
-    # Keep a permissive BlueZ pairing agent alive for the desktop session so
-    # headless devices (headsets, mice, keyboards) can be paired from the shell.
-    (
-        while true; do
-            tail -f /dev/null | bluetoothctl --agent NoInputNoOutput >/dev/null 2>&1
-            sleep 3
-        done
-    ) &
+    # Start a permissive BlueZ pairing agent for headset/mouse/keyboard setup
+    bluetoothctl --agent NoInputNoOutput >/dev/null 2>&1 &
 }
 start_bluetooth_agent
 

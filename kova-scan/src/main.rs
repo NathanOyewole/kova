@@ -1,6 +1,5 @@
 use std::env;
 use std::fs;
-use std::process;
 
 fn detect_vm() -> bool {
     // Check /proc/1/environ for virtualization hints
@@ -11,7 +10,7 @@ fn detect_vm() -> bool {
     // Check for common VM indicators
     if let Ok(content) = fs::read_to_string("/proc/1/environ") {
         for line in content.lines() {
-            if let Some((key, value)) = line.split_once('=') {
+            if let Some((_key, value)) = line.split_once('=') {
                 let val = value.to_lowercase();
                 // Check for VMware, VirtualBox, QEMU, KVM indicators
                 if val.contains("vmware") || val.contains("virtualbox") || 
