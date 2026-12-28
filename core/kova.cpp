@@ -1895,6 +1895,13 @@ int main(int argc, char *argv[]) {
   }
 
   if (op == "doctor" || op == "check") {
+    // Allow "check update" as alias for "check-update"
+    if (op == "check" && args.size() >= 3 && args[2] == "update")
+      op = "check-update";
+    else if (op == "check" && args.size() >= 3 && args[2] == "--fix")
+      op = "doctor --fix";
+    if (op == "check-update")
+      return checkKovaUpdate();
     printDoctor();
     if (std::find(args.begin() + 2, args.end(), "--fix") != args.end())
       return applyDoctorFixes();
