@@ -27,7 +27,9 @@ jobs:
         run: |
           pacman-key --init
           pacman-key --populate archlinux
-          pacman -Syu --noconfirm gcc tar gzip curl
+          pacman -Syu --noconfirm gcc rust tar gzip curl
+          cargo build --release --manifest-path kova-config-validator/Cargo.toml
+          cargo build --release --manifest-path kova-scan/Cargo.toml
 
       - name: Build KOVA platform update bundle
         shell: bash
@@ -52,6 +54,16 @@ jobs:
           "$WORK/usr/local/bin/kova" --version | grep -q "$VERSION"
           test -f "$WORK/usr/share/kova/shell/shell.qml"
           test -x "$WORK/usr/libexec/kova/kova-telemetry"
+          test -x "$WORK/usr/libexec/kova/kova-system-sync"
+          test -x "$WORK/usr/libexec/kova/kova-radio-init"
+          test -x "$WORK/usr/libexec/kova/kova-config-validator"
+          test -x "$WORK/usr/local/bin/kova-scan"
+          test -f "$WORK/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua"
+          test -f "$WORK/usr/share/kova/templates/etc/pam.d/quickshell"
+          test -f "$WORK/usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf"
+          test -f "$WORK/usr/share/glib-2.0/schemas/99_kova.gschema.override"
+          test ! -e "$WORK/etc/issue"
+          test ! -e "$WORK/etc/skel/.zshrc"
           rm -rf "$WORK"
 
       - name: Publish main-latest pre-release

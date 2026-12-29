@@ -6,10 +6,7 @@ Wants=bluetooth.service NetworkManager.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=-/usr/bin/rfkill unblock wifi
-ExecStart=-/usr/bin/rfkill unblock bluetooth
-ExecStart=-/usr/bin/nmcli radio wifi on
-ExecStart=-/usr/bin/bluetoothctl power on
+ExecStart=/usr/libexec/kova/kova-radio-init
 TimeoutStartSec=20
 
 [Install]

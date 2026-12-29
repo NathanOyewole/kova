@@ -23,16 +23,9 @@ mkdir -p \
     "$ROOT/usr/local/bin" \
     "$ROOT/usr/share/kova" \
     "$ROOT/usr/share/plymouth/themes" \
-    "$ROOT/etc/plymouth" \
     "$ROOT/etc/pacman.d" \
-    "$ROOT/etc/skel/.config/hypr" \
-    "$ROOT/etc/skel/.config/niri" \
-    "$ROOT/etc/skel/.config/kitty" \
-    "$ROOT/etc/xdg" \
     "$ROOT/usr/share/wayland-sessions" \
-    "$ROOT/usr/share/applications" \
-    "$ROOT/etc/bluetooth" \
-    "$ROOT/etc/systemd/system/multi-user.target.wants"
+    "$ROOT/usr/share/applications"
 
 echo "[KOVA] Compiling native C++ telemetry and kova CLI..."
 g++ -O2 -std=c++17 $VERSION_DEFINE "$REPO_DIR/core/telemetry.cpp" \
@@ -54,8 +47,6 @@ cp "$REPO_DIR/branding/packages-installed.txt" \
 rm -rf "$ROOT/usr/share/plymouth/themes/kova"
 cp -a "$REPO_DIR/branding/boot/plymouth/kova" \
     "$ROOT/usr/share/plymouth/themes/kova"
-install -Dm644 "$REPO_DIR/branding/boot/plymouth/plymouthd.conf" \
-    "$ROOT/etc/plymouth/plymouthd.conf"
 printf '%s\n' "$VERSION" > "$ROOT/usr/share/kova/version"
 if [ -d "$REPO_DIR/licenses" ]; then
     cp -a "$REPO_DIR/licenses" "$ROOT/usr/share/kova/licenses"
@@ -71,24 +62,16 @@ install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$ROOT/usr/local/bin/kova-ins
 install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$ROOT/usr/local/bin/kova-screenshot"
 install -Dm755 "$REPO_DIR/scripts/install-helium.sh" "$ROOT/usr/local/bin/kova-install-helium"
 install -Dm755 "$REPO_DIR/scripts/kova-system-sync.sh" "$ROOT/usr/libexec/kova/kova-system-sync"
-install -Dm644 "$REPO_DIR/branding/kova-repo.conf" "$ROOT/etc/pacman.d/kova-repo.conf"
-install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$ROOT/etc/xdg/mimeapps.list"
-install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$ROOT/usr/share/kova/etc/mimeapps.list"
-install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" "$ROOT/etc/skel/.zshrc"
+install -Dm755 "$REPO_DIR/scripts/kova-radio-init.sh" "$ROOT/usr/libexec/kova/kova-radio-init"
+install -Dm755 "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" \
+    "$ROOT/usr/libexec/kova/kova-config-validator"
+install -Dm755 "$REPO_DIR/kova-scan/target/release/kova-scan" \
+    "$ROOT/usr/local/bin/kova-scan"
+# System configuration is installed through kova-system-sync from the
+# versioned templates (not raw /etc overwrites), so administrator edits are
+# preserved across bundle updates.
+bash "$REPO_DIR/scripts/kova-stage-config.sh" "$REPO_DIR" "$ROOT" --templates-only
 
-install -Dm644 "$REPO_DIR/branding/bluetooth-main.conf" "$ROOT/etc/bluetooth/main.conf"
-install -Dm644 "$REPO_DIR/branding/kova-radio-init.service" \
-    "$ROOT/etc/systemd/system/kova-radio-init.service"
-mkdir -p "$ROOT/etc/systemd/system/multi-user.target.wants"
-ln -sf ../kova-radio-init.service \
-    "$ROOT/etc/systemd/system/multi-user.target.wants/kova-radio-init.service"
-
-cp "$REPO_DIR/compositor/hyprland.lua" "$ROOT/etc/skel/.config/hypr/hyprland.lua"
-cp "$REPO_DIR/compositor/niri.kdl" "$ROOT/etc/skel/.config/niri/config.kdl"
-cp "$REPO_DIR/compositor/kitty.conf" "$ROOT/etc/skel/.config/kitty/kitty.conf"
-
-cp "$REPO_DIR/branding/os-release" "$ROOT/etc/os-release"
-sed -i "s/^VERSION_ID=.*/VERSION_ID=\"$VERSION\"/" "$ROOT/etc/os-release"
 cp "$REPO_DIR/iso/profile/airootfs/usr/share/wayland-sessions/"*.desktop \
    "$ROOT/usr/share/wayland-sessions/"
 cp "$REPO_DIR/iso/profile/airootfs/usr/share/applications/"*.desktop \

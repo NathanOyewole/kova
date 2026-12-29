@@ -72,7 +72,7 @@ kova/
 │   └── modules/        # Bar, Drawer, Connectivity, Background, lock screen, widgets
 ├── compositor/         # Hyprland & Niri configurations
 ├── branding/           # os-release, motd, issue, kova-repo.conf, package list
-├── packaging/          # kova-system PKGBUILD and pacman install scriptlet
+├── packaging/          # Split PKGBUILD (kova-cli, kova-desktop, kova-system)
 ├── scripts/            # ISO/update/repo builds, installer, post-install, session
 ├── licenses/           # Third-party license texts
 ├── iso/
@@ -102,7 +102,7 @@ kova version                # CLI and distro version
 kova install <pkg...>       # pacman, or yay when installed and not root
 kova remove <pkg...>        # pacman -Rns
 kova search <term>          # pacman -Ss / yay -Ss
-kova update                 # pacman -Syu (Arch + kova-system from [kova-repo])
+kova update                 # pacman -Syu (Arch + KOVA packages from [kova-repo])
 kova update --iso <file.iso>  # apply the KOVA layer from a local KOVA ISO (offline)
 kova check-update           # check whether a newer KOVA release is available
 kova clean                  # prune old package caches and vacuum journal logs
@@ -150,12 +150,19 @@ Override with `kova profile set eco|balanced|performance` (stored in
   app launcher, `Super+Comma` settings, `Super+Return` terminal, `Super+L` lock,
   `Super+Shift+V` clipboard history, `Print` region screenshot, and `Super+1..5`
   workspaces.
+- Dark desktop defaults apply to GTK3 (Adwaita-dark + Papirus-Dark), GTK4
+  (Adwaita with prefer-dark) and Qt 6 apps (Qt6CT Fusion + KOVA dark palette via
+  `QT_QPA_PLATFORMTHEME=qt6ct` and `GTK_THEME=Adwaita-dark`). The lock screen
+  authenticates through the dedicated `/etc/pam.d/quickshell` service, and the
+  launcher supports scrolling and PageUp/PageDown navigation.
 
-KOVA ships a native Arch package repository (`[kova-repo]`) and a
-`kova-system` package that owns the CLI, telemetry core, shell, compositor
-defaults, branding, session scripts, package repo config, and systemd units.
-The stable repository is published to GitHub Pages by
-`.github/workflows/publish-repo.yml` at:
+KOVA ships a native Arch package repository (`[kova-repo]`) with split
+packages: `kova-cli` owns the `kova` CLI, installer/session/update helpers,
+telemetry core, config validator, scanner, system helpers, and repo config;
+`kova-desktop` owns the Quickshell shell, compositor defaults, branding,
+PAM/GTK/Qt/dconf defaults, and versioned templates; `kova-system` is a
+dependency metapackage that installs both. The stable repository is published
+to GitHub Pages by `.github/workflows/publish-repo.yml` at:
 
 ```text
 https://nathanoyewole.github.io/kova/repo/stable/x86_64
@@ -167,26 +174,36 @@ The GitHub Pages site also serves the KOVA landing page at
 `kova update` uses the Arch-native path on stable installs:
 
 1. Run `pacman -Syu` (or `yay -Syu` when installed and running as a normal
-   user) as one transaction. This upgrades Arch packages and `kova-system`
-   together from `[kova-repo]`.
+   user) as one transaction. This upgrades Arch packages and `kova-cli`,
+   `kova-desktop`, and `kova-system` together from `[kova-repo]`.
 2. If an older install still has raw KOVA files, `kova update` registers them
    with pacman by installing `kova-system` with controlled file overwrite
-   patterns. `/etc/kova/update.conf` is seeded only when absent, and
-   `/etc/skel` defaults are tracked as package backup files for future
-   upgrades.
-3. The `kova-system` `.install` scriptlet runs `kova-system-sync`, which syncs
-   non-package-owned files (`/etc/os-release`, `/etc/issue`, `/etc/motd`,
-   BlueZ, Plymouth, `mimeapps.list`), ensures `/etc/pacman.conf` includes
-   `/etc/pacman.d/kova-repo.conf`, and rebuilds the initramfs on installed
-   systems when the `plymouth` hook is configured.
-4. Restart Quickshell or sign out/in to load the updated shell.
+   patterns for the split package paths. `/etc/kova/update.conf` is seeded
+   only when absent, and `/etc/skel` defaults are tracked as package backup
+   files for future upgrades.
+3. Package install scriptlets run `/usr/libexec/kova/kova-system-sync`. It
+   syncs non-package-owned and template-managed files (`/etc/os-release`,
+   `/etc/issue`, `/etc/motd`, BlueZ, Plymouth, `mimeapps.list`, desktop/theme
+   defaults, PAM, and skel configs) from `/usr/share/kova/templates/etc` using
+   checksum state in `/var/lib/kova/etc-templates.sha256`: missing files are
+   seeded, unmodified files follow new templates, and administrator-edited
+   files are preserved with a `<path>.kova-new` candidate. It also ensures
+   `/etc/pacman.conf` includes `/etc/pacman.d/kova-repo.conf` exactly once and
+   refreshes desktop caches and the initramfs when configured.
+4. When the shipped Hyprland or Niri compositor template has a newer
+   `KOVA_TEMPLATE_VERSION` than `~/.config/hypr/hyprland.lua` or
+   `~/.config/niri/config.kdl`, interactive `kova update` offers to back up the
+   user's config to `<file>.kova-backup-<timestamp>` and install the new
+   template. Non-interactive updates leave the user config untouched; no user
+   config is overwritten without confirmation.
+5. Restart Quickshell or sign out/in to load the updated shell.
 
 The repository metadata/package config uses `SigLevel = Optional
 DatabaseOptional` over HTTPS (not `TrustAll`; signing/keyring support can be
 added without changing the repo layout). The repository is enabled in the live
-ISO and installed systems, and `scripts/build-iso.sh` also embeds a local
-`kova-system` package so offline installs are package-owned without network
-access.
+ISO and installed systems, and `scripts/build-iso.sh` also embeds the matching
+`kova-cli`, `kova-desktop`, and `kova-system` packages so offline and network
+installs are package-owned without relying on network access.
 
 The existing release bundle remains as a fallback when the repository is not
 configured, the package is not installed, an update frontend requests a bundle
@@ -195,9 +212,10 @@ The fallback flow is:
 
 1. Fetch `latest.json` and download `kova-update-<version>.tar.gz`.
 2. Verify its SHA-256 checksum and extract the KOVA OS layer into `/`.
-3. Sync non-package-owned config and rebuild the initramfs on installed
-   systems with the `plymouth` hook; live images skip this because their
-   initramfs is generated by `mkarchiso`.
+3. Sync staged config templates non-destructively (preserving edits with
+   `.kova-new` candidates) and rebuild the initramfs on installed systems with
+   the `plymouth` hook; live images skip the initramfs step because
+   `mkarchiso` generates it.
 4. Restart Quickshell or sign out/in.
 
 Useful flags: `--system-only`, `--kova-only`, `--force`, and `--iso <path.iso>`.
@@ -213,11 +231,14 @@ ISO read-only, verifies the embedded bundle checksum, applies the KOVA layer
 offline, and refreshes the initramfs on installed systems. It does not touch
 Arch packages (use a normal `kova update` for package upgrades), so a freshly
 downloaded ISO can refresh an installed test system without reinstalling it.
+ISO updates use the same safe template sync and interactive backup-and-sync
+offer for user compositor templates as bundle updates; user configs are never
+overwritten without confirmation.
 
 ### Update channel configuration
 
 The stable package repo lives in `/etc/pacman.d/kova-repo.conf` (installed by
-`kova-system` and enabled through an `Include` line in `/etc/pacman.conf`).
+`kova-cli` and enabled through an `Include` line in `/etc/pacman.conf`).
 The bundle/rolling channel is configured separately in `/etc/kova/update.conf`
 (seeded by the installer), which accepts:
 
@@ -231,9 +252,11 @@ github_repo=NathanOyewole/kova
 Environment overrides: `KOVA_UPDATE_URL` (direct manifest URL, including a
 local file path), `KOVA_UPDATE_REPO`, `KOVA_UPDATE_TAG` (GitHub release tag),
 and `KOVA_GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_TOKEN` (falling back to
-`gh auth token`). For a private repository, set a token or log in with `gh` so
-the updater can read release assets through the GitHub API. If you must store
-a token in `/etc/kova/update.conf`, keep the file mode `600`.
+`gh auth token`). A token is optional (unauthenticated access works for public
+releases) and `kova report` shows `TOKEN : optional (unauthenticated)` when
+unset. For a private repository, set a token or log in with `gh` so the
+updater can read release assets through the GitHub API. If you must store a
+token in `/etc/kova/update.conf`, keep the file mode `600`.
 
 ### Rolling main-branch updates (no ISO download)
 
@@ -292,18 +315,18 @@ source of truth and must match the Git tag exactly (e.g., `v0.1.1` matches
 sudo pacman -S --needed archiso syslinux grub gcc fakeroot git sudo curl xz
 git clone git@github.com:NathanOyewole/kova.git
 cd kova
-./scripts/build-repo.sh       # → dist/repo/stable/x86_64 (kova-system package + repo db)
+./scripts/build-repo.sh       # → dist/repo/stable/x86_64 (split KOVA packages + repo db)
 ./scripts/build-update.sh     # → dist/kova-update-<version>.tar.gz + latest.json
 ./scripts/build-iso.sh        # → iso/out/kova-<version>-x86_64.iso
 ```
 
 `scripts/build-repo.sh` runs `makepkg` and `repo-add` as a non-root user and
 publishes real `kova-repo.db`/`kova-repo.files` copies (not symlinks) so the
-directory works on static hosting. `scripts/build-iso.sh` builds the package
-into a local `file://` repository, adds `kova-system` to the archiso profile,
-and configures the live/installed pacman include; network installs use the
-embedded local package rather than depending on GitHub Pages being reachable
-during installation.
+directory works on static hosting. `scripts/build-iso.sh` builds all split
+packages into a local `file://` repository, installs `kova-system` through the
+archiso profile, and configures the live/installed pacman include; network
+installs use the embedded local packages rather than depending on GitHub Pages
+being reachable during installation.
 
 ### ISO size, footprint, and offline install
 
@@ -391,8 +414,11 @@ package/database workflow and local package smoke tests.
 
 Wi-Fi and Bluetooth are brought up automatically at boot:
 
-- `kova-radio-init.service` unblocks the Wi-Fi/Bluetooth radios with `rfkill`,
-  enables the NetworkManager Wi-Fi radio, and powers on the Bluetooth adapter.
+- `kova-radio-init.service` runs `/usr/libexec/kova/kova-radio-init`, which
+  checks for real Wi-Fi/Bluetooth hardware before unblocking radios with
+  `rfkill`, enabling the NetworkManager Wi-Fi radio, and powering on the
+  Bluetooth adapter. VMs and desktops without radios exit cleanly instead of
+  leaving a failed unit.
 - BlueZ ships with `AutoEnable=true` and `AlwaysPairable=true`, so adapters power
   on when `bluetooth.service` starts.
 - The KOVA session starts a permissive BlueZ pairing agent so devices can be
@@ -488,7 +514,7 @@ before the first UEFI boot.
 ## 08. Deployment Targets
 
 1. **Standalone `.iso`** — Checked-in `archiso` profile with live KOVA desktop and disk installer.
-2. **`[kova-repo]` pacman repository** — GitHub Pages–hosted `kova-system` package consumed by `pacman -Syu` / `kova update`.
+2. **`[kova-repo]` pacman repository** — GitHub Pages–hosted split KOVA packages (`kova-cli`, `kova-desktop`, `kova-system`) consumed by `pacman -Syu` / `kova update`.
 3. **Update bundles** — Release-tagged and rolling KOVA OS layer fallback consumed by `kova update`.
 4. **Dual-Boot** — Planned; clean coexistence alongside Windows via GRUB/systemd-boot.
 5. **Windows Launcher (`.exe`)** — Planned; native C++ installer for WSL2 import or automated dual-boot setup.

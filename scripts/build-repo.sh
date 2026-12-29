@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Build the kova-system package and add it to the KOVA pacman repository.
-# The resulting directory contains kova-repo.db (a real copy for GitHub Pages),
-# kova-repo.files, and the package archive.
+# Build the split KOVA packages (kova-cli, kova-desktop, kova-system) and add
+# them to the KOVA pacman repository. The resulting directory contains
+# kova-repo.db (a real copy for GitHub Pages), kova-repo.files, and all package
+# archives ready to publish.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,11 +21,17 @@ command -v makepkg >/dev/null 2>&1 || die "makepkg is required"
 command -v repo-add >/dev/null 2>&1 || die "repo-add is required"
 command -v fakeroot >/dev/null 2>&1 || die "fakeroot is required"
 
-echo "[KOVA] Building kova-system package (v$VERSION)..."
+for binary in \
+    "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" \
+    "$REPO_DIR/kova-scan/target/release/kova-scan"; do
+    [ -x "$binary" ] || die "missing prebuilt Rust binary: $binary"
+done
+
+echo "[KOVA] Building split KOVA packages (v$VERSION)..."
 rm -rf "$BUILD_DIR" "$OUT_DIR"
 mkdir -p "$BUILD_DIR" "$OUT_DIR"
 cp "$REPO_DIR/packaging/PKGBUILD" "$BUILD_DIR/PKGBUILD"
-cp "$REPO_DIR/packaging/kova-system.install" "$BUILD_DIR/kova-system.install"
+cp "$REPO_DIR/packaging/"*.install "$BUILD_DIR/"
 
 (
     cd "$BUILD_DIR"
@@ -38,8 +45,12 @@ cp "$REPO_DIR/packaging/kova-system.install" "$BUILD_DIR/kova-system.install"
         makepkg --force --noconfirm --nodeps
 )
 
-mapfile -t PACKAGES < <(find "$OUT_DIR" -maxdepth 1 -name "kova-system-*.pkg.tar.zst" -type f | sort)
-[ "${#PACKAGES[@]}" -gt 0 ] || die "makepkg did not produce a kova-system package"
+mapfile -t PACKAGES < <(find "$OUT_DIR" -maxdepth 1 -name "kova-*.pkg.tar.zst" -type f | sort)
+[ "${#PACKAGES[@]}" -gt 0 ] || die "makepkg did not produce KOVA packages"
+for component in kova-cli kova-desktop kova-system; do
+    compgen -G "$OUT_DIR/${component}-${VERSION}-*.pkg.tar.zst" >/dev/null \
+        || die "makepkg did not produce the $component package"
+done
 
 echo "[KOVA] Updating KOVA repository database..."
 repo-add --nocolor "$OUT_DIR/kova-repo.db.tar.gz" "${PACKAGES[@]}" >/dev/null

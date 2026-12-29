@@ -19,12 +19,29 @@ locale_canonical_line() {
     ' "$locale_file"
 }
 
+supported_locale_line() {
+    local want="$1"
+    local supported_file="${KOVA_I18N_SUPPORTED:-/usr/share/i18n/SUPPORTED}"
+    [ -f "$supported_file" ] || return 1
+    locale_canonical_line "$supported_file" "$want"
+}
+
 enable_target_locale() {
-    local locale_file="$1" want="$2" canonical tmp
+    local locale_file="$1" want="$2" canonical tmp present=0
     want="${want//[[:space:]]/}"
     [ -f "$locale_file" ] || return 1
+    # Arch's locale.gen lines can carry trailing whitespace; normalize it so
+    # exact matching/uncommenting is reliable on every mirror.
+    sed -i 's/[[:space:]]*$//' "$locale_file"
     canonical="$(locale_canonical_line "$locale_file" "$want")"
-    [ -n "$canonical" ] || return 1
+    if [ -n "$canonical" ]; then
+        present=1
+    else
+        # Some minimal targets do not list every supported locale. Append the
+        # canonical entry when /usr/share/i18n/SUPPORTED knows the locale.
+        canonical="$(supported_locale_line "$want")"
+        [ -n "$canonical" ] || return 1
+    fi
     tmp="${locale_file}.kova.tmp"
     awk -v want="$want" '
         BEGIN { done = 0 }
@@ -44,6 +61,9 @@ enable_target_locale() {
             print raw
         }
     ' "$locale_file" > "$tmp"
+    if [ "$present" -eq 0 ]; then
+        printf '%s\n' "$canonical" >> "$tmp"
+    fi
     chmod 644 "$tmp"
     mv "$tmp" "$locale_file"
     printf '%s\n' "$canonical"
@@ -237,6 +257,7 @@ install_local_root() {
         /mnt/etc/systemd/system/plymouth-quit-wait.service \
         /mnt/etc/sudoers.d/90-kova-live \
         /mnt/etc/skel/.zprofile \
+        /mnt/etc/mkinitcpio.conf.d/archiso.conf \
         /mnt/var/lib/dbus/machine-id
 
     local target_pkgs=""
@@ -262,6 +283,8 @@ install_local_root() {
         # live-only removal transaction and restore it immediately afterwards.
         local mkinitcpio_hook="/mnt/usr/share/libalpm/hooks/90-mkinitcpio-install.hook"
         local mkinitcpio_hook_backup="${mkinitcpio_hook}.kova-disabled"
+        local archiso_conf="/mnt/etc/mkinitcpio.conf.d/archiso.conf"
+        local remove_log="/tmp/kova-remove-live-pkgs.$$.log"
         local remove_rc=0
         # Restore a backup left by an interrupted previous run first.
         if [ -e "$mkinitcpio_hook_backup" ] || [ -L "$mkinitcpio_hook_backup" ]; then
@@ -270,13 +293,26 @@ install_local_root() {
         if [ -e "$mkinitcpio_hook" ] || [ -L "$mkinitcpio_hook" ]; then
             mv -f "$mkinitcpio_hook" "$mkinitcpio_hook_backup"
         fi
-        arch-chroot /mnt pacman -Rns --noconfirm "${remove_pkgs[@]}" >/dev/null \
+        # The live-only archiso config was excluded by rsync. Provide a
+        # temporary placeholder so mkinitcpio-archiso's removal hooks never
+        # fail on a missing file, then remove it immediately after pacman.
+        rm -f "$archiso_conf"
+        if [ -n "${TARGET_HAS[mkinitcpio-archiso]+x}" ]; then
+            mkdir -p /mnt/etc/mkinitcpio.conf.d
+            : > "$archiso_conf"
+        fi
+        arch-chroot /mnt pacman -Rns --noconfirm "${remove_pkgs[@]}" >"$remove_log" 2>&1 \
             || remove_rc=$?
+        rm -f "$archiso_conf"
         if [ -e "$mkinitcpio_hook_backup" ] || [ -L "$mkinitcpio_hook_backup" ]; then
             mv -f "$mkinitcpio_hook_backup" "$mkinitcpio_hook" || remove_rc=1
         fi
-        [ "$remove_rc" -eq 0 ] \
-            || die "could not remove live-only packages: ${remove_pkgs[*]}"
+        if [ "$remove_rc" -ne 0 ]; then
+            [ ! -f "$remove_log" ] || cat "$remove_log" >&2
+            rm -f "$remove_log"
+            die "could not remove live-only packages: ${remove_pkgs[*]}"
+        fi
+        rm -f "$remove_log"
         for pkg in "${remove_pkgs[@]}"; do
             unset "TARGET_HAS[$pkg]"
         done
@@ -341,25 +377,30 @@ install_network_root() {
     local -a OFFICIAL_PKGS=()
     local has_kova_system=0
     for pkg in "${PKGS[@]}"; do
-        if [ "$pkg" = "kova-system" ]; then
-            has_kova_system=1
-        else
-            OFFICIAL_PKGS+=("$pkg")
-        fi
+        case "$pkg" in
+            kova-system|kova-cli|kova-desktop)
+                has_kova_system=1
+                ;;
+            *)
+                OFFICIAL_PKGS+=("$pkg")
+                ;;
+        esac
     done
     pacstrap -K /mnt "${OFFICIAL_PKGS[@]}"
     if [ "$has_kova_system" -eq 1 ]; then
-        say "Installing the embedded kova-system package..."
-        local local_pkg=""
-        local_pkg="$(find /usr/share/kova/local -maxdepth 1 \
-            -name 'kova-system-*.pkg.tar.zst' -type f 2>/dev/null \
-            | sort | tail -n 1 || true)"
-        [ -n "$local_pkg" ] \
-            || die "embedded kova-system package is missing; rebuild the ISO"
+        say "Installing the embedded KOVA packages..."
+        local -a local_pkgs=()
+        mapfile -t local_pkgs < <(find /usr/share/kova/local -maxdepth 1 \
+            -name 'kova-*.pkg.tar.zst' -type f 2>/dev/null | sort)
+        [ "${#local_pkgs[@]}" -gt 0 ] \
+            || die "embedded KOVA packages are missing; rebuild the ISO"
         mkdir -p /mnt/var/cache/kova/local
-        cp "$local_pkg" /mnt/var/cache/kova/local/kova-system.pkg.tar.zst
-        arch-chroot /mnt pacman -U --noconfirm \
-            /var/cache/kova/local/kova-system.pkg.tar.zst
+        local -a target_archives=()
+        for local_pkg in "${local_pkgs[@]}"; do
+            cp "$local_pkg" /mnt/var/cache/kova/local/
+            target_archives+=("/var/cache/kova/local/$(basename "$local_pkg")")
+        done
+        arch-chroot /mnt pacman -U --noconfirm "${target_archives[@]}"
         rm -rf /mnt/var/cache/kova/local
     fi
     [ -x /mnt/usr/bin/grub-install ] || die "grub was not installed into the target"

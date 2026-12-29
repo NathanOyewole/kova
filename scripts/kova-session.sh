@@ -85,6 +85,7 @@ if [ "${KOVA_SOFTWARE_RENDER:-auto}" != "0" ] \
     export QT_QUICK_BACKEND=software
     export WLR_RENDERER_ALLOW_SOFTWARE=1
     export WLR_NO_HARDWARE_CURSORS=1
+    export KOVA_ECO_MODE=1
     software_mode=1
 fi
 
@@ -102,6 +103,8 @@ export XDG_CURRENT_DESKTOP="KOVA"
 export XDG_SESSION_DESKTOP="kova"
 export XDG_SESSION_TYPE="wayland"
 export QT_QPA_PLATFORM="wayland"
+export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
+export GTK_THEME="${GTK_THEME:-Adwaita-dark}"
 export MOZ_ENABLE_WAYLAND="1"
 export ELECTRON_OZONE_PLATFORM_HINT="auto"
 

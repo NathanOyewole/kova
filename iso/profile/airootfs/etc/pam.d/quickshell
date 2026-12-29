@@ -1,0 +1,7 @@
+#%PAM-1.0
+# PAM service used by the KOVA Quickshell lock screen. It authenticates the
+# current desktop user without the login service's TTY/securetty checks.
+auth       include      system-auth
+account    include      system-auth
+password   include      system-auth
+session    include      system-auth

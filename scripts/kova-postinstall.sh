@@ -44,10 +44,8 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/local/bin/kova-postinstall"
     copy_item "usr/local/bin/kova-screenshot"
     copy_item "usr/local/bin/kova-install-helium"
-    copy_item "etc/skel/.config"
-    copy_item "etc/skel/.zshrc"
-    copy_item "etc/xdg/mimeapps.list"
-    copy_item "etc/pacman.d/kova-repo.conf"
+    copy_item "usr/local/bin/kova-scan"
+    copy_item "usr/share/glib-2.0/schemas/99_kova.gschema.override"
     if [ ! -x "$TARGET/opt/helium-browser-bin/helium-wrapper" ]; then
         copy_item "opt/helium-browser-bin"
         copy_item "usr/bin/helium-browser"
@@ -78,38 +76,10 @@ if [ ! -x "$TARGET/opt/helium-browser-bin/helium-wrapper" ] \
         || say "Helium install failed; run kova-install-helium later."
 fi
 
-say "Writing KOVA branding..."
-mkdir -p "$TARGET/etc"
-rm -f "$TARGET/etc/os-release"
-cp "$BRAND_SRC/os-release" "$TARGET/etc/os-release"
-KOVA_VERSION="$(tr -d '[:space:]' < "$TARGET/usr/share/kova/version" 2>/dev/null || true)"
-if [ -n "$KOVA_VERSION" ]; then
-    sed -i "s/^VERSION_ID=.*/VERSION_ID=\"$KOVA_VERSION\"/" "$TARGET/etc/os-release"
-fi
-cp "$BRAND_SRC/issue" "$TARGET/etc/issue"
-cp "$BRAND_SRC/motd" "$TARGET/etc/motd"
-mkdir -p "$TARGET/etc/kova"
-if [ ! -e "$TARGET/etc/kova/update.conf" ]; then
-    install -m 644 "$BRAND_SRC/update.conf" "$TARGET/etc/kova/update.conf"
-fi
-
-say "Configuring the KOVA pacman repository..."
-mkdir -p "$TARGET/etc/pacman.d"
-if [ -f "$BRAND_SRC/kova-repo.conf" ]; then
-    install -m 644 "$BRAND_SRC/kova-repo.conf" \
-        "$TARGET/etc/pacman.d/kova-repo.conf"
-fi
-if [ -f "$TARGET/etc/pacman.conf" ]; then
-    if ! grep -qE '^[[:space:]]*Include[[:space:]]*=[[:space:]]*/etc/pacman\.d/kova-repo\.conf[[:space:]]*$' \
-        "$TARGET/etc/pacman.conf"; then
-        [ -z "$(tail -c 1 "$TARGET/etc/pacman.conf" 2>/dev/null || true)" ] \
-            || printf '\n' >> "$TARGET/etc/pacman.conf"
-        printf '\nInclude = /etc/pacman.d/kova-repo.conf\n' \
-            >> "$TARGET/etc/pacman.conf"
-    fi
-else
-    warn "pacman.conf not found; KOVA repository include not added"
-fi
+say "Writing KOVA identity..."
+# os-release, issue, motd, mimeapps.list, pacman repo config, and desktop
+# defaults are installed from versioned templates by kova-system-sync below so
+# administrator edits are preserved with .kova-new candidates on updates.
 HOSTNAME_VALUE="${KOVA_HOSTNAME:-}"
 if [ -z "$HOSTNAME_VALUE" ] && [ -f "$TARGET/etc/hostname" ]; then
     HOSTNAME_VALUE="$(tr -d '[:space:]' < "$TARGET/etc/hostname")"
@@ -126,11 +96,9 @@ say "Configuring Plymouth startup splash..."
 PLYMOUTH_SRC="$BRAND_SRC/boot/plymouth/kova"
 PLYMOUTH_DST="$TARGET/usr/share/plymouth/themes/kova"
 if [ -d "$PLYMOUTH_SRC" ]; then
-    mkdir -p "$TARGET/usr/share/plymouth/themes" "$TARGET/etc/plymouth"
+    mkdir -p "$TARGET/usr/share/plymouth/themes"
     rm -rf "$PLYMOUTH_DST"
     cp -a "$PLYMOUTH_SRC" "$PLYMOUTH_DST"
-    install -m 644 "$BRAND_SRC/boot/plymouth/plymouthd.conf" \
-        "$TARGET/etc/plymouth/plymouthd.conf"
 else
     warn "Plymouth theme assets missing from $BRAND_SRC"
 fi
@@ -161,6 +129,32 @@ else
     warn "mkinitcpio.conf not found; Plymouth hook not added"
 fi
 
+say "Synchronizing KOVA configuration templates..."
+if [ -x "$TARGET/usr/libexec/kova/kova-system-sync" ]; then
+    if [ "$TARGET" = "/" ]; then
+        /usr/libexec/kova/kova-system-sync --config-only || warn "template sync reported issues"
+    else
+        KOVA_SYNC_ROOT="$TARGET" \
+            "$TARGET/usr/libexec/kova/kova-system-sync" --config-only \
+            || warn "template sync reported issues"
+    fi
+fi
+
+# Compile dconf/GSettings defaults for target roots; the live root path is
+# refreshed directly by kova-system-sync.
+if [ "$TARGET" != "/" ]; then
+    if command -v arch-chroot >/dev/null 2>&1; then
+        arch-chroot "$TARGET" sh -c '
+            if command -v dconf >/dev/null 2>&1 && [ -d /etc/dconf/db/local.d ]; then
+                dconf update || true
+            fi
+            if command -v glib-compile-schemas >/dev/null 2>&1 && [ -d /usr/share/glib-2.0/schemas ]; then
+                glib-compile-schemas /usr/share/glib-2.0/schemas || true
+            fi
+        ' 2>/dev/null || warn "could not refresh target desktop caches"
+    fi
+fi
+
 # Make sure the installer delivered every file the desktop session needs.
 for required in \
     usr/share/kova/shell/shell.qml \
@@ -173,7 +167,23 @@ for required in \
     usr/local/bin/kova-install-helium \
     usr/libexec/kova/kova-telemetry \
     usr/libexec/kova/kova-system-sync \
+    usr/libexec/kova/kova-radio-init \
+    usr/libexec/kova/kova-config-validator \
+    usr/local/bin/kova-scan \
+    usr/share/kova/templates/etc/os-release \
+    usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua \
+    usr/share/kova/templates/etc/skel/.config/niri/config.kdl \
     etc/pacman.d/kova-repo.conf \
+    etc/gtk-3.0/settings.ini \
+    etc/gtk-4.0/settings.ini \
+    etc/xdg/gtk-3.0/settings.ini \
+    etc/xdg/gtk-4.0/settings.ini \
+    etc/xdg/qt6ct/qt6ct.conf \
+    etc/xdg/qt6ct/colors/kova-dark.conf \
+    etc/pam.d/quickshell \
+    etc/dconf/profile/user \
+    etc/dconf/db/local.d/00-kova \
+    usr/share/glib-2.0/schemas/99_kova.gschema.override \
     usr/share/wayland-sessions/kova-hyprland.desktop \
     usr/share/wayland-sessions/kova-niri.desktop \
     usr/share/icons/hicolor/scalable/apps/kova.svg \
@@ -192,16 +202,6 @@ for required in \
         exit 1
     }
 done
-
-say "Configuring automatic Wi-Fi and Bluetooth..."
-mkdir -p "$TARGET/etc/bluetooth" "$TARGET/etc/systemd/system"
-if [ -f "$BRAND_SRC/bluetooth-main.conf" ]; then
-    install -m 644 "$BRAND_SRC/bluetooth-main.conf" "$TARGET/etc/bluetooth/main.conf"
-fi
-if [ -f "$BRAND_SRC/kova-radio-init.service" ]; then
-    install -m 644 "$BRAND_SRC/kova-radio-init.service" \
-        "$TARGET/etc/systemd/system/kova-radio-init.service"
-fi
 
 say "Configuring ZRAM and sysctl defaults..."
 mkdir -p "$TARGET/etc/systemd" "$TARGET/etc/sysctl.d"

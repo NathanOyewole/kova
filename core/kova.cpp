@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -487,7 +488,8 @@ void printReport() {
                     : trim(configValue("release_tag")))
             << "\n";
   std::cout << WHITE << "TOKEN   : " << RESET
-            << (githubToken().empty() ? "not configured" : "configured")
+            << (githubToken().empty() ? "optional (unauthenticated)"
+                                      : "configured")
             << "\n";
   printDivider();
   printDoctor();
@@ -1105,6 +1107,14 @@ void printDoctor() {
              "/usr/share/kova/compositor/hyprland.lua");
   printCheck("Niri config", isReadable("/usr/share/kova/compositor/niri.kdl"),
              "/usr/share/kova/compositor/niri.kdl");
+  const std::string validator =
+      isExecutable(rooted("/usr/libexec/kova/kova-config-validator"))
+          ? rooted("/usr/libexec/kova/kova-config-validator")
+          : (isExecutable(rooted("/usr/local/bin/kova-config-validator"))
+                 ? rooted("/usr/local/bin/kova-config-validator")
+                 : "");
+  printCheck("config validator", !validator.empty(),
+             validator.empty() ? "kova-config-validator not found" : validator);
   printCheck("ZRAM config", isReadable("/etc/systemd/zram-generator.conf"),
              "/etc/systemd/zram-generator.conf");
   printCheck("curl updater", hasCommand("curl"),
@@ -1356,6 +1366,114 @@ void syncInstalledKovaConfig(const std::string &targetRoot) {
     warn("could not synchronize KOVA system configuration");
 }
 
+int templateVersionOf(const std::string &content) {
+  std::istringstream stream(content);
+  std::string line;
+  int lines = 0;
+  const std::string marker = "KOVA_TEMPLATE_VERSION:";
+  while (std::getline(stream, line) && lines < 40) {
+    ++lines;
+    const size_t pos = line.find(marker);
+    if (pos == std::string::npos)
+      continue;
+    const std::string value = trim(line.substr(pos + marker.size()));
+    try {
+      size_t consumed = 0;
+      const int version = std::stoi(value, &consumed);
+      if (consumed > 0 && version > 0)
+        return version;
+    } catch (...) {
+    }
+    return 0;
+  }
+  return 0;
+}
+
+void offerCompositorTemplateSync(const std::string &targetRoot) {
+  const char *homeEnv = std::getenv("HOME");
+  if (!homeEnv || !*homeEnv)
+    return;
+  const fs::path home(homeEnv);
+  const fs::path shippedRoot =
+      targetRoot == "/" ? fs::path("/usr/share/kova/compositor")
+                        : fs::path(targetRoot) / "usr/share/kova/compositor";
+  struct TemplatePair {
+    const char *name;
+    const char *userRelative;
+    const char *shippedName;
+  };
+  const TemplatePair pairs[] = {
+      {"Hyprland", ".config/hypr/hyprland.lua", "hyprland.lua"},
+      {"Niri", ".config/niri/config.kdl", "niri.kdl"},
+  };
+  for (const auto &pair : pairs) {
+    const fs::path userPath = home / pair.userRelative;
+    const fs::path shippedPath = shippedRoot / pair.shippedName;
+    std::error_code ec;
+    if (!fs::exists(userPath, ec) || !fs::is_regular_file(userPath, ec))
+      continue;
+    if (!fs::exists(shippedPath, ec) ||
+        !fs::is_regular_file(shippedPath, ec))
+      continue;
+    const std::string userContent = readFile(userPath.string());
+    const std::string shippedContent = readFile(shippedPath.string());
+    if (userContent == shippedContent)
+      continue;
+    const int userVersion = templateVersionOf(userContent);
+    const int shippedVersion = templateVersionOf(shippedContent);
+    if (shippedVersion <= 0 || shippedVersion <= userVersion)
+      continue;
+    std::cout << MUTED << pair.name << " config " << userPath.string()
+              << " is template v"
+              << (userVersion > 0 ? std::to_string(userVersion)
+                                  : std::string("pre-versioned"))
+              << "; KOVA ships v" << shippedVersion << RESET << "\n";
+    if (!isatty(STDIN_FILENO)) {
+      std::cout << MUTED
+                << "Kept your config unchanged; compare it with "
+                << shippedPath.string()
+                << " or run 'kova update' interactively to back up and sync."
+                << RESET << "\n";
+      continue;
+    }
+    std::cout << WHITE << "Back up your " << pair.name
+              << " config and install the KOVA template? [y/N] " << RESET
+              << std::flush;
+    std::string answer;
+    if (!std::getline(std::cin, answer))
+      answer.clear();
+    answer = trim(answer);
+    std::string lower = answer;
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    if (lower != "y" && lower != "yes") {
+      std::cout << MUTED << "Kept " << userPath.string() << " unchanged."
+                << RESET << "\n";
+      continue;
+    }
+    const std::string stamp = std::to_string(std::time(nullptr));
+    fs::path backup = userPath;
+    backup += ".kova-backup-" + stamp;
+    int attempt = 1;
+    while (fs::exists(backup, ec)) {
+      backup = userPath;
+      backup += ".kova-backup-" + stamp + "-" + std::to_string(attempt++);
+    }
+    if (!fs::copy_file(userPath, backup, fs::copy_options::none, ec)) {
+      warn("could not back up " + userPath.string() + ": " + ec.message());
+      continue;
+    }
+    if (!fs::copy_file(shippedPath, userPath,
+                       fs::copy_options::overwrite_existing, ec)) {
+      warn("could not sync " + userPath.string() + ": " + ec.message());
+      continue;
+    }
+    chmod(userPath.c_str(), 0644);
+    step(std::string(pair.name) + " config backed up to " + backup.string() +
+         " and synced to template v" + std::to_string(shippedVersion) + ".");
+  }
+}
+
 bool updateBackendForcesBundle() {
   const std::string backend = trim(envOrEmpty("KOVA_UPDATE_BACKEND"));
   return backend == "bundle" || backend == "bundle-only" ||
@@ -1390,27 +1508,57 @@ bool kovaRepoConfigured() {
   return false;
 }
 
+bool pacmanPackageInstalled(const std::string &package) {
+  std::string output;
+  if (!runCapture({"pacman", "-Qq", package}, output))
+    return false;
+  std::istringstream lines(output);
+  std::string line;
+  while (std::getline(lines, line)) {
+    if (trim(line) == package)
+      return true;
+  }
+  return false;
+}
+
 bool kovaPackageInstalled() {
   if (!hasCommand("pacman"))
     return false;
+  if (pacmanPackageInstalled("kova-system"))
+    return true;
   std::string output;
-  return runCapture({"pacman", "-Qq", "kova-system"}, output) &&
-         trim(output) == "kova-system";
+  if (!runCapture({"pacman", "-Qq", "kova-cli", "kova-desktop"}, output))
+    return false;
+  bool hasCli = false;
+  bool hasDesktop = false;
+  std::istringstream lines(output);
+  std::string line;
+  while (std::getline(lines, line)) {
+    const std::string name = trim(line);
+    if (name == "kova-cli")
+      hasCli = true;
+    else if (name == "kova-desktop")
+      hasDesktop = true;
+  }
+  return hasCli && hasDesktop;
 }
 
 bool adoptKovaPackage() {
-  step("Registering KOVA platform with pacman (kova-system)...");
+  step("Registering KOVA platform with pacman "
+       "(kova-cli + kova-desktop / kova-system)...");
   // pacman matches these patterns against package paths without a leading
   // slash; '*' spans nested directories.
   const std::string overwrite =
-      "usr/*,etc/skel/*,etc/systemd/system/kova-radio-init.service,"
+      "usr/*,etc/skel/*,etc/gtk-3.0/*,etc/gtk-4.0/*,etc/xdg/gtk-3.0/*,"
+      "etc/xdg/gtk-4.0/*,etc/xdg/qt6ct/*,etc/pam.d/quickshell,etc/dconf/*,"
+      "etc/systemd/system/kova-radio-init.service,"
       "etc/systemd/system/multi-user.target.wants/kova-radio-init.service,"
       "etc/pacman.d/kova-repo.conf";
   const int rc = runCommand(privileged(
       {"pacman", "-S", "--needed", "--noconfirm", "--overwrite", overwrite,
        "kova-system"}));
   if (rc != 0) {
-    warn("could not register kova-system with pacman; using update bundle "
+    warn("could not register KOVA packages with pacman; using update bundle "
          "fallback");
     return false;
   }
@@ -1516,6 +1664,7 @@ int applyKovaUpdate(bool force) {
   if (!extractKovaBundle(bundlePath, targetRoot))
     return 1;
   syncInstalledKovaConfig(targetRoot);
+  offerCompositorTemplateSync(targetRoot);
 
   const std::string installedAfter =
       trim(readFile(rooted("/usr/share/kova/version")));
@@ -1613,6 +1762,7 @@ int applyKovaUpdateFromIso(const std::string &isoPath) {
   if (!extractKovaBundle(bundlePath, targetRoot))
     return 1;
   syncInstalledKovaConfig(targetRoot);
+  offerCompositorTemplateSync(targetRoot);
 
   const std::string installedAfter =
       trim(readFile(rooted("/usr/share/kova/version")));
@@ -1791,6 +1941,7 @@ int main(int argc, char *argv[]) {
 
     if (!systemOnly) {
       if (repoManaged) {
+        offerCompositorTemplateSync("/");
         const std::string versionAfter = installedKovaVersion();
         if (versionAfter != versionBefore) {
           announceKovaUpdate(versionBefore, versionAfter,
@@ -1904,43 +2055,37 @@ int main(int argc, char *argv[]) {
       return checkKovaUpdate();
 
     // Integrate Config Schema Validator: catch config errors before building ISO
-    const char* validator_candidates[] = {
-        "/usr/local/bin/kova-config-validator",
-        "/home/bola/kova/kova-config-validator/target/release/kova-config-validator",
+    const std::string validatorCandidates[] = {
+        rooted("/usr/libexec/kova/kova-config-validator"),
+        rooted("/usr/local/bin/kova-config-validator"),
     };
-    const char* validator_path = nullptr;
-    for (const char* candidate : validator_candidates) {
-      if (access(candidate, X_OK) == 0) {
-        validator_path = candidate;
+    std::string validatorPath;
+    for (const std::string &candidate : validatorCandidates) {
+      if (isExecutable(candidate)) {
+        validatorPath = candidate;
         break;
       }
     }
-    if (validator_path != nullptr) {
-      const char* schemas[] = {"hyprland", "zsh"};
-      bool all_passed = true;
-      for (int s = 0; s < 2; s++) {
-        const char* schema = schemas[s];
-        const char* config_files[2];
-        int cfg_count = 0;
-        if (strcmp(schema, "hyprland") == 0) {
-          config_files[cfg_count++] = "/etc/skel/.config/hypr/hyprland.lua";
-        } else if (strcmp(schema, "zsh") == 0) {
-          config_files[cfg_count++] = "/etc/skel/.zshrc";
-        }
-        for (int c = 0; c < cfg_count; c++) {
-          const char* config_file = config_files[c];
-          if (config_file != nullptr && access(config_file, F_OK) == 0) {
-            char cmd[512];
-            snprintf(cmd, sizeof(cmd), "%s --config %s --schema %s", validator_path, config_file, schema);
-            int exit_code = system(cmd);
-            if (exit_code != 0) {
-              all_passed = false;
-              warn(("Config schema validation failed for " + std::string(schema) + " (" + std::string(config_file) + ")").c_str());
-            }
-          }
+    if (!validatorPath.empty()) {
+      struct SchemaCheck {
+        const char *schema;
+        const char *configFile;
+      };
+      const SchemaCheck checks[] = {
+          {"hyprland", "/etc/skel/.config/hypr/hyprland.lua"},
+          {"zsh", "/etc/skel/.zshrc"},
+      };
+      for (const auto &check : checks) {
+        const std::string configFile = rooted(check.configFile);
+        if (access(configFile.c_str(), F_OK) != 0)
+          continue;
+        if (runCommand({validatorPath, "--config", configFile, "--schema",
+                        check.schema}) != 0) {
+          warn("Config schema validation failed for " +
+               std::string(check.schema) + " (" + configFile + ")");
+          return 1;
         }
       }
-      if (!all_passed) { return 1; }
     }
 
     printDoctor();

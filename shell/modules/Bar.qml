@@ -16,6 +16,9 @@ PanelWindow {
     }
 
     implicitHeight: 52
+    // Reserve the full bar height above tiled/maximized windows.
+    exclusiveZone: 52
+    exclusionMode: ExclusionMode.Normal
     color: "transparent"
     BackgroundEffect.blurRegion: barCard.blurRegion
 

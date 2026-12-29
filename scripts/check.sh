@@ -55,9 +55,13 @@ for pkg in linux hyprland niri quickshell kitty sddm grub mkinitcpio \
     array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
         || fail "required live package missing: $pkg"
 done
-for pkg in plymouth memtest86+ kova-system openssh; do
+for pkg in plymouth memtest86+ kova-system openssh \
+    dconf qt6ct gtk4 adwaita-icon-theme papirus-icon-theme \
+    gnome-themes-extra gsettings-desktop-schemas; do
     array_contains_exact "$pkg" "${INSTALLED_PKGS[@]}" \
         || fail "required installed package missing: $pkg"
+    array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
+        || fail "required live package missing: $pkg"
 done
 for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
     if grep -Fxq firefox <(grep -vE '^[[:space:]]*(#|$)' "$manifest"); then
@@ -385,8 +389,8 @@ grep -Fq 'etc/plymouth/plymouthd.conf' scripts/build-iso.sh \
     || fail "build-iso must stage plymouthd.conf"
 grep -Fq 'branding/boot/plymouth/kova' scripts/build-update.sh \
     || fail "build-update must stage the Plymouth theme"
-grep -Fq 'etc/plymouth/plymouthd.conf' scripts/build-update.sh \
-    || fail "build-update must stage plymouthd.conf"
+grep -Fq 'copy_template "plymouth/plymouthd.conf"' scripts/kova-stage-config.sh \
+    || fail "stage-config must ship the Plymouth template"
 grep -Fq 'Configuring Plymouth startup splash' scripts/kova-postinstall.sh \
     || fail "postinstall must configure Plymouth"
 grep -Fq '/etc/mkinitcpio.conf' scripts/kova-postinstall.sh \
@@ -499,8 +503,8 @@ if grep -Fq 'exec Hyprland' scripts/start-hyprland; then
 fi
 grep -Fq 'compositor/hyprland.lua' scripts/build-iso.sh \
     || fail "build-iso must stage hyprland.lua"
-grep -Fq 'compositor/hyprland.lua' scripts/build-update.sh \
-    || fail "build-update must stage hyprland.lua"
+grep -Fq 'cp -a "$REPO_DIR/compositor" "$ROOT/usr/share/kova/compositor"' scripts/build-update.sh \
+    || fail "build-update must stage the compositor templates"
 grep -Fq 'install -Dm755 "$REPO_DIR/scripts/start-hyprland" "$ROOT/usr/local/bin/start-hyprland"' \
     scripts/build-update.sh \
     || fail "build-update must stage the start-hyprland wrapper"
@@ -515,6 +519,111 @@ if git grep -nI 'hyprland\.conf' -- . ':!scripts/check.sh' >"$TMP/stale-hyprland
     fail "stale hyprland.conf references remain"
 fi
 pass "Hyprland Lua configuration and launcher"
+
+echo "[KOVA] Checking desktop defaults, lock screen, launcher, and helpers..."
+for asset in \
+    iso/profile/airootfs/etc/pam.d/quickshell \
+    iso/profile/airootfs/etc/gtk-3.0/settings.ini \
+    iso/profile/airootfs/etc/gtk-4.0/settings.ini \
+    iso/profile/airootfs/etc/xdg/gtk-3.0/settings.ini \
+    iso/profile/airootfs/etc/xdg/gtk-4.0/settings.ini \
+    iso/profile/airootfs/etc/xdg/qt6ct/qt6ct.conf \
+    iso/profile/airootfs/etc/xdg/qt6ct/colors/kova-dark.conf \
+    iso/profile/airootfs/etc/dconf/profile/user \
+    iso/profile/airootfs/etc/dconf/db/local.d/00-kova \
+    iso/profile/airootfs/usr/share/glib-2.0/schemas/99_kova.gschema.override \
+    iso/profile/airootfs/etc/skel/.config/gtk-3.0/settings.ini \
+    iso/profile/airootfs/etc/skel/.config/gtk-4.0/settings.ini \
+    scripts/kova-radio-init.sh scripts/kova-stage-config.sh; do
+    [ -s "$asset" ] || fail "missing desktop/config asset: $asset"
+done
+[ -x scripts/kova-radio-init.sh ] || fail "kova-radio-init helper must be executable"
+[ -x scripts/kova-stage-config.sh ] || fail "kova-stage-config must be executable"
+grep -Fq 'gtk-theme-name=Adwaita-dark' iso/profile/airootfs/etc/gtk-3.0/settings.ini \
+    || fail "GTK3 defaults must use Adwaita-dark"
+grep -Fq 'gtk-icon-theme-name=Papirus-Dark' iso/profile/airootfs/etc/gtk-3.0/settings.ini \
+    || fail "GTK3 defaults must use Papirus-Dark"
+grep -Fq 'gtk-theme-name=Adwaita' iso/profile/airootfs/etc/gtk-4.0/settings.ini \
+    || fail "GTK4 defaults must use Adwaita with prefer-dark"
+grep -Fq 'gtk-application-prefer-dark-theme=1' iso/profile/airootfs/etc/gtk-4.0/settings.ini \
+    || fail "GTK4 defaults must prefer dark"
+grep -Fq 'color_scheme_path = /etc/xdg/qt6ct/colors/kova-dark.conf' \
+    iso/profile/airootfs/etc/xdg/qt6ct/qt6ct.conf \
+    || fail "Qt6CT default palette path missing"
+grep -Fq 'gtk-theme=' iso/profile/airootfs/etc/dconf/db/local.d/00-kova \
+    || fail "dconf KOVA default missing"
+grep -Fq '99_kova.gschema.override' scripts/kova-stage-config.sh \
+    || fail "stage-config must install the glib schema override"
+grep -Fq 'ExecStart=/usr/libexec/kova/kova-radio-init' \
+    branding/kova-radio-init.service \
+    || fail "radio-init service must invoke the /usr/libexec helper"
+grep -Fq 'config: "quickshell"' shell/modules/LockScreen.qml \
+    || fail "lock screen must use the dedicated quickshell PAM service"
+grep -Fq 'pam.respond(response)' shell/modules/LockScreen.qml \
+    || fail "lock screen must respond to PAM prompts"
+grep -Fq 'pam.abort()' shell/modules/LockScreen.qml \
+    || fail "lock screen must abort PAM when unlocked externally"
+grep -Fq 'onResponseRequiredChanged' shell/modules/LockScreen.qml \
+    || fail "lock screen must handle PAM responseRequired"
+grep -Fq 'exclusiveZone: 52' shell/modules/Bar.qml \
+    || fail "bar must reserve its exclusive zone"
+grep -Fq 'ListView {' shell/modules/Launcher.qml \
+    || fail "launcher results must use a scrollable ListView"
+grep -Fq 'positionViewAtIndex' shell/modules/Launcher.qml \
+    || fail "launcher must scroll to the selected result"
+grep -Fq 'onPageUpPressed' shell/modules/Launcher.qml \
+    || fail "launcher must handle PageUp"
+grep -Fq 'onPageDownPressed' shell/modules/Launcher.qml \
+    || fail "launcher must handle PageDown"
+grep -Fq 'function unlock(): void' shell/shell.qml \
+    || fail "shell IPC must expose unlock()"
+grep -Fq 'QT_QPA_PLATFORMTHEME=' scripts/kova-session.sh \
+    || fail "session must set QT_QPA_PLATFORMTHEME"
+grep -Fq 'GTK_THEME=' scripts/kova-session.sh \
+    || fail "session must set GTK_THEME"
+grep -Fq 'export KOVA_ECO_MODE=1' scripts/kova-session.sh \
+    || fail "software/VM session must export KOVA_ECO_MODE"
+grep -Fq 'export KOVA_SCAN_VM=1' scripts/start-hyprland \
+    || fail "start-hyprland must export KOVA_SCAN_VM for VMs"
+grep -Fq 'KOVA_TEMPLATE_VERSION: 2' compositor/hyprland.lua \
+    || fail "hyprland.lua must carry a template version marker"
+grep -Fq 'KOVA_TEMPLATE_VERSION: 2' compositor/niri.kdl \
+    || fail "niri.kdl must carry a template version marker"
+if grep -Fq '%Bkova%f' iso/profile/airootfs/etc/skel/.zshrc; then
+    fail "zsh prompt must not duplicate the KOVA prefix"
+fi
+grep -Fq '/usr/libexec/kova/kova-config-validator' core/kova.cpp \
+    || fail "kova doctor must prefer the canonical validator path"
+grep -Fq '/usr/local/bin/kova-config-validator' core/kova.cpp \
+    || fail "kova doctor must fall back to the legacy validator path"
+if grep -Fq '/home/bola/kova/kova-config-validator' core/kova.cpp; then
+    fail "kova CLI must not contain a hardcoded checkout path"
+fi
+grep -Fq 'optional (unauthenticated)' core/kova.cpp \
+    || fail "report must describe an unset token as optional (unauthenticated)"
+grep -Fq 'offerCompositorTemplateSync' core/kova.cpp \
+    || fail "kova update must offer safe user compositor template sync"
+grep -Fq '.kova-backup-' core/kova.cpp \
+    || fail "user compositor template sync must create backups"
+grep -Fq 'KOVA_TEMPLATE_VERSION:' core/kova.cpp \
+    || fail "user compositor sync must read template version markers"
+grep -Fq '"kova-cli", "kova-desktop"' core/kova.cpp \
+    || fail "kova update must detect split KOVA packages"
+if grep -Eq 'cp "\$BRAND_SRC/(os-release|issue|motd)"|install -m 644 "\$BRAND_SRC/(kova-repo\.conf|boot/plymouth/plymouthd\.conf|bluetooth-main\.conf|kova-radio-init\.service)"' \
+    scripts/kova-postinstall.sh; then
+    fail "postinstall must install template-managed /etc files through kova-system-sync, not raw overwrites"
+fi
+grep -Fq 'KOVA_SYNC_ROOT="$TARGET"' scripts/kova-postinstall.sh \
+    || fail "postinstall must sync templates into non-root targets safely"
+grep -Fq 'dconf update' scripts/kova-postinstall.sh \
+    || fail "postinstall must compile target dconf defaults"
+grep -Fq 'glib-compile-schemas' scripts/kova-postinstall.sh \
+    || fail "postinstall must compile target GSettings schemas"
+grep -Fq 'dconf update' iso/profile/airootfs/root/customize_airootfs.sh \
+    || fail "live root customization must compile dconf defaults"
+grep -Fq 'glib-compile-schemas' iso/profile/airootfs/root/customize_airootfs.sh \
+    || fail "live root customization must compile GSettings schemas"
+pass "desktop defaults, lock screen, launcher, and helpers"
 
 echo "[KOVA] Checking OpenSSH is installed but disabled by default..."
 for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
@@ -649,24 +758,38 @@ test -x "$TMP/root/usr/local/bin/kova-session" \
     || fail "bundled kova-session missing"
 test -x "$TMP/root/usr/local/bin/start-hyprland" \
     || fail "bundled start-hyprland missing"
-test -f "$TMP/root/etc/skel/.config/hypr/hyprland.lua" \
-    || fail "bundled hyprland.lua skel config missing"
+test -f "$TMP/root/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua" \
+    || fail "bundled hyprland.lua template missing"
 test -f "$TMP/root/usr/share/kova/compositor/hyprland.lua" \
     || fail "bundled hyprland.lua compositor config missing"
 test -x "$TMP/root/usr/local/bin/kova-install" \
     || fail "bundled kova-install missing"
 test -x "$TMP/root/usr/local/bin/kova-install-helium" \
     || fail "bundled kova-install-helium missing"
-test -f "$TMP/root/etc/xdg/mimeapps.list" \
-    || fail "bundled mimeapps.list missing"
-test -f "$TMP/root/etc/skel/.zshrc" \
-    || fail "bundled skel zshrc missing"
+test -x "$TMP/root/usr/libexec/kova/kova-radio-init" \
+    || fail "bundled radio-init helper missing"
+test -x "$TMP/root/usr/libexec/kova/kova-config-validator" \
+    || fail "bundled config validator missing"
+test -x "$TMP/root/usr/local/bin/kova-scan" \
+    || fail "bundled kova-scan missing"
+test -f "$TMP/root/usr/share/kova/templates/etc/xdg/mimeapps.list" \
+    || fail "bundled mimeapps.list template missing"
+test -f "$TMP/root/usr/share/kova/templates/etc/skel/.zshrc" \
+    || fail "bundled skel zshrc template missing"
+test -f "$TMP/root/usr/share/kova/templates/etc/pam.d/quickshell" \
+    || fail "bundled quickshell PAM template missing"
+test -f "$TMP/root/usr/share/kova/templates/etc/plymouth/plymouthd.conf" \
+    || fail "bundled plymouthd.conf template missing"
+test -f "$TMP/root/usr/share/glib-2.0/schemas/99_kova.gschema.override" \
+    || fail "bundled glib schema override missing"
+if [ -e "$TMP/root/etc/skel/.zshrc" ] || [ -e "$TMP/root/etc/issue" ] \
+    || [ -e "$TMP/root/etc/plymouth/plymouthd.conf" ]; then
+    fail "update bundle must install system configs through safe templates, not raw /etc overwrites"
+fi
 test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.plymouth" \
     || fail "bundled Plymouth theme descriptor missing"
 test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.script" \
     || fail "bundled Plymouth theme script missing"
-test -f "$TMP/root/etc/plymouth/plymouthd.conf" \
-    || fail "bundled plymouthd.conf missing"
 for asset in \
     usr/share/kova/branding/logo/kova-mark.svg \
     usr/share/kova/branding/logo/kova-wordmark.svg \
@@ -738,30 +861,41 @@ fi
 pass "ISO-driven and rolling updates"
 
 echo "[KOVA] Checking KOVA pacman repository and package..."
-for asset in packaging/PKGBUILD packaging/kova-system.install \
-    scripts/build-repo.sh scripts/kova-system-sync.sh branding/kova-repo.conf \
+for asset in packaging/PKGBUILD packaging/kova-cli.install \
+    packaging/kova-desktop.install packaging/kova-system.install \
+    scripts/build-repo.sh scripts/kova-system-sync.sh \
+    scripts/kova-stage-config.sh branding/kova-repo.conf \
     .github/workflows/publish-repo.yml; do
     [ -s "$asset" ] || fail "missing pacman repository asset: $asset"
 done
-grep -Fq 'pkgname=kova-system' packaging/PKGBUILD \
-    || fail "PKGBUILD package name must be kova-system"
-grep -Fq 'install=kova-system.install' packaging/PKGBUILD \
-    || fail "PKGBUILD must wire the kova-system install scriptlet"
-grep -Fq 'post_upgrade()' packaging/kova-system.install \
-    || fail "kova-system install scriptlet must refresh on upgrade"
-grep -Fq '/usr/libexec/kova/kova-system-sync --post-install' \
-    packaging/kova-system.install \
-    || fail "kova-system scriptlet must invoke kova-system-sync"
+grep -Fq "pkgname=('kova-cli' 'kova-desktop' 'kova-system')" packaging/PKGBUILD \
+    || fail "PKGBUILD must declare the split kova-cli, kova-desktop, and kova-system packages"
+for component in kova-cli kova-desktop kova-system; do
+    grep -Fq "package_${component}()" packaging/PKGBUILD \
+        || fail "PKGBUILD missing package function: $component"
+    grep -Fq "install=${component}.install" packaging/PKGBUILD \
+        || fail "PKGBUILD must wire the $component install scriptlet"
+    grep -Fq 'post_upgrade()' "packaging/${component}.install" \
+        || fail "$component install scriptlet must refresh on upgrade"
+    grep -Fq '/usr/libexec/kova/kova-system-sync --post-install' \
+        "packaging/${component}.install" \
+        || fail "$component scriptlet must invoke kova-system-sync"
+done
 grep -Fq 'Include = /etc/pacman.d/kova-repo.conf' scripts/build-iso.sh \
     || fail "build-iso must enable the KOVA repo in the live pacman.conf"
 grep -Fq 'scripts/build-repo.sh' scripts/build-iso.sh \
-    || fail "build-iso must build the local kova-system package"
-grep -Fq 'Pruning staged files owned by kova-system' scripts/build-iso.sh \
+    || fail "build-iso must build the local KOVA packages"
+grep -Fq 'for component in kova-cli kova-desktop kova-system; do' scripts/build-iso.sh \
+    || fail "build-iso must verify all split KOVA packages"
+grep -Fq 'cp "${LOCAL_PKGS[@]}" "$AIROOT/usr/share/kova/local/"' scripts/build-iso.sh \
+    || fail "build-iso must embed all split KOVA packages for network installs"
+grep -Fq 'Pruning staged files owned by KOVA packages' scripts/build-iso.sh \
     || fail "build-iso must remove package-owned staged files before mkarchiso"
 grep -Fq 'sudo mkarchiso -v' scripts/build-iso.sh \
     || fail "build-iso must run mkarchiso (script truncated?)"
-grep -Fq 'tar --zstd -tf "$LOCAL_PKG"' scripts/build-iso.sh \
-    || fail "build-iso must derive staged cleanup from the built package"
+grep -Fq 'for local_pkg in "${LOCAL_PKGS[@]}"; do' scripts/build-iso.sh \
+    && grep -Fq 'tar --zstd -tf "$local_pkg"' scripts/build-iso.sh \
+    || fail "build-iso must derive staged cleanup from every built package"
 grep -Fq 'Server = https://nathanoyewole.github.io/kova/repo/stable/$arch' \
     branding/kova-repo.conf \
     || fail "kova-repo.conf must point at the GitHub Pages stable repository"
@@ -774,10 +908,18 @@ grep -Fq 'publish_dir: ./site' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must publish the GitHub Pages site directory"
 grep -Fq 'scripts/build-repo.sh' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must build the pacman repository"
+grep -Fq 'for component in kova-cli kova-desktop kova-system; do' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must verify split KOVA packages"
 grep -Fq 'cargo build --release --manifest-path kova-config-validator/Cargo.toml' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must prebuild kova-config-validator before makepkg"
 grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must prebuild kova-scan before makepkg"
+grep -Fq 'cargo build --release --manifest-path kova-config-validator/Cargo.toml' .github/workflows/update-main.yml \
+    || fail "update-main workflow must prebuild kova-config-validator"
+grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/workflows/update-main.yml \
+    || fail "update-main workflow must prebuild kova-scan"
+grep -Fq 'test ! -e "$WORK/etc/issue"' .github/workflows/update-main.yml \
+    || fail "update-main workflow must verify templates rather than raw /etc configs"
 grep -Fq -- '-(test|alpha|beta|rc)(\.[0-9]+)?' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must accept v0.x.y-stage.N tags"
 grep -Fq 'ISO_TAG_SUFFIX="${TAG#v$VERSION}"' .github/workflows/build-iso.yml \
@@ -797,22 +939,46 @@ done
 if grep -Fq '/home/bola' site/index.html; then
     fail "GitHub Pages landing page must not contain local checkout paths"
 fi
+for needle in \
+    'kova-cli' \
+    'kova-desktop' \
+    '.kova-new' \
+    'optional (unauthenticated)'; do
+    grep -Fq "$needle" site/index.html \
+        || fail "GitHub Pages landing page missing update documentation: $needle"
+done
+for needle in 'kova-cli' 'kova-desktop' '.kova-new' 'optional (unauthenticated)'; do
+    grep -Fq "$needle" README.md \
+        || fail "README missing update documentation: $needle"
+    grep -Fq "$needle" TESTING.md \
+        || fail "TESTING missing update documentation: $needle"
+done
 grep -Fq 'KOVA_REPO_DIR' scripts/build-repo.sh \
     || fail "build-repo must support a configurable output directory"
+grep -Fq 'for component in kova-cli kova-desktop kova-system; do' scripts/build-repo.sh \
+    || fail "build-repo must verify all split packages"
 grep -Fq 'applyKovaUpdate' core/kova.cpp \
     || fail "bundle fallback must remain available in kova update"
 grep -Fq 'KOVA_UPDATE_BACKEND' core/kova.cpp \
     || fail "kova update must support forcing the bundle fallback"
 grep -Fq 'adoptKovaPackage' core/kova.cpp \
-    || fail "kova update must adopt existing systems into kova-system"
-grep -Fq 'etc/pacman.d/kova-repo.conf' scripts/build-update.sh \
-    || fail "update bundle must stage the KOVA repo config for fallback installs"
+    || fail "kova update must adopt existing systems into split KOVA packages"
+grep -Fq 'pacman.d/kova-repo.conf' scripts/kova-stage-config.sh \
+    || fail "stage-config must ship the KOVA repo config template"
+grep -Fq -- '--templates-only' scripts/build-update.sh \
+    || fail "update bundle must stage versioned templates instead of raw /etc files"
 grep -Fq 'kova-system-sync' scripts/build-update.sh \
     || fail "update bundle must stage kova-system-sync"
+grep -Fq 'scripts/kova-radio-init.sh' scripts/build-update.sh \
+    || fail "update bundle must stage the radio-init helper"
+grep -Fq -- '--config-only' scripts/kova-postinstall.sh \
+    || fail "postinstall must synchronize staged KOVA templates"
 grep -Fq 'usr/share/kova/local' scripts/kova-install.sh \
-    || fail "offline/network installer must handle the embedded local package"
-grep -Fq '"-Qq", "kova-system"' core/kova.cpp \
+    || fail "offline/network installer must handle the embedded local packages"
+grep -Fq 'pacmanPackageInstalled("kova-system")' core/kova.cpp \
     || fail "kova update must detect the installed kova-system package"
+grep -Fq '"kova-cli", "kova-desktop"' core/kova.cpp \
+    || fail "kova update must detect split kova-cli/kova-desktop installs"
 
 if command -v makepkg >/dev/null 2>&1 \
     && command -v repo-add >/dev/null 2>&1 \
@@ -821,42 +987,101 @@ if command -v makepkg >/dev/null 2>&1 \
     KOVA_REPO_BUILD_DIR="$TMP/repo-build" \
         ./scripts/build-repo.sh >/dev/null
     REPO_DIR_TMP="$TMP/repo/stable/x86_64"
-    PKG_TMP="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-system-*.pkg.tar.zst' -type f | head -n 1)"
-    [ -n "$PKG_TMP" ] || fail "build-repo did not produce kova-system package"
+    for component in kova-cli kova-desktop kova-system; do
+        PKG_COMP="$(find "$REPO_DIR_TMP" -maxdepth 1 \
+            -name "${component}-*.pkg.tar.zst" -type f | head -n 1)"
+        [ -n "$PKG_COMP" ] || fail "build-repo did not produce $component package"
+        tar --zstd -xOf "$PKG_COMP" .PKGINFO \
+            | grep -q "^pkgver = $VERSION-1$" \
+            || fail "$component package version mismatch"
+    done
+    PKG_CLI="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-cli-*.pkg.tar.zst' -type f | head -n 1)"
+    PKG_DESKTOP="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-desktop-*.pkg.tar.zst' -type f | head -n 1)"
+    PKG_SYSTEM="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-system-*.pkg.tar.zst' -type f | head -n 1)"
     [ -f "$REPO_DIR_TMP/kova-repo.db" ] \
         || fail "build-repo did not produce kova-repo.db"
     [ ! -L "$REPO_DIR_TMP/kova-repo.db" ] \
         || fail "kova-repo.db must be a real file for GitHub Pages"
     [ -f "$REPO_DIR_TMP/kova-repo.files" ] \
         || fail "build-repo did not produce kova-repo.files"
-    tar --zstd -xOf "$PKG_TMP" .PKGINFO | grep -q "^pkgver = $VERSION-1$" \
-        || fail "kova-system package version mismatch"
-    mapfile -t PKG_FILES < <(tar --zstd -tf "$PKG_TMP")
+    mapfile -t CLI_FILES < <(tar --zstd -tf "$PKG_CLI")
+    mapfile -t DESKTOP_FILES < <(tar --zstd -tf "$PKG_DESKTOP")
+    mapfile -t SYSTEM_FILES < <(tar --zstd -tf "$PKG_SYSTEM")
     for needed in \
         usr/local/bin/kova \
         usr/local/bin/kova-session \
         usr/local/bin/start-hyprland \
         usr/local/bin/kova-postinstall \
+        usr/local/bin/kova-install \
+        usr/local/bin/kova-scan \
         usr/libexec/kova/kova-telemetry \
+        usr/libexec/kova/kova-radio-init \
         usr/libexec/kova/kova-system-sync \
+        usr/libexec/kova/kova-config-validator \
         etc/pacman.d/kova-repo.conf \
-        etc/systemd/system/kova-radio-init.service \
+        usr/share/kova/version; do
+        array_contains_exact "$needed" "${CLI_FILES[@]}" \
+            || fail "kova-cli package missing: $needed"
+    done
+    if array_contains_exact "usr/share/kova/etc/mimeapps.list" "${CLI_FILES[@]}"; then
+        fail "kova-cli must not duplicate ownership of usr/share/kova/etc/mimeapps.list"
+    fi
+    for needed in \
         usr/share/kova/shell/shell.qml \
         usr/share/kova/compositor/hyprland.lua \
-        usr/share/kova/version \
+        usr/share/kova/compositor/niri.kdl \
         usr/share/kova/branding/tokens/colors.json \
         usr/share/kova/branding/boot/plymouth/kova/kova.script \
+        usr/share/kova/templates/etc/os-release \
+        usr/share/kova/templates/etc/skel/.zshrc \
+        usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua \
+        usr/share/kova/templates/etc/skel/.config/niri/config.kdl \
+        usr/share/kova/templates/etc/pam.d/quickshell \
+        usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf \
+        usr/share/kova/templates/etc/dconf/db/local.d/00-kova \
+        usr/share/kova/etc/mimeapps.list \
         usr/share/plymouth/themes/kova/kova.plymouth \
         usr/share/plymouth/themes/kova/kova.script \
         usr/share/icons/hicolor/scalable/apps/kova.svg \
         usr/share/wayland-sessions/kova-hyprland.desktop \
-        usr/share/wayland-sessions/kova-niri.desktop; do
-        array_contains_exact "$needed" "${PKG_FILES[@]}" \
-            || fail "kova-system package missing: $needed"
+        usr/share/wayland-sessions/kova-niri.desktop \
+        usr/share/glib-2.0/schemas/99_kova.gschema.override \
+        etc/skel/.zshrc \
+        etc/skel/.config/hypr/hyprland.lua \
+        etc/skel/.config/gtk-3.0/settings.ini \
+        etc/gtk-3.0/settings.ini \
+        etc/gtk-4.0/settings.ini \
+        etc/xdg/gtk-3.0/settings.ini \
+        etc/xdg/gtk-4.0/settings.ini \
+        etc/xdg/qt6ct/qt6ct.conf \
+        etc/xdg/qt6ct/colors/kova-dark.conf \
+        etc/pam.d/quickshell \
+        etc/dconf/profile/user \
+        etc/dconf/db/local.d/00-kova \
+        etc/systemd/system/kova-radio-init.service; do
+        array_contains_exact "$needed" "${DESKTOP_FILES[@]}" \
+            || fail "kova-desktop package missing: $needed"
     done
+    tar --zstd -xOf "$PKG_DESKTOP" .PKGINFO \
+        | grep -q '^depend = kova-cli$' \
+        || fail "kova-desktop must depend on kova-cli"
+    for dep in gtk3 gtk4 dconf qt6ct adwaita-icon-theme papirus-icon-theme \
+               gnome-themes-extra gsettings-desktop-schemas; do
+        tar --zstd -xOf "$PKG_DESKTOP" .PKGINFO \
+            | grep -q "^depend = ${dep}$" \
+            || fail "kova-desktop missing dependency: $dep"
+    done
+    tar --zstd -xOf "$PKG_SYSTEM" .PKGINFO \
+        | grep -q '^depend = kova-cli$' \
+        || fail "kova-system metapackage must depend on kova-cli"
+    tar --zstd -xOf "$PKG_SYSTEM" .PKGINFO \
+        | grep -q '^depend = kova-desktop$' \
+        || fail "kova-system metapackage must depend on kova-desktop"
     grep -Fq "backup=(" packaging/PKGBUILD \
         && grep -Fq "'etc/pacman.d/kova-repo.conf'" packaging/PKGBUILD \
-        || fail "kova-system must track kova-repo.conf as a backup file"
+        && grep -Fq "'etc/pam.d/quickshell'" packaging/PKGBUILD \
+        && grep -Fq "'etc/xdg/qt6ct/qt6ct.conf'" packaging/PKGBUILD \
+        || fail "split packages must track config files as backup files"
     for forbidden in \
         etc/os-release \
         etc/issue \
@@ -865,12 +1090,15 @@ if command -v makepkg >/dev/null 2>&1 \
         etc/plymouth/plymouthd.conf \
         etc/xdg/mimeapps.list \
         etc/skel/.zprofile; do
-        if array_contains_exact "$forbidden" "${PKG_FILES[@]}"; then
-            fail "kova-system must not own conflict-prone path: $forbidden"
+        if array_contains_exact "$forbidden" "${CLI_FILES[@]}" \
+            || array_contains_exact "$forbidden" "${DESKTOP_FILES[@]}" \
+            || array_contains_exact "$forbidden" "${SYSTEM_FILES[@]}"; then
+            fail "KOVA packages must not own conflict-prone path: $forbidden"
         fi
     done
     mkdir -p "$TMP/pkgroot/etc"
-    tar --zstd -xf "$PKG_TMP" -C "$TMP/pkgroot"
+    tar --zstd -xf "$PKG_CLI" -C "$TMP/pkgroot"
+    tar --zstd -xf "$PKG_DESKTOP" -C "$TMP/pkgroot"
     printf '[options]\nArchitecture = auto\n' > "$TMP/pkgroot/etc/pacman.conf"
     KOVA_SYNC_ROOT="$TMP/pkgroot" \
         "$TMP/pkgroot/usr/libexec/kova/kova-system-sync" --config-only
@@ -882,10 +1110,32 @@ if command -v makepkg >/dev/null 2>&1 \
     for synced in \
         etc/os-release etc/issue etc/motd etc/bluetooth/main.conf \
         etc/plymouth/plymouthd.conf etc/xdg/mimeapps.list \
-        etc/kova/update.conf; do
+        etc/kova/update.conf etc/pacman.d/kova-repo.conf \
+        etc/systemd/system/kova-radio-init.service; do
         [ -f "$TMP/pkgroot/$synced" ] \
             || fail "kova-system-sync did not write $synced"
     done
+    # Unchanged destinations follow updated templates.
+    printf 'KOVA issue v2\n' \
+        > "$TMP/pkgroot/usr/share/kova/templates/etc/issue"
+    KOVA_SYNC_ROOT="$TMP/pkgroot" \
+        "$TMP/pkgroot/usr/libexec/kova/kova-system-sync" --config-only
+    grep -Fq 'KOVA issue v2' "$TMP/pkgroot/etc/issue" \
+        || fail "kova-system-sync must update unmodified templates"
+    # Administrator edits are preserved and candidates are written as .kova-new.
+    printf 'CUSTOM ADMIN MOTD\n' > "$TMP/pkgroot/etc/motd"
+    printf 'KOVA motd v2\n' \
+        > "$TMP/pkgroot/usr/share/kova/templates/etc/motd"
+    printf 'Server = https://mirror.example.invalid/$arch\n' \
+        > "$TMP/pkgroot/etc/pacman.d/kova-repo.conf"
+    KOVA_SYNC_ROOT="$TMP/pkgroot" \
+        "$TMP/pkgroot/usr/libexec/kova/kova-system-sync" --config-only
+    grep -Fq 'CUSTOM ADMIN MOTD' "$TMP/pkgroot/etc/motd" \
+        || fail "kova-system-sync must preserve administrator edits"
+    grep -Fq 'KOVA motd v2' "$TMP/pkgroot/etc/motd.kova-new" \
+        || fail "kova-system-sync must write .kova-new candidates for edited templates"
+    grep -Fq 'mirror.example.invalid' "$TMP/pkgroot/etc/pacman.d/kova-repo.conf" \
+        || fail "kova-system-sync must preserve administrator kova-repo.conf edits"
     pass "pacman repository package smoke test"
 else
     echo "  (skipped package/repo build: makepkg, repo-add, or fakeroot missing)"

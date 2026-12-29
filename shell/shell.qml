@@ -145,6 +145,10 @@ ShellRoot {
             KovaState.locked = true
         }
 
+        function unlock(): void {
+            KovaState.locked = false
+        }
+
         function checkUpdate(): void {
             checkUpdates()
             KovaState.notify("CHECKING UPDATES", "Querying Arch and KOVA update channels")

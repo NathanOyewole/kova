@@ -20,19 +20,23 @@ cp -a "$REPO_DIR/iso/profile" "$STAGE_DIR"
 # name always matches its git tag: kova-0.1.1-test.1-x86_64.iso.
 sed -i "s/^iso_version=.*/iso_version=\"${VERSION}${TAG_SUFFIX}\"/" "$STAGE_DIR/profiledef.sh"
 
-# Build kova-system and add a local file:// repository for mkarchiso. The live
-# image and offline-cloned target then own KOVA files through pacman.
+# Build kova-cli, kova-desktop, and the kova-system metapackage and add a local
+# file:// repository for mkarchiso. The live image and offline-cloned target
+# then own KOVA files through pacman.
 LOCAL_REPO_DIR="$CACHE_DIR/local-repo/x86_64"
 KOVA_REPO_DIR="$LOCAL_REPO_DIR" \
 KOVA_REPO_BUILD_DIR="$CACHE_DIR/repo-build" \
 KOVA_REPO_ARCH="x86_64" \
     "$REPO_DIR/scripts/build-repo.sh"
-LOCAL_PKG="$(find "$LOCAL_REPO_DIR" -maxdepth 1 \
-    -name 'kova-system-*.pkg.tar.zst' -type f | sort | tail -n 1)"
-[ -n "$LOCAL_PKG" ] || {
-    echo "[KOVA] error: build-repo did not produce kova-system" >&2
-    exit 1
-}
+mapfile -t LOCAL_PKGS < <(find "$LOCAL_REPO_DIR" -maxdepth 1 \
+    -name 'kova-*.pkg.tar.zst' -type f | sort)
+for component in kova-cli kova-desktop kova-system; do
+    compgen -G "$LOCAL_REPO_DIR/${component}-${VERSION}-*.pkg.tar.zst" >/dev/null \
+        || {
+            echo "[KOVA] error: build-repo did not produce $component" >&2
+            exit 1
+        }
+done
 printf '\n[kova-repo]\nSigLevel = Optional DatabaseOptional\nServer = file://%s\n' \
     "$LOCAL_REPO_DIR" >> "$STAGE_DIR/pacman.conf"
 
@@ -50,13 +54,13 @@ mkdir -p \
     "$AIROOT/etc/skel/.config/kitty" \
     "$AIROOT/etc/sddm.conf.d"
 
-# Configure the live root's pacman and keep the local package for network
+# Configure the live root's pacman and keep the local packages for network
 # installs (where pacstrap cannot rely on the published repository yet).
 cp "$REPO_DIR/iso/profile/pacman.conf" "$AIROOT/etc/pacman.conf"
 printf '\nInclude = /etc/pacman.d/kova-repo.conf\n' >> "$AIROOT/etc/pacman.conf"
 install -Dm644 "$REPO_DIR/branding/kova-repo.conf" \
     "$AIROOT/etc/pacman.d/kova-repo.conf"
-cp "$LOCAL_PKG" "$AIROOT/usr/share/kova/local/"
+cp "${LOCAL_PKGS[@]}" "$AIROOT/usr/share/kova/local/"
 
 echo "[KOVA] Compiling native C++ telemetry and kova CLI..."
 g++ -O2 -std=c++17 $VERSION_DEFINE "$REPO_DIR/core/telemetry.cpp" \
@@ -150,18 +154,20 @@ cp "$UPDATE_BUNDLE" "$AIROOT/usr/share/kova/update/"
     sha256sum "kova-update-$VERSION.tar.gz" > "kova-update-$VERSION.tar.gz.sha256"
 )
 
-# mkarchiso copies profile/airootfs before pacstrap installs kova-system.
-# Remove staged copies of files owned by the package so pacman can install
-# them without unowned-file conflicts; non-package live configs, the embedded
-# update bundle, and the local package copy stay in the airootfs.
-echo "[KOVA] Pruning staged files owned by kova-system..."
-while IFS= read -r pkg_path; do
-    pkg_path="${pkg_path#./}"
-    case "$pkg_path" in
-        ''|*/|.PKGINFO|.BUILDINFO|.MTREE|.INSTALL) continue ;;
-    esac
-    rm -f "$AIROOT/$pkg_path"
-done < <(tar --zstd -tf "$LOCAL_PKG")
+# mkarchiso copies profile/airootfs before pacstrap installs the split KOVA
+# packages. Remove staged copies of files owned by those packages so pacman
+# can install them without unowned-file conflicts; non-package live configs,
+# the embedded update bundle, and the local package copies stay in airootfs.
+echo "[KOVA] Pruning staged files owned by KOVA packages..."
+for local_pkg in "${LOCAL_PKGS[@]}"; do
+    while IFS= read -r pkg_path; do
+        pkg_path="${pkg_path#./}"
+        case "$pkg_path" in
+            ''|*/|.PKGINFO|.BUILDINFO|.MTREE|.INSTALL|.PKGINFO) continue ;;
+        esac
+        rm -f "$AIROOT/$pkg_path"
+    done < <(tar --zstd -tf "$local_pkg")
+done
 
 echo "[KOVA] Building ISO with mkarchiso..."
 sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$STAGE_DIR"

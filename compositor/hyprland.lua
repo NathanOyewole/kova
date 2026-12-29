@@ -1,5 +1,60 @@
+-- KOVA_TEMPLATE_VERSION: 2
 -- KOVA // Engineered Hyprland Configuration
 -- Hyprland 0.57.2+ Lua config format.
+
+-- Keep VMs and eco mode responsive by disabling blur and animations. The
+-- launcher also exports these flags before Hyprland starts.
+local function env_truthy(name)
+    local value = string.lower(os.getenv(name) or "")
+    return value == "1" or value == "true" or value == "yes" or value == "on"
+end
+
+local function file_contains_any(path, needles)
+    local handle = io.open(path, "r")
+    if not handle then
+        return false
+    end
+    local content = string.lower(handle:read("*a") or "")
+    handle:close()
+    for _, needle in ipairs(needles) do
+        if string.find(content, needle, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function vm_environment()
+    local markers = {
+        "virtualbox",
+        "innotek",
+        "vmware",
+        "qemu",
+        "kvm",
+        "bochs",
+        "xen",
+        "parallels",
+        "hyper-v",
+        "virtual",
+    }
+    for _, path in ipairs({
+        "/sys/class/dmi/id/product_name",
+        "/sys/class/dmi/id/sys_vendor",
+        "/sys/class/dmi/id/board_vendor",
+        "/sys/class/dmi/id/vendor",
+    }) do
+        if file_contains_any(path, markers) then
+            return true
+        end
+    end
+    return false
+end
+
+local profile = string.lower(os.getenv("KOVA_PROFILE") or "")
+local eco_mode = profile == "eco"
+    or env_truthy("KOVA_ECO_MODE")
+    or env_truthy("KOVA_SCAN_VM")
+    or vm_environment()
 
 -- Default monitor setup (preferred mode, auto placement).
 hl.monitor({
@@ -42,7 +97,7 @@ hl.config({
         inactive_opacity = 0.96,
 
         blur = {
-            enabled = true,
+            enabled = not eco_mode,
             size = 8,
             passes = 3,
             new_optimizations = true,
@@ -54,7 +109,7 @@ hl.config({
     },
 
     animations = {
-        enabled = true,
+        enabled = not eco_mode,
     },
 
     misc = {
@@ -64,11 +119,11 @@ hl.config({
     },
 })
 
--- Snappy 120-180ms Transitions
+-- Snappy 120-180ms Transitions (disabled in eco/software-rendered sessions)
 hl.curve("kovaEase", { type = "bezier", points = { {0.2, 0.0}, {0.0, 1.0} } })
-hl.animation({ leaf = "windows", enabled = true, speed = 2, bezier = "kovaEase", style = "slide" })
-hl.animation({ leaf = "fade", enabled = true, speed = 2, bezier = "kovaEase" })
-hl.animation({ leaf = "workspaces", enabled = true, speed = 2, bezier = "kovaEase", style = "slide" })
+hl.animation({ leaf = "windows", enabled = not eco_mode, speed = 2, bezier = "kovaEase", style = "slide" })
+hl.animation({ leaf = "fade", enabled = not eco_mode, speed = 2, bezier = "kovaEase" })
+hl.animation({ leaf = "workspaces", enabled = not eco_mode, speed = 2, bezier = "kovaEase", style = "slide" })
 
 -- Core Keybinds
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("kitty -c /usr/share/kova/compositor/kitty.conf"))

@@ -74,6 +74,13 @@ which
 # KOVA desktop apps, Helium runtime dependencies, and lean tools
 gtk3
 hicolor-icon-theme
+dconf
+qt6ct
+gtk4
+adwaita-icon-theme
+papirus-icon-theme
+gnome-themes-extra
+gsettings-desktop-schemas
 libcups
 libpulse
 libva

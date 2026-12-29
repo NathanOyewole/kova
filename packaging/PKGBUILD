@@ -1,21 +1,12 @@
 # Maintainer: KOVA Linux
-pkgname=kova-system
+pkgbase=kova
+pkgname=('kova-cli' 'kova-desktop' 'kova-system')
 pkgver="${KOVA_VERSION:-$(tr -d '[:space:]' < "${KOVA_SOURCE_DIR:-$startdir/..}/VERSION")}"
 pkgrel="${KOVA_PKGREL:-1}"
-pkgdesc="KOVA Linux platform layer (shell, CLI, branding, session)"
 arch=('x86_64')
 url="https://github.com/NathanOyewole/kova"
 license=('custom')
-depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'pacman' 'sed' 'util-linux')
 makedepends=('gcc' 'rust')
-install=kova-system.install
-backup=(
-    'etc/pacman.d/kova-repo.conf'
-    'etc/skel/.zshrc'
-    'etc/skel/.config/hypr/hyprland.lua'
-    'etc/skel/.config/niri/config.kdl'
-    'etc/skel/.config/kitty/kitty.conf'
-)
 options=('!debug')
 
 _source_dir="${KOVA_SOURCE_DIR:-$startdir/..}"
@@ -29,7 +20,12 @@ build() {
         "$_source_dir/core/telemetry.cpp" -o "$srcdir/kova-telemetry"
 }
 
-package() {
+package_kova-cli() {
+    pkgdesc="KOVA Linux CLI, installer, telemetry core, and update runtime"
+    depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'pacman' 'sed' 'util-linux')
+    backup=('etc/pacman.d/kova-repo.conf')
+    install=kova-cli.install
+
     install -Dm755 "$srcdir/kova" "$pkgdir/usr/local/bin/kova"
     install -Dm755 "$srcdir/kova-telemetry" \
         "$pkgdir/usr/libexec/kova/kova-telemetry"
@@ -43,12 +39,53 @@ package() {
         "$pkgdir/usr/local/bin/kova-install"
     install -Dm755 "$_source_dir/scripts/kova-screenshot.sh" \
         "$pkgdir/usr/local/bin/kova-screenshot"
-    install -Dm755 "$_source_dir/kova-config-validator/target/release/kova-config-validator" "$pkgdir/usr/local/bin/kova-config-validator"
-    install -Dm755 "$_source_dir/kova-scan/target/release/kova-scan" "$pkgdir/usr/local/bin/kova-scan"
     install -Dm755 "$_source_dir/scripts/install-helium.sh" \
         "$pkgdir/usr/local/bin/kova-install-helium"
+    install -Dm755 "$_source_dir/scripts/kova-radio-init.sh" \
+        "$pkgdir/usr/libexec/kova/kova-radio-init"
     install -Dm755 "$_source_dir/scripts/kova-system-sync.sh" \
         "$pkgdir/usr/libexec/kova/kova-system-sync"
+    install -Dm755 \
+        "$_source_dir/kova-config-validator/target/release/kova-config-validator" \
+        "$pkgdir/usr/libexec/kova/kova-config-validator"
+    install -Dm755 \
+        "$_source_dir/kova-scan/target/release/kova-scan" \
+        "$pkgdir/usr/local/bin/kova-scan"
+    install -Dm644 /dev/null "$pkgdir/usr/share/kova/version"
+    printf '%s\n' "$pkgver" > "$pkgdir/usr/share/kova/version"
+
+    install -Dm644 "$_source_dir/branding/kova-repo.conf" \
+        "$pkgdir/etc/pacman.d/kova-repo.conf"
+    sed -i \
+        -e "s|^SigLevel = .*|SigLevel = $_repo_siglevel|" \
+        -e "s|^Server = .*|Server = $_repo_url|" \
+        "$pkgdir/etc/pacman.d/kova-repo.conf"
+}
+
+package_kova-desktop() {
+    pkgdesc="KOVA Linux desktop layer (Quickshell, compositor configs, branding, session defaults)"
+    depends=('kova-cli' 'bash' 'pam' 'gtk3' 'gtk4' 'dconf' 'qt6ct'
+             'adwaita-icon-theme' 'papirus-icon-theme' 'gnome-themes-extra'
+             'gsettings-desktop-schemas')
+    backup=(
+        'etc/skel/.zshrc'
+        'etc/skel/.config/hypr/hyprland.lua'
+        'etc/skel/.config/niri/config.kdl'
+        'etc/skel/.config/kitty/kitty.conf'
+        'etc/skel/.config/gtk-3.0/settings.ini'
+        'etc/skel/.config/gtk-4.0/settings.ini'
+        'etc/gtk-3.0/settings.ini'
+        'etc/gtk-4.0/settings.ini'
+        'etc/xdg/gtk-3.0/settings.ini'
+        'etc/xdg/gtk-4.0/settings.ini'
+        'etc/xdg/qt6ct/qt6ct.conf'
+        'etc/xdg/qt6ct/colors/kova-dark.conf'
+        'etc/pam.d/quickshell'
+        'etc/dconf/profile/user'
+        'etc/dconf/db/local.d/00-kova'
+        'etc/systemd/system/kova-radio-init.service'
+    )
+    install=kova-desktop.install
 
     install -d "$pkgdir/usr/share/kova"
     cp -a "$_source_dir/shell" "$pkgdir/usr/share/kova/shell"
@@ -61,11 +98,6 @@ package() {
         install -Dm644 "$_source_dir/THIRD_PARTY_NOTICES.md" \
             "$pkgdir/usr/share/kova/THIRD_PARTY_NOTICES.md"
     fi
-    install -Dm644 "$_source_dir/branding/packages-installed.txt" \
-        "$pkgdir/usr/share/kova/packages-installed.txt"
-    install -Dm644 "$_source_dir/iso/profile/airootfs/etc/xdg/mimeapps.list" \
-        "$pkgdir/usr/share/kova/etc/mimeapps.list"
-    printf '%s\n' "$pkgver" > "$pkgdir/usr/share/kova/version"
 
     install -d "$pkgdir/usr/share/plymouth/themes"
     cp -a "$_source_dir/branding/boot/plymouth/kova" \
@@ -82,27 +114,17 @@ package() {
         "$_source_dir/iso/profile/airootfs/usr/share/applications/kova-install.desktop" \
         "$pkgdir/usr/share/applications/kova-install.desktop"
 
-    install -Dm644 "$_source_dir/iso/profile/airootfs/etc/skel/.zshrc" \
-        "$pkgdir/etc/skel/.zshrc"
-    install -Dm644 "$_source_dir/compositor/hyprland.lua" \
-        "$pkgdir/etc/skel/.config/hypr/hyprland.lua"
-    install -Dm644 "$_source_dir/compositor/niri.kdl" \
-        "$pkgdir/etc/skel/.config/niri/config.kdl"
-    install -Dm644 "$_source_dir/compositor/kitty.conf" \
-        "$pkgdir/etc/skel/.config/kitty/kitty.conf"
+    # Package-owned desktop defaults, /etc configuration files, templates,
+    # PAM service, Pango/Qt/dconf defaults, and the radio-init unit.
+    bash "$_source_dir/scripts/kova-stage-config.sh" \
+        "$_source_dir" "$pkgdir" --with-etc
 
-    install -Dm644 "$_source_dir/branding/kova-radio-init.service" \
-        "$pkgdir/etc/systemd/system/kova-radio-init.service"
-    install -d "$pkgdir/etc/systemd/system/multi-user.target.wants"
-    ln -sf ../kova-radio-init.service \
-        "$pkgdir/etc/systemd/system/multi-user.target.wants/kova-radio-init.service"
+    find "$pkgdir/usr/share/kova" "$pkgdir/usr/share/plymouth/themes/kova" \
+        -type d -exec chmod 755 {} +
+}
 
-    install -Dm644 "$_source_dir/branding/kova-repo.conf" \
-        "$pkgdir/etc/pacman.d/kova-repo.conf"
-    sed -i \
-        -e "s|^SigLevel = .*|SigLevel = $_repo_siglevel|" \
-        -e "s|^Server = .*|Server = $_repo_url|" \
-        "$pkgdir/etc/pacman.d/kova-repo.conf"
-    # Ensure all KOVA share directories have proper permissions
-    find "$pkgdir/usr/share/kova" "$pkgdir/usr/share/plymouth/themes/kova" -type d -exec chmod 755 {} +
+package_kova-system() {
+    pkgdesc="KOVA Linux platform metapackage (CLI + desktop components)"
+    depends=('kova-cli' 'kova-desktop')
+    install=kova-system.install
 }

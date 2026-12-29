@@ -1,0 +1,11 @@
+post_install() {
+    if [ -d /usr/share/kova/branding ] && [ -x /usr/libexec/kova/kova-system-sync ]; then
+        /usr/libexec/kova/kova-system-sync --post-install || true
+    fi
+}
+
+post_upgrade() {
+    if [ -d /usr/share/kova/branding ] && [ -x /usr/libexec/kova/kova-system-sync ]; then
+        /usr/libexec/kova/kova-system-sync --post-install || true
+    fi
+}

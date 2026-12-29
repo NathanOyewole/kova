@@ -16,7 +16,7 @@ git_branch() {
     fi
 }
 
-PROMPT='%F{#a3e635}%Bkova%f%b %F{#85858d}%n@%m%f %F{#ededed}%~%f$(git_branch)%F{#52525b} %#%f '
+PROMPT='%F{#85858d}%n@%m%f %F{#ededed}%~%f$(git_branch)%F{#52525b} %#%f '
 RPROMPT='%F{#52525b}%?%f'
 
 alias ll='ls -lh --color=auto'

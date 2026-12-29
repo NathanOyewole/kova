@@ -36,7 +36,7 @@ jobs:
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
 
-      - name: Build kova-system package and repository database
+      - name: Build split KOVA packages and repository database
         shell: bash
         run: |
           runuser -u builder -- env HOME=/home/builder USER=builder bash -c '
@@ -50,25 +50,43 @@ jobs:
             test -f "site/repo/stable/x86_64/kova-repo.db"
             test -f "site/repo/stable/x86_64/kova-repo.db.tar.gz"
             test -f "site/repo/stable/x86_64/kova-repo.files"
-            test -f "site/repo/stable/x86_64/kova-system-$VERSION-1-x86_64.pkg.tar.zst"
+            for component in kova-cli kova-desktop kova-system; do
+              test -f "site/repo/stable/x86_64/${component}-$VERSION-1-x86_64.pkg.tar.zst"
+            done
           ' _ "$GITHUB_WORKSPACE"
 
-      - name: Smoke-test repository package and landing page
+      - name: Smoke-test split packages and landing page
         shell: bash
         run: |
           test -s site/index.html
           grep -Fq 'ENGINEERED TO BE QUIET.' site/index.html
           grep -Fq 'Less noise. More control.' site/index.html
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          PKG="site/repo/stable/x86_64/kova-system-$VERSION-1-x86_64.pkg.tar.zst"
+          REPO="site/repo/stable/x86_64"
+          CLI_PKG="$REPO/kova-cli-$VERSION-1-x86_64.pkg.tar.zst"
+          DESKTOP_PKG="$REPO/kova-desktop-$VERSION-1-x86_64.pkg.tar.zst"
+          SYSTEM_PKG="$REPO/kova-system-$VERSION-1-x86_64.pkg.tar.zst"
           WORK="$(mktemp -d)"
-          tar --zstd -xf "$PKG" -C "$WORK"
+          tar --zstd -xf "$CLI_PKG" -C "$WORK"
           grep -q "^pkgver = $VERSION-1$" "$WORK/.PKGINFO"
           test -x "$WORK/usr/local/bin/kova"
           test -x "$WORK/usr/libexec/kova/kova-telemetry"
           test -x "$WORK/usr/libexec/kova/kova-system-sync"
+          test -x "$WORK/usr/libexec/kova/kova-config-validator"
           test -f "$WORK/etc/pacman.d/kova-repo.conf"
+          rm -rf "$WORK"
+          WORK="$(mktemp -d)"
+          tar --zstd -xf "$DESKTOP_PKG" -C "$WORK"
+          grep -q "^depend = kova-cli$" "$WORK/.PKGINFO"
           test -f "$WORK/usr/share/kova/shell/shell.qml"
+          test -f "$WORK/usr/share/kova/compositor/hyprland.lua"
+          test -f "$WORK/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua"
+          test -f "$WORK/etc/pam.d/quickshell"
+          rm -rf "$WORK"
+          WORK="$(mktemp -d)"
+          tar --zstd -xf "$SYSTEM_PKG" -C "$WORK"
+          grep -q "^depend = kova-cli$" "$WORK/.PKGINFO"
+          grep -q "^depend = kova-desktop$" "$WORK/.PKGINFO"
           rm -rf "$WORK"
 
       - name: Publish GitHub Pages repository

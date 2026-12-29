@@ -43,12 +43,21 @@ checking graceful "no hardware" fallbacks.
 - [ ] Quick actions: audio mute toggle, night shift, power profile reflect state.
 - [ ] Connectivity card shows Wi-Fi/Bluetooth status with graceful empty states.
 - [ ] Typing in drawer fields (Wi-Fi password) works after opening the drawer.
-- [ ] Launcher opens (`Super+D`), searches apps, launches kitty/Helium.
+- [ ] Launcher opens (`Super+D`), searches apps, scrolls long result sets,
+  navigates with PageUp/PageDown, hides Xfce-only helper entries, and launches
+  kitty/Helium.
 - [ ] Settings panel opens and shows version, profile, and update channel.
 - [ ] Screenshot (`Print`) saves to `~/Pictures/Screenshots` and shows a toast.
-- [ ] Lock screen (`Super+L`) locks and unlocks with the live password (`kova`).
-- [ ] `kova doctor`, `kova status`, `kova profile status`, `kova report` run.
+- [ ] Lock screen (`Super+L`) locks and unlocks with the live password (`kova`)
+  through the dedicated `quickshell` PAM service and aborts cleanly on IPC unlock.
+- [ ] Dark desktop defaults: GTK3 uses Adwaita-dark + Papirus-Dark, GTK4 uses
+  Adwaita with prefer-dark, and Qt 6 apps use Qt6CT Fusion + KOVA dark palette.
+- [ ] `kova doctor`, `kova status`, `kova profile status`, `kova report` run; an
+  unset GitHub token reports `TOKEN : optional (unauthenticated)`.
+- [ ] `kova doctor` finds the canonical `/usr/libexec/kova/kova-config-validator`.
 - [ ] `kova check-update` handles missing token/offline network gracefully.
+- [ ] `kova-radio-init.service` exits cleanly on a VM/desktop without Wi-Fi or
+  Bluetooth hardware.
 - [ ] Helium launches as default browser; Firefox is absent from the live image.
 - [ ] Terminal, file manager, image viewer, archive manager, calculator work.
 - [ ] Clipboard history (`Super+Shift+V`) works after copying text.
@@ -72,8 +81,16 @@ checking graceful "no hardware" fallbacks.
 - [ ] Hyprland session works; Niri session works as alternate.
 - [ ] Telemetry starts with neutral `--` placeholders and updates truthfully.
 - [ ] Git widget correctly identifies `$HOME` repository state (or "NO REPO").
-- [ ] `pacman -Q kova-system` reports the installed platform package, and
-  `/etc/pacman.conf` includes `/etc/pacman.d/kova-repo.conf`.
+- [ ] `pacman -Q kova-cli kova-desktop kova-system` reports all three split
+  packages, and `/etc/pacman.conf` includes `/etc/pacman.d/kova-repo.conf`.
+- [ ] Template-managed `/etc` files are synchronized via
+  `/usr/libexec/kova/kova-system-sync`: editing `/etc/motd` and running an
+  update preserves the edit and creates `/etc/motd.kova-new`; accepting the
+  candidate resumes unmodified-file tracking.
+- [ ] With an older `KOVA_TEMPLATE_VERSION` in `~/.config/hypr/hyprland.lua` (or
+  `~/.config/niri/config.kdl`), interactive `kova update` offers a backup
+  (`<file>.kova-backup-*`) and template sync; declining or running
+  non-interactively keeps the user config unchanged.
 - [ ] `kova update` uses `pacman -Syu` as one transaction and reports the
   KOVA platform via `[kova-repo]` (or cleanly falls back to the bundle when
   the repo is unavailable).
@@ -84,9 +101,10 @@ checking graceful "no hardware" fallbacks.
 - [ ] `kova channel main-latest; kova update --kova-only` applies the rolling
   `main-latest` bundle without requiring `--force` (online/authenticated).
 - [ ] `kova update --system-only` upgrades packages.
-- [ ] GitHub Pages `gh-pages` serves
-  `/repo/stable/x86_64/kova-repo.db` and `kova-system-*.pkg.tar.zst`, and a
-  fresh `pacman -Syu` can fetch `kova-system` from `[kova-repo]`.
+- [ ] GitHub Pages `gh-pages` serves `/repo/stable/x86_64/kova-repo.db` and
+  `kova-cli-*.pkg.tar.zst`, `kova-desktop-*.pkg.tar.zst`, and
+  `kova-system-*.pkg.tar.zst`; a fresh `pacman -Syu` can fetch all three split
+  packages from `[kova-repo]`.
 - [ ] `kova profile set eco|balanced|performance` persists and applies on next login.
 - [ ] `kova channel stable|main-latest` persists update channel selection.
 - [ ] `kova doctor --fix` reports/fixes common config issues; `kova report` and
@@ -126,4 +144,6 @@ checking graceful "no hardware" fallbacks.
 - Disk encryption and Windows dual-boot are not part of the first stable
   installer; ext4 root is the supported filesystem.
 - Private GitHub release updates need a token, `gh auth login`, or a custom
-  `manifest_url`; the rolling `main-latest` channel is for KOVA-layer updates.
+  `manifest_url`; public checks work unauthenticated and `kova report` shows
+  `TOKEN : optional (unauthenticated)` when unset. The rolling `main-latest`
+  channel is for KOVA-layer updates.

@@ -9,12 +9,13 @@ set -euo pipefail
 SCAN_OUTPUT=$(/usr/local/bin/kova-scan env 2>/dev/null || true)
 
 # Parse scan output for VM detection
-if echo "$SCAN_OUTPUT" | grep -q "KOVA_SCAN_VM=1"; then
+if printf '%s\n' "$SCAN_OUTPUT" | grep -Eq '^KOVA_SCAN_VM=(1|true)$'; then
     echo "[kova-scan] VM environment detected (VirtualBox/QEMU/KVM)"
-    # Auto-enable safe software rendering defaults for VMs
+    # Auto-enable safe software rendering and eco defaults for VMs.
     export LIBGL_ALWAYS_SOFTWARE=1
     export WLR_RENDERER_ALLOW_SOFTWARE=1
     export WLR_NO_HARDWARE_CURSORS=1
+    export KOVA_SCAN_VM=1
     export KOVA_ECO_MODE=1
     echo "[kova-scan] Software rendering enabled for VM compatibility"
 fi

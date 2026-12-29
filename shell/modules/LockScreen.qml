@@ -11,27 +11,59 @@ WlSessionLock {
     id: sessionLock
     locked: KovaState.locked
 
+    property string pendingResponse: ""
     property PamContext pam: PamContext {
         id: pam
-        config: "login"
+        config: "quickshell"
 
         onCompleted: result => {
+            sessionLock.pendingResponse = ""
             if (result === PamResult.Success) {
                 passField.text = ""
                 lockSurface.errorMsg = ""
                 KovaState.locked = false
             } else {
                 passField.text = ""
-                lockSurface.errorMsg = "AUTHENTICATION FAILED"
+                lockSurface.errorMsg = result === PamResult.MaxTries
+                                     ? "TOO MANY ATTEMPTS" : "AUTHENTICATION FAILED"
                 shakeAnim.restart()
-                pam.start()
+                if (sessionLock.locked)
+                    pam.start()
             }
         }
 
         onError: error => {
+            sessionLock.pendingResponse = ""
             passField.text = ""
             lockSurface.errorMsg = "AUTH ERROR"
             shakeAnim.restart()
+        }
+
+        onResponseRequiredChanged: {
+            if (pam.responseRequired && sessionLock.pendingResponse.length > 0) {
+                const response = sessionLock.pendingResponse
+                sessionLock.pendingResponse = ""
+                pam.respond(response)
+            }
+        }
+    }
+
+    onLockedChanged: {
+        if (locked) {
+            passField.text = ""
+            lockSurface.errorMsg = ""
+            pendingResponse = ""
+            Qt.callLater(function() {
+                if (!sessionLock.locked)
+                    return
+                passField.focusEditor()
+                if (!pam.active)
+                    pam.start()
+            })
+        } else {
+            pendingResponse = ""
+            if (pam.active)
+                pam.abort()
         }
     }
 
@@ -182,12 +214,26 @@ WlSessionLock {
                                 Layout.maximumWidth: 300
                                 Layout.alignment: Qt.AlignHCenter
                                 password: true
-                                placeholderText: pam.active ? "VERIFYING..." : "ENTER PASSWORD"
+                                placeholderText: (pam.active && !pam.responseRequired)
+                                                 ? "VERIFYING..." : "ENTER PASSWORD"
                                 invalid: lockSurface.errorMsg !== ""
                                 onEdited: if (lockSurface.errorMsg !== "") lockSurface.errorMsg = ""
                                 onAccepted: {
-                                    if (!pam.active && passField.text.length > 0)
-                                        pam.respond(passField.text)
+                                    if (passField.text.length === 0)
+                                        return
+                                    lockSurface.errorMsg = ""
+                                    if (!pam.active) {
+                                        sessionLock.pendingResponse = passField.text
+                                        passField.text = ""
+                                        pam.start()
+                                    } else if (pam.responseRequired) {
+                                        const response = passField.text
+                                        passField.text = ""
+                                        pam.respond(response)
+                                    } else {
+                                        sessionLock.pendingResponse = passField.text
+                                        passField.text = ""
+                                    }
                                 }
                             }
 
@@ -220,8 +266,11 @@ WlSessionLock {
         }
 
         Component.onCompleted: {
-            passField.focusEditor()
-            pam.start()
+            if (KovaState.locked) {
+                passField.focusEditor()
+                if (!pam.active)
+                    pam.start()
+            }
         }
     }
 }

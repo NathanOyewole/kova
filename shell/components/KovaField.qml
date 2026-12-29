@@ -17,6 +17,8 @@ Rectangle {
     signal escapePressed()
     signal upPressed()
     signal downPressed()
+    signal pageUpPressed()
+    signal pageDownPressed()
 
     readonly property bool hovered: fieldHover.hovered
     readonly property bool focused: editor.activeFocus
@@ -84,6 +86,12 @@ Rectangle {
                 event.accepted = true
             } else if (event.key === Qt.Key_Down) {
                 root.downPressed()
+                event.accepted = true
+            } else if (event.key === Qt.Key_PageUp) {
+                root.pageUpPressed()
+                event.accepted = true
+            } else if (event.key === Qt.Key_PageDown) {
+                root.pageDownPressed()
                 event.accepted = true
             }
         }

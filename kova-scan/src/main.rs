@@ -2,44 +2,42 @@ use std::env;
 use std::fs;
 
 fn detect_vm() -> bool {
-    // Check /proc/1/environ for virtualization hints
-    // Check DMI/SMBIOS tables
-    // Check /sys/class/dmi/id/
-    let mut is_vm = false;
-    
-    // Check for common VM indicators
+    // Check /proc/1/environ for virtualization hints.
     if let Ok(content) = fs::read_to_string("/proc/1/environ") {
-        for line in content.lines() {
-            if let Some((_key, value)) = line.split_once('=') {
-                let val = value.to_lowercase();
-                // Check for VMware, VirtualBox, QEMU, KVM indicators
-                if val.contains("vmware") || val.contains("virtualbox") || 
-                   val.contains("qemu") || val.contains("kvm") {
-                    is_vm = true;
-                    break;
-                }
+        let value = content.to_lowercase();
+        if value.contains("vmware") || value.contains("virtualbox")
+            || value.contains("qemu") || value.contains("kvm")
+        {
+            return true;
+        }
+    }
+
+    // Check DMI/SMBIOS tables. Different hypervisors populate different IDs.
+    for path in [
+        "/sys/class/dmi/id/product_name",
+        "/sys/class/dmi/id/sys_vendor",
+        "/sys/class/dmi/id/board_vendor",
+        "/sys/class/dmi/id/vendor",
+    ] {
+        if let Ok(dmi) = fs::read_to_string(path) {
+            let dmi_lower = dmi.to_lowercase();
+            if dmi_lower.contains("virtual")
+                || dmi_lower.contains("vmware")
+                || dmi_lower.contains("virtualbox")
+                || dmi_lower.contains("innotek")
+                || dmi_lower.contains("qemu")
+                || dmi_lower.contains("kvm")
+                || dmi_lower.contains("bochs")
+                || dmi_lower.contains("xen")
+                || dmi_lower.contains("parallels")
+                || dmi_lower.contains("hyper-v")
+            {
+                return true;
             }
         }
     }
-    
-    // Check DMI tables
-    if !is_vm {
-        if let Ok(dmi) = fs::read_to_string("/sys/class/dmi/id/board_vendor") {
-            let dmi_lower = dmi.to_lowercase();
-            if dmi_lower.contains("virtual") || dmi_lower.contains("vmware") || 
-               dmi_lower.contains("virtualbox") { is_vm = true }
-        }
-    }
-    
-    if !is_vm {
-        if let Ok(vendor) = fs::read_to_string("/sys/class/dmi/id/vendor") {
-            let v_lower = vendor.to_lowercase();
-            if v_lower.contains("virtual") || v_lower.contains("vmware") || 
-               v_lower.contains("virtualbox") { is_vm = true }
-        }
-    }
-    
-    is_vm
+
+    false
 }
 
 fn detect_gpu() -> String {
@@ -97,7 +95,7 @@ fn main() {
     match output_format {
         "env" => {
             // Output environment variables for session startup
-            println!("KOVA_SCAN_VM={}", is_vm);
+            println!("KOVA_SCAN_VM={}", if is_vm { 1 } else { 0 });
             println!("KOVA_SCAN_GPU={}", gpu);
             println!("KOVA_SCAN_RAM_MB={}", ram_mb);
             
@@ -113,8 +111,12 @@ fn main() {
         "json" => {
             // Output JSON format for programmatic use
             let gpu_clean = gpu.lines().next().unwrap_or("").to_string();
-            println!("{{\"vm\": {}, \"gpu\": \"{}\", \"ram_mb\": {}}}", 
-                is_vm, gpu_clean, ram_mb);
+            println!(
+                "{{\"vm\": {}, \"gpu\": \"{}\", \"ram_mb\": {}}}",
+                if is_vm { "true" } else { "false" },
+                gpu_clean,
+                ram_mb
+            );
         },
         _ => {
         }

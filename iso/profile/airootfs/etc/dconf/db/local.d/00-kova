@@ -1,0 +1,6 @@
+[org/gnome/desktop/interface]
+gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'
+color-scheme='prefer-dark'
+cursor-theme='Adwaita'
+font-name='Inter 10'
