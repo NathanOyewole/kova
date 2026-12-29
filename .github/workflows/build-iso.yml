@@ -43,7 +43,7 @@ jobs:
             fi
             # Extract stage suffix for ISO naming
             ISO_TAG_SUFFIX="${TAG#v}"
-            # Remove any non-stage suffixes (keep only test/alpha/beta/rc)
+            # Keep only the stage part (test/alpha/beta/rc)
             case "$ISO_TAG_SUFFIX" in
               *-test) ISO_TAG_SUFFIX="-test" ;;
               *-alpha) ISO_TAG_SUFFIX="-alpha" ;;
@@ -51,7 +51,7 @@ jobs:
               *-rc) ISO_TAG_SUFFIX="-rc" ;;
               *) ISO_TAG_SUFFIX="" ;;
             esac
-            # Extract just the version number part (remove v and -stage suffix)
+            # Use the full version from VERSION file
             ISO_VERSION="$VERSION"
             echo "KOVA_VERSION=$ISO_VERSION" >> "$GITHUB_ENV"
             echo "KOVA_TAG_SUFFIX=$ISO_TAG_SUFFIX" >> "$GITHUB_ENV"
@@ -89,7 +89,7 @@ jobs:
       - name: Build KOVA ISO
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} bash -c '
             set -euo pipefail
             cd "$1"
             chmod +x scripts/*.sh
@@ -99,7 +99,7 @@ jobs:
       - name: Build KOVA platform update bundle
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} bash -c '
             set -euo pipefail
             cd "$1"
             ISO_PATH="$(ls iso/out/*.iso | head -n 1)"
