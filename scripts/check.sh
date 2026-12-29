@@ -615,6 +615,10 @@ grep -Fq 'publish_dir: ./site' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must publish the GitHub Pages site directory"
 grep -Fq 'scripts/build-repo.sh' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must build the pacman repository"
+grep -Fq 'cargo build --release --manifest-path kova-config-validator/Cargo.toml' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must prebuild kova-config-validator before makepkg"
+grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must prebuild kova-scan before makepkg"
 grep -Fq -- '-(test|alpha|beta|rc)(\.[0-9]+)?' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must accept v0.x.y-stage.N tags"
 grep -Fq 'ISO_TAG_SUFFIX="${TAG#v$VERSION}"' .github/workflows/build-iso.yml \
