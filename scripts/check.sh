@@ -11,6 +11,13 @@ trap 'rm -rf "$TMP"' EXIT
 
 pass() { printf '\033[1;32m[OK]\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*" >&2; exit 1; }
+# Use process substitution with early-exit greps so `set -o pipefail` does not
+# turn a SIGPIPE on the producer into a spurious check failure.
+array_contains_exact() {
+    local needle="$1"
+    shift
+    grep -Fxq -- "$needle" <(printf '%s\n' "$@")
+}
 
 echo "[KOVA] Checking shell syntax..."
 while IFS= read -r -d '' script; do
@@ -44,16 +51,16 @@ if [ "$LIVE_ONLY" != "$EXPECTED_LIVE_ONLY" ]; then
     fail "unexpected live-only packages (installer removes a fixed set): $LIVE_ONLY"
 fi
 for pkg in linux hyprland niri quickshell kitty sddm grub mkinitcpio \
-    rsync plymouth memtest86+; do
-    printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq "$pkg" \
+    rsync plymouth memtest86+ openssh; do
+    array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
         || fail "required live package missing: $pkg"
 done
-for pkg in plymouth memtest86+ kova-system; do
-    printf '%s\n' "${INSTALLED_PKGS[@]}" | grep -Fxq "$pkg" \
+for pkg in plymouth memtest86+ kova-system openssh; do
+    array_contains_exact "$pkg" "${INSTALLED_PKGS[@]}" \
         || fail "required installed package missing: $pkg"
 done
 for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
-    if grep -vE '^[[:space:]]*(#|$)' "$manifest" | grep -Fxq firefox; then
+    if grep -Fxq firefox <(grep -vE '^[[:space:]]*(#|$)' "$manifest"); then
         fail "firefox must not ship in the slim image: $manifest"
     fi
 done
@@ -62,15 +69,15 @@ for pkg in \
     linux-firmware-broadcom linux-firmware-mediatek linux-firmware-amdgpu \
     linux-firmware-radeon linux-firmware-amd sof-firmware \
     intel-ucode amd-ucode networkmanager wpa_supplicant bluez bluez-utils; do
-    printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq "$pkg" \
+    array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
         || fail "hardware support package missing from live manifest: $pkg"
-    printf '%s\n' "${INSTALLED_PKGS[@]}" | grep -Fxq "$pkg" \
+    array_contains_exact "$pkg" "${INSTALLED_PKGS[@]}" \
         || fail "hardware support package missing from installed manifest: $pkg"
 done
 if grep -q 'firefox.desktop' iso/profile/airootfs/etc/xdg/mimeapps.list; then
     fail "mimeapps.list must not reference removed firefox.desktop"
 fi
-printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxq kova-system \
+array_contains_exact kova-system "${LIVE_PKGS[@]}" \
     || fail "required live package missing: kova-system"
 grep -Fq 'INSTALL_MODE="${KOVA_INSTALL_MODE:-local}"' scripts/kova-install.sh \
     || fail "installer default mode must be the offline local clone"
@@ -105,6 +112,28 @@ if ! (
 ); then
     fail "installer locale matching must tolerate whitespace, case, and trailing spaces in locale.gen"
 fi
+grep -Fq 'GROUPS="wheel"' scripts/kova-install.sh \
+    || fail "installer must add the new user to the wheel group"
+grep -Fq 'id -nG "$USERNAME" | tr' scripts/kova-install.sh \
+    || fail "installer must verify the new user's wheel membership"
+grep -Fq 'printf '"'"'%%wheel ALL=(ALL:ALL) ALL\n'"'"' > /mnt/etc/sudoers.d/10-wheel' \
+    scripts/kova-install.sh \
+    || fail "installer must write the wheel sudoers drop-in"
+grep -Fq 'chmod 0440 /mnt/etc/sudoers.d/10-wheel' scripts/kova-install.sh \
+    || fail "installer must set sudoers drop-in mode 0440"
+grep -Fq 'passwd -l root' scripts/kova-install.sh \
+    || fail "installer must keep the root account locked"
+grep -Fq 'mkinitcpio_hook="/mnt/usr/share/libalpm/hooks/90-mkinitcpio-install.hook"' \
+    scripts/kova-install.sh \
+    || fail "installer must isolate the mkinitcpio post-remove hook during live-only package removal"
+grep -Fq 'mv -f "$mkinitcpio_hook" "$mkinitcpio_hook_backup"' scripts/kova-install.sh \
+    || fail "installer must disable the mkinitcpio hook only for the removal transaction"
+grep -Fq 'mv -f "$mkinitcpio_hook_backup" "$mkinitcpio_hook" || remove_rc=1' \
+    scripts/kova-install.sh \
+    || fail "installer must restore the mkinitcpio hook after package removal"
+grep -Fq 'arch-chroot /mnt pacman -Rns --noconfirm "${remove_pkgs[@]}"' \
+    scripts/kova-install.sh \
+    || fail "installer must still fail on genuine live-only package removal errors"
 if command -v pacman >/dev/null 2>&1 \
     && compgen -G '/var/lib/pacman/sync/*.db' >/dev/null; then
     mkdir -p "$TMP/pacdb/local"
@@ -293,8 +322,9 @@ grep -Fq 'quiet splash' iso/profile/syslinux/archiso_sys-linux.cfg \
     || fail "Syslinux live entry must pass quiet splash"
 grep -Fq 'quiet splash' iso/profile/efiboot/loader/entries/01-archiso-linux.conf \
     || fail "systemd-boot live entry must pass quiet splash"
-if awk '/^LABEL archspeech/{found=1} found && /^APPEND/{print; exit}' \
-    iso/profile/syslinux/archiso_sys-linux.cfg | grep -qE '(^|[[:space:]])(quiet|splash)([[:space:]]|$)'; then
+if grep -qE '(^|[[:space:]])(quiet|splash)([[:space:]]|$)' \
+    <(awk '/^LABEL archspeech/{found=1} found && /^APPEND/{print; exit}' \
+        iso/profile/syslinux/archiso_sys-linux.cfg); then
     fail "Syslinux accessibility entry must not enable the graphical splash"
 fi
 grep -Fq 'HOOKS=(base udev plymouth microcode' iso/profile/airootfs/etc/mkinitcpio.conf.d/archiso.conf \
@@ -399,6 +429,107 @@ for unit in plymouth-quit.service plymouth-quit-wait.service; do
 done
 pass "boot configuration"
 
+echo "[KOVA] Checking Hyprland Lua configuration and launcher..."
+[ -f compositor/hyprland.lua ] || fail "missing compositor/hyprland.lua"
+if [ -e compositor/hyprland.conf ]; then
+    fail "legacy compositor/hyprland.conf must be removed"
+fi
+if command -v luac >/dev/null 2>&1; then
+    luac -p compositor/hyprland.lua \
+        || fail "compositor/hyprland.lua failed Lua syntax validation"
+else
+    echo "  (skipped luac -p: luac not installed)"
+fi
+if command -v Hyprland >/dev/null 2>&1; then
+    if ! Hyprland --verify-config -c compositor/hyprland.lua \
+        >"$TMP/hyprland-verify.log" 2>&1 \
+        || ! grep -Fq 'config ok' "$TMP/hyprland-verify.log"; then
+        cat "$TMP/hyprland-verify.log" >&2
+        fail "compositor/hyprland.lua failed Hyprland config verification"
+    fi
+else
+    echo "  (skipped Hyprland --verify-config: Hyprland not installed)"
+fi
+for needle in \
+    'hl.monitor({' \
+    'hl.on("hyprland.start"' \
+    'hl.config({' \
+    'hl.curve("kovaEase"' \
+    'points = { {0.2, 0.0}, {0.0, 1.0} }' \
+    'hl.animation({ leaf = "windows"' \
+    'hl.bind(' \
+    'hl.dsp.window.fullscreen({ mode = "fullscreen" })' \
+    '#A3E635' \
+    '#27272A' \
+    'rounding = 12' \
+    'size = 8' \
+    'passes = 3' \
+    'disable_hyprland_logo = true' \
+    'force_default_wallpaper = 0' \
+    'disable_xdg_env_checks = true' \
+    'qs -p /usr/share/kova/shell' \
+    'kitty -c /usr/share/kova/compositor/kitty.conf' \
+    'cliphist' \
+    'fuzzel' \
+    'kova-screenshot' \
+    'XF86AudioRaiseVolume' \
+    'XF86MonBrightnessUp' \
+    'for i = 1, 5 do'; do
+    grep -Fq "$needle" compositor/hyprland.lua \
+        || fail "compositor/hyprland.lua missing required config: $needle"
+done
+if grep -Fq 'mode = "toggle"' compositor/hyprland.lua; then
+    fail "hyprland.lua must not use invalid fullscreen mode toggle"
+fi
+grep -Fq 'hyprland.lua' scripts/kova-session.sh \
+    || fail "kova-session must resolve hyprland.lua"
+grep -Fq 'exec /usr/bin/start-hyprland -- -c "$hyprland_config"' scripts/kova-session.sh \
+    || fail "kova-session must launch Hyprland through /usr/bin/start-hyprland"
+grep -Fq 'exec /usr/local/bin/start-hyprland -- -c "$hyprland_config"' scripts/kova-session.sh \
+    || fail "kova-session VM path must use the KOVA start-hyprland wrapper"
+grep -Fq 'CONFIG_FILE="/usr/share/kova/compositor/hyprland.lua"' scripts/start-hyprland \
+    || fail "start-hyprland must default to hyprland.lua"
+grep -Fq 'exec /usr/bin/start-hyprland -- -c "$CONFIG_FILE"' scripts/start-hyprland \
+    || fail "start-hyprland must delegate to /usr/bin/start-hyprland"
+if grep -Eq 'Hyprland[[:space:]]+-c' scripts/kova-session.sh scripts/start-hyprland; then
+    fail "Hyprland must be launched through /usr/bin/start-hyprland, not Hyprland -c"
+fi
+if grep -Fq 'exec Hyprland' scripts/start-hyprland; then
+    fail "start-hyprland must not exec Hyprland directly"
+fi
+grep -Fq 'compositor/hyprland.lua' scripts/build-iso.sh \
+    || fail "build-iso must stage hyprland.lua"
+grep -Fq 'compositor/hyprland.lua' scripts/build-update.sh \
+    || fail "build-update must stage hyprland.lua"
+grep -Fq 'install -Dm755 "$REPO_DIR/scripts/start-hyprland" "$ROOT/usr/local/bin/start-hyprland"' \
+    scripts/build-update.sh \
+    || fail "build-update must stage the start-hyprland wrapper"
+grep -Fq "'etc/skel/.config/hypr/hyprland.lua'" packaging/PKGBUILD \
+    || fail "PKGBUILD must install hyprland.lua as a backup file"
+grep -Fq 'usr/share/kova/compositor/hyprland.lua' scripts/kova-postinstall.sh \
+    || fail "postinstall must require hyprland.lua"
+grep -Fq 'usr/local/bin/start-hyprland' scripts/kova-postinstall.sh \
+    || fail "postinstall must copy/require start-hyprland"
+if git grep -nI 'hyprland\.conf' -- . ':!scripts/check.sh' >"$TMP/stale-hyprland.log" 2>/dev/null; then
+    cat "$TMP/stale-hyprland.log" >&2
+    fail "stale hyprland.conf references remain"
+fi
+pass "Hyprland Lua configuration and launcher"
+
+echo "[KOVA] Checking OpenSSH is installed but disabled by default..."
+for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
+    grep -Fxq openssh <(grep -vE '^[[:space:]]*(#|$)' "$manifest") \
+        || fail "openssh missing from package manifest: $manifest"
+done
+if grep -Fq 'sshd' <(sed -n '/^say "Enabling system services\.\.\."/,/^done$/p' scripts/kova-postinstall.sh); then
+    fail "sshd.service must not be enabled on installed targets"
+fi
+grep -Fq 'for svc in sshd.service sshd.socket; do' scripts/kova-postinstall.sh \
+    || fail "postinstall must explicitly disable sshd on installed targets"
+grep -Fq 'systemctl disable "$svc"' scripts/kova-postinstall.sh \
+    || fail "postinstall must disable sshd service/socket units"
+pass "OpenSSH defaults"
+
 if command -v zsh >/dev/null 2>&1; then
     while IFS= read -r -d '' profile; do
         zsh -n "$profile"
@@ -419,7 +550,7 @@ g++ -O2 -std=c++17 -Wall -Wextra -DKOVA_VERSION="\"$VERSION\"" \
     core/kova.cpp -o "$TMP/kova"
 g++ -O2 -std=c++17 -Wall -Wextra -DKOVA_VERSION="\"$VERSION\"" \
     core/telemetry.cpp -o "$TMP/kova-telemetry"
-"$TMP/kova" --version | grep -q "$VERSION" || fail "kova --version mismatch"
+grep -q "$VERSION" <("$TMP/kova" --version) || fail "kova --version mismatch"
 pass "C++ compile and CLI version"
 
 echo "[KOVA] Checking QML syntax..."
@@ -516,6 +647,12 @@ test -f "$TMP/root/usr/share/kova/shell/shell.qml" \
     || fail "bundled shell missing"
 test -x "$TMP/root/usr/local/bin/kova-session" \
     || fail "bundled kova-session missing"
+test -x "$TMP/root/usr/local/bin/start-hyprland" \
+    || fail "bundled start-hyprland missing"
+test -f "$TMP/root/etc/skel/.config/hypr/hyprland.lua" \
+    || fail "bundled hyprland.lua skel config missing"
+test -f "$TMP/root/usr/share/kova/compositor/hyprland.lua" \
+    || fail "bundled hyprland.lua compositor config missing"
 test -x "$TMP/root/usr/local/bin/kova-install" \
     || fail "bundled kova-install missing"
 test -x "$TMP/root/usr/local/bin/kova-install-helium" \
@@ -698,12 +835,14 @@ if command -v makepkg >/dev/null 2>&1 \
     for needed in \
         usr/local/bin/kova \
         usr/local/bin/kova-session \
+        usr/local/bin/start-hyprland \
         usr/local/bin/kova-postinstall \
         usr/libexec/kova/kova-telemetry \
         usr/libexec/kova/kova-system-sync \
         etc/pacman.d/kova-repo.conf \
         etc/systemd/system/kova-radio-init.service \
         usr/share/kova/shell/shell.qml \
+        usr/share/kova/compositor/hyprland.lua \
         usr/share/kova/version \
         usr/share/kova/branding/tokens/colors.json \
         usr/share/kova/branding/boot/plymouth/kova/kova.script \
@@ -712,7 +851,7 @@ if command -v makepkg >/dev/null 2>&1 \
         usr/share/icons/hicolor/scalable/apps/kova.svg \
         usr/share/wayland-sessions/kova-hyprland.desktop \
         usr/share/wayland-sessions/kova-niri.desktop; do
-        printf '%s\n' "${PKG_FILES[@]}" | grep -Fxq "$needed" \
+        array_contains_exact "$needed" "${PKG_FILES[@]}" \
             || fail "kova-system package missing: $needed"
     done
     grep -Fq "backup=(" packaging/PKGBUILD \
@@ -726,7 +865,7 @@ if command -v makepkg >/dev/null 2>&1 \
         etc/plymouth/plymouthd.conf \
         etc/xdg/mimeapps.list \
         etc/skel/.zprofile; do
-        if printf '%s\n' "${PKG_FILES[@]}" | grep -Fxq "$forbidden"; then
+        if array_contains_exact "$forbidden" "${PKG_FILES[@]}"; then
             fail "kova-system must not own conflict-prone path: $forbidden"
         fi
     done
@@ -761,8 +900,8 @@ pass "shell IPC path"
 
 echo "[KOVA] Checking config schemas with kova-config-validator..."
 if [ -f "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" ]; then
-    "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" --config "$REPO_DIR/compositor/hyprland.conf" --schema hyprland \
-        || fail "hyprland.conf failed schema validation"
+    "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" --config "$REPO_DIR/compositor/hyprland.lua" --schema hyprland \
+        || fail "hyprland.lua failed schema validation"
     "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" --config "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" --schema zsh \
         || fail ".zshrc failed schema validation"
     pass "config schema validation"

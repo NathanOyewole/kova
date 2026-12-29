@@ -255,7 +255,27 @@ install_local_root() {
         fi
     done
     if [ "${#remove_pkgs[@]}" -gt 0 ]; then
+        # Removing mkinitcpio-archiso triggers 90-mkinitcpio-install.hook,
+        # which would run `mkinitcpio -P` before the target kernel is copied
+        # to /boot. The installer builds the initramfs later with the final
+        # Plymouth configuration, so disable only this hook for the pinned
+        # live-only removal transaction and restore it immediately afterwards.
+        local mkinitcpio_hook="/mnt/usr/share/libalpm/hooks/90-mkinitcpio-install.hook"
+        local mkinitcpio_hook_backup="${mkinitcpio_hook}.kova-disabled"
+        local remove_rc=0
+        # Restore a backup left by an interrupted previous run first.
+        if [ -e "$mkinitcpio_hook_backup" ] || [ -L "$mkinitcpio_hook_backup" ]; then
+            mv -f "$mkinitcpio_hook_backup" "$mkinitcpio_hook"
+        fi
+        if [ -e "$mkinitcpio_hook" ] || [ -L "$mkinitcpio_hook" ]; then
+            mv -f "$mkinitcpio_hook" "$mkinitcpio_hook_backup"
+        fi
         arch-chroot /mnt pacman -Rns --noconfirm "${remove_pkgs[@]}" >/dev/null \
+            || remove_rc=$?
+        if [ -e "$mkinitcpio_hook_backup" ] || [ -L "$mkinitcpio_hook_backup" ]; then
+            mv -f "$mkinitcpio_hook_backup" "$mkinitcpio_hook" || remove_rc=1
+        fi
+        [ "$remove_rc" -eq 0 ] \
             || die "could not remove live-only packages: ${remove_pkgs[*]}"
         for pkg in "${remove_pkgs[@]}"; do
             unset "TARGET_HAS[$pkg]"
@@ -404,10 +424,26 @@ for g in video audio input seat render storage bluetooth; do
     fi
 done
 arch-chroot /mnt useradd -m -G "$GROUPS" -s /bin/zsh "$USERNAME"
+if ! arch-chroot /mnt id -nG "$USERNAME" | tr ' ' '\n' | grep -Fxq wheel; then
+    arch-chroot /mnt usermod -aG wheel "$USERNAME" \
+        || die "could not add $USERNAME to the wheel group"
+fi
 arch-chroot /mnt passwd "$USERNAME"
 arch-chroot /mnt runuser -u "$USERNAME" -- xdg-user-dirs-update \
     >/dev/null 2>&1 || warn "xdg-user-dirs-update skipped"
 
+# Grant wheel sudo through a drop-in; root remains locked.
+install -d -m 0755 /mnt/etc/sudoers.d
+printf '%%wheel ALL=(ALL:ALL) ALL\n' > /mnt/etc/sudoers.d/10-wheel
+chown root:root /mnt/etc/sudoers.d/10-wheel
+chmod 0440 /mnt/etc/sudoers.d/10-wheel
+if ! grep -qE '^[[:space:]]*@includedir[[:space:]]+/etc/sudoers\.d' /mnt/etc/sudoers; then
+    printf '\n@includedir /etc/sudoers.d\n' >> /mnt/etc/sudoers
+fi
+if [ -x /mnt/usr/bin/visudo ]; then
+    arch-chroot /mnt visudo -cf /etc/sudoers >/dev/null \
+        || die "generated sudoers configuration failed validation"
+fi
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /mnt/etc/sudoers
 
 say "Installing the bootloader..."

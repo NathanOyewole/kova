@@ -93,7 +93,7 @@ if [ -f "$REPO_DIR/THIRD_PARTY_NOTICES.md" ]; then
     cp "$REPO_DIR/THIRD_PARTY_NOTICES.md" "$AIROOT/usr/share/kova/"
 fi
 
-cp "$REPO_DIR/compositor/hyprland.conf" "$AIROOT/etc/skel/.config/hypr/hyprland.conf"
+cp "$REPO_DIR/compositor/hyprland.lua" "$AIROOT/etc/skel/.config/hypr/hyprland.lua"
 cp "$REPO_DIR/compositor/niri.kdl" "$AIROOT/etc/skel/.config/niri/config.kdl"
 cp "$REPO_DIR/compositor/kitty.conf" "$AIROOT/etc/skel/.config/kitty/kitty.conf"
 

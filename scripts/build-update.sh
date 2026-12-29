@@ -65,6 +65,7 @@ if [ -f "$REPO_DIR/THIRD_PARTY_NOTICES.md" ]; then
 fi
 
 install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$ROOT/usr/local/bin/kova-session"
+install -Dm755 "$REPO_DIR/scripts/start-hyprland" "$ROOT/usr/local/bin/start-hyprland"
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$ROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$ROOT/usr/local/bin/kova-install"
 install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$ROOT/usr/local/bin/kova-screenshot"
@@ -82,7 +83,7 @@ mkdir -p "$ROOT/etc/systemd/system/multi-user.target.wants"
 ln -sf ../kova-radio-init.service \
     "$ROOT/etc/systemd/system/multi-user.target.wants/kova-radio-init.service"
 
-cp "$REPO_DIR/compositor/hyprland.conf" "$ROOT/etc/skel/.config/hypr/hyprland.conf"
+cp "$REPO_DIR/compositor/hyprland.lua" "$ROOT/etc/skel/.config/hypr/hyprland.lua"
 cp "$REPO_DIR/compositor/niri.kdl" "$ROOT/etc/skel/.config/niri/config.kdl"
 cp "$REPO_DIR/compositor/kitty.conf" "$ROOT/etc/skel/.config/kitty/kitty.conf"
 

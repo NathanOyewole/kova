@@ -52,6 +52,74 @@ fn validate_hyprland(content: &str) -> Result<(), String> {
     if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
 }
 
+fn validate_hyprland_lua(content: &str) -> Result<(), String> {
+    let mut errors = Vec::new();
+    let mut brace_depth: i32 = 0;
+    let mut paren_depth: i32 = 0;
+    let mut bracket_depth: i32 = 0;
+    let mut in_string: Option<char> = None;
+    let mut escaped = false;
+
+    for (idx, line) in content.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("--") {
+            continue;
+        }
+        if trimmed.contains("hl.dsp.window.fullscreen") && trimmed.contains("mode = \"toggle\"") {
+            errors.push(format!("invalid fullscreen mode \"toggle\" on line {}", idx + 1));
+        }
+        let mut chars = line.chars().peekable();
+        let mut in_line_comment = false;
+        while let Some(ch) = chars.next() {
+            if in_line_comment {
+                break;
+            }
+            if let Some(quote) = in_string {
+                if escaped {
+                    escaped = false;
+                } else if ch == '\\' {
+                    escaped = true;
+                } else if ch == quote {
+                    in_string = None;
+                }
+                continue;
+            }
+            match ch {
+                '-' if chars.peek() == Some(&'-') => {
+                    in_line_comment = true;
+                }
+                '"' | '\'' => in_string = Some(ch),
+                '{' => brace_depth += 1,
+                '}' => brace_depth -= 1,
+                '(' => paren_depth += 1,
+                ')' => paren_depth -= 1,
+                '[' => bracket_depth += 1,
+                ']' => bracket_depth -= 1,
+                _ => {}
+            }
+        }
+    }
+    if brace_depth != 0 {
+        errors.push(format!("unbalanced braces in hyprland.lua (depth {})", brace_depth));
+    }
+    if paren_depth != 0 {
+        errors.push(format!("unbalanced parentheses in hyprland.lua (depth {})", paren_depth));
+    }
+    if bracket_depth != 0 {
+        errors.push(format!("unbalanced brackets in hyprland.lua (depth {})", bracket_depth));
+    }
+    if !content.contains("hl.monitor(") {
+        errors.push("missing hl.monitor(...) definition".to_string());
+    }
+    if !content.contains("hl.config(") {
+        errors.push("missing hl.config(...) block".to_string());
+    }
+    if !content.contains("hl.bind(") {
+        errors.push("missing hl.bind(...) keybinds".to_string());
+    }
+    if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
+}
+
 fn validate_zsh_prompt(content: &str) -> Result<(), String> {
     let mut errors = Vec::new();
     if content.contains("PROMPT=") && (content.contains("$(command -v git") || content.contains("$(git ")) && !content.contains("git_branch()") {
@@ -101,6 +169,7 @@ fn main() {
         Err(e) => { eprintln!("Error: {}", e); exit(1) }
     };
     let result = match cli.schema.as_str() {
+        "hyprland" if cli.config.ends_with(".lua") => validate_hyprland_lua(&config),
         "hyprland" => validate_hyprland(&config),
         "zsh" => validate_zsh_prompt(&config),
         "kova" => validate_kova(&config),

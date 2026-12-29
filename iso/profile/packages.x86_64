@@ -31,6 +31,7 @@ curl
 zsh
 networkmanager
 wpa_supplicant
+openssh
 bluez
 bluez-utils
 iptables

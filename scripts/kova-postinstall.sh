@@ -39,6 +39,7 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/libexec/kova"
     copy_item "usr/local/bin/kova"
     copy_item "usr/local/bin/kova-session"
+    copy_item "usr/local/bin/start-hyprland"
     copy_item "usr/local/bin/kova-install"
     copy_item "usr/local/bin/kova-postinstall"
     copy_item "usr/local/bin/kova-screenshot"
@@ -163,10 +164,11 @@ fi
 # Make sure the installer delivered every file the desktop session needs.
 for required in \
     usr/share/kova/shell/shell.qml \
-    usr/share/kova/compositor/hyprland.conf \
+    usr/share/kova/compositor/hyprland.lua \
     usr/share/kova/compositor/niri.kdl \
     usr/local/bin/kova \
     usr/local/bin/kova-session \
+    usr/local/bin/start-hyprland \
     usr/local/bin/kova-screenshot \
     usr/local/bin/kova-install-helium \
     usr/libexec/kova/kova-telemetry \
@@ -254,6 +256,18 @@ for svc in NetworkManager.service bluetooth.service kova-radio-init.service \
            paccache.timer fstrim.timer systemd-timesyncd.service \
            systemd-resolved.service sddm.service; do
     enable_service "$svc"
+done
+
+# OpenSSH is installed for on-demand use, but sshd must remain disabled on
+# installed targets. Never add sshd.service to the enable list above.
+for svc in sshd.service sshd.socket; do
+    if [ "$TARGET" = "/" ]; then
+        systemctl disable "$svc" >/dev/null 2>&1 || true
+    else
+        arch-chroot "$TARGET" systemctl disable "$svc" >/dev/null 2>&1 || true
+        rm -f "$TARGET/etc/systemd/system/multi-user.target.wants/$svc" \
+              "$TARGET/etc/systemd/system/sockets.target.wants/$svc"
+    fi
 done
 
 # Keep resolv.conf pointing at systemd-resolved (used by NetworkManager).

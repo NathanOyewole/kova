@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# start-hyprland — wrapper script for Hyprland/Niri in VMs
-# Handles software rendering env vars and compositor startup with proper error reporting.
-# Integrates kova-scan for automatic VM/hardware detection.
+# start-hyprland — KOVA wrapper around Hyprland's official launcher.
+# Adds kova-scan VM detection and software-rendering defaults before delegating
+# to /usr/bin/start-hyprland so Hyprland's watchdog wrapper is always used.
 
 set -euo pipefail
 
@@ -23,8 +23,41 @@ fi
 export WLR_RENDERER_ALLOW_SOFTWARE=1
 export WLR_NO_HARDWARE_CURSORS=1
 
-# Use the config file passed as argument (or default)
-CONFIG_FILE="${1:-/usr/share/kova/compositor/hyprland.conf}"
+# Accept `-- -c FILE`, `-c FILE`, or a positional config path.
+CONFIG_FILE="/usr/share/kova/compositor/hyprland.lua"
+if [ "${1:-}" = "--" ]; then
+    shift
+fi
+case "${1:-}" in
+    -c|--config)
+        [ "$#" -ge 2 ] || {
+            printf 'start-hyprland: %s requires a config path\n' "$1" >&2
+            exit 2
+        }
+        CONFIG_FILE="$2"
+        shift 2
+        ;;
+    "")
+        ;;
+    -*)
+        printf 'start-hyprland: unsupported option: %s\n' "$1" >&2
+        exit 2
+        ;;
+    *)
+        CONFIG_FILE="$1"
+        shift
+        ;;
+esac
+if [ "$#" -gt 0 ]; then
+    printf 'start-hyprland: unexpected arguments: %s\n' "$*" >&2
+    exit 2
+fi
 
-# Run Hyprland with the config
-exec Hyprland -c "$CONFIG_FILE"
+if [ ! -x /usr/bin/start-hyprland ]; then
+    printf 'start-hyprland: /usr/bin/start-hyprland is missing (install hyprland)\n' >&2
+    exit 127
+fi
+
+# Use Hyprland's official launcher (watchdog-aware); never recurse through
+# /usr/local/bin/start-hyprland or invoke Hyprland directly.
+exec /usr/bin/start-hyprland -- -c "$CONFIG_FILE"

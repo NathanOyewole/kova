@@ -141,11 +141,13 @@ case "$compositor" in
         exec niri -c "$(user_config .config/niri/config.kdl /usr/share/kova/compositor/niri.kdl)"
         ;;
     hyprland|*)
+        hyprland_config="$(user_config .config/hypr/hyprland.lua /usr/share/kova/compositor/hyprland.lua)"
         if [ "$software_mode" -eq 1 ] && [ -x /usr/local/bin/start-hyprland ]; then
-            # VM/software path: start-hyprland runs kova-scan and applies safe
-            # software rendering defaults before launching Hyprland.
-            exec /usr/local/bin/start-hyprland "$(user_config .config/hypr/hyprland.conf /usr/share/kova/compositor/hyprland.conf)"
+            # VM/software path: KOVA wrapper runs kova-scan and applies safe
+            # software rendering defaults before delegating to Hyprland's
+            # official start-hyprland launcher.
+            exec /usr/local/bin/start-hyprland -- -c "$hyprland_config"
         fi
-        exec Hyprland -c "$(user_config .config/hypr/hyprland.conf /usr/share/kova/compositor/hyprland.conf)"
+        exec /usr/bin/start-hyprland -- -c "$hyprland_config"
         ;;
 esac

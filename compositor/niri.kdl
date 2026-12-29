@@ -50,7 +50,7 @@ window-rule {
     clip-to-geometry true
 }
 
-// Core KOVA Keybinds (Mirrors hyprland.conf)
+// Core KOVA Keybinds (Mirrors hyprland.lua)
 binds {
     Mod+Return { spawn "kitty" "-c" "/usr/share/kova/compositor/kitty.conf"; }
     Mod+Space  { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleDrawer"; }
@@ -66,14 +66,14 @@ binds {
     Mod+Shift+F { fullscreen-window; }
     Mod+V { toggle-window-floating; }
 
-    // Hardware keys (matches hyprland.conf)
+    // Hardware keys (matches hyprland.lua)
     XF86AudioRaiseVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+"; }
     XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
     XF86AudioMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
     XF86MonBrightnessUp { spawn "brightnessctl" "set" "5%+"; }
     XF86MonBrightnessDown { spawn "brightnessctl" "set" "5%-"; }
 
-    // Scrollable Column Navigation (matches hyprland.conf)
+    // Scrollable Column Navigation (matches hyprland.lua)
     Mod+Left  { focus-column-left; }
     Mod+Right { focus-column-right; }
     Mod+Up    { focus-window-up; }
