@@ -47,6 +47,7 @@ package() {
     install -Dm755 "$_source_dir/kova-scan/target/release/kova-scan" "$pkgdir/usr/local/bin/kova-scan"
     install -Dm755 "$_source_dir/scripts/install-helium.sh" \
         "$pkgdir/usr/local/bin/kova-install-helium"
+    install -Dm755 "$_source_dir/scripts/kova-system-sync.sh" \
         "$pkgdir/usr/libexec/kova/kova-system-sync"
 
     install -d "$pkgdir/usr/share/kova"
