@@ -83,6 +83,28 @@ grep -Fq 'find /mnt/var/cache/pacman/pkg -mindepth 1 -maxdepth 1' \
 if grep -q 'paccache -r' scripts/kova-install.sh; then
     fail "installer must not retain paccache copies in the target"
 fi
+if ! (
+    source scripts/kova-install.sh
+    fixture="$TMP/locale.gen"
+    printf '%s\n' \
+        '# Configuration file for locale-gen' \
+        '#en_US.UTF-8 UTF-8  ' \
+        '#en_US ISO-8859-1  ' \
+        '#fr_FR.UTF-8 UTF-8\t' > "$fixture"
+    got="$(enable_target_locale "$fixture" "EN_US.UTF-8")"
+    [ "$got" = "en_US.UTF-8 UTF-8" ]
+    grep -Fxq 'en_US.UTF-8 UTF-8' "$fixture"
+    if grep -q '^#en_US.UTF-8' "$fixture"; then
+        exit 1
+    fi
+    grep -Fxq '#en_US ISO-8859-1  ' "$fixture"
+    [ "$(enable_target_locale "$fixture" " fr_FR.utf-8 ")" = "fr_FR.UTF-8 UTF-8" ]
+    if enable_target_locale "$fixture" "xx_XX.UTF-8" >/dev/null; then
+        exit 1
+    fi
+); then
+    fail "installer locale matching must tolerate whitespace, case, and trailing spaces in locale.gen"
+fi
 if command -v pacman >/dev/null 2>&1 \
     && compgen -G '/var/lib/pacman/sync/*.db' >/dev/null; then
     mkdir -p "$TMP/pacdb/local"

@@ -2,6 +2,58 @@
 # KOVA Linux installer — guided, destructive, UEFI + BIOS via GRUB.
 # Default mode clones the live KOVA root offline (no package downloads).
 # Set KOVA_INSTALL_MODE=network or pass --network to use pacstrap instead.
+
+locale_canonical_line() {
+    local locale_file="$1" want="$2"
+    awk -v want="$want" '
+        {
+            line = $0
+            sub(/^[[:space:]]*#?[[:space:]]*/, "", line)
+            sub(/[[:space:]]*$/, "", line)
+            n = split(line, f, /[[:space:]]+/)
+            if (n >= 2 && tolower(f[1]) == tolower(want)) {
+                print f[1] " " f[2]
+                exit
+            }
+        }
+    ' "$locale_file"
+}
+
+enable_target_locale() {
+    local locale_file="$1" want="$2" canonical tmp
+    want="${want//[[:space:]]/}"
+    [ -f "$locale_file" ] || return 1
+    canonical="$(locale_canonical_line "$locale_file" "$want")"
+    [ -n "$canonical" ] || return 1
+    tmp="${locale_file}.kova.tmp"
+    awk -v want="$want" '
+        BEGIN { done = 0 }
+        {
+            raw = $0
+            line = raw
+            sub(/^[[:space:]]*#?[[:space:]]*/, "", line)
+            sub(/[[:space:]]*$/, "", line)
+            n = split(line, f, /[[:space:]]+/)
+            if (n >= 2 && tolower(f[1]) == tolower(want)) {
+                if (!done) {
+                    print f[1] " " f[2]
+                    done = 1
+                }
+                next
+            }
+            print raw
+        }
+    ' "$locale_file" > "$tmp"
+    chmod 644 "$tmp"
+    mv "$tmp" "$locale_file"
+    printf '%s\n' "$canonical"
+}
+
+# Allow scripts/check.sh to source the locale helpers without running main.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then
+    return 0
+fi
+
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -310,13 +362,11 @@ arch-chroot /mnt ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 arch-chroot /mnt hwclock --systohc 2>/dev/null || warn "hwclock failed (ok in VMs)"
 
 read -rp "Locale [en_US.UTF-8]: " LOCALE
+LOCALE="${LOCALE//[[:space:]]/}"
 LOCALE="${LOCALE:-en_US.UTF-8}"
-if grep -q "^#${LOCALE} UTF-8$" /mnt/etc/locale.gen; then
-    sed -i "s/^#${LOCALE} UTF-8$/${LOCALE} UTF-8/" /mnt/etc/locale.gen
-elif ! grep -q "^${LOCALE} UTF-8$" /mnt/etc/locale.gen; then
-    die "locale not listed in /mnt/etc/locale.gen: $LOCALE"
-fi
-printf 'LANG=%s\n' "$LOCALE" > /mnt/etc/locale.conf
+LOCALE_CANON="$(enable_target_locale /mnt/etc/locale.gen "$LOCALE")" \
+    || die "locale not listed in /mnt/etc/locale.gen: $LOCALE"
+printf 'LANG=%s\n' "$LOCALE_CANON" > /mnt/etc/locale.conf
 arch-chroot /mnt locale-gen
 
 read -rp "Console keymap [us]: " KEYMAP
