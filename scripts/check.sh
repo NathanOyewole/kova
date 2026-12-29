@@ -354,6 +354,15 @@ grep -Fq 'release_plymouth' scripts/kova-session.sh \
 awk '/^release_plymouth$/ {seen=1; next} seen && /^trap - EXIT$/ {trapped=1; next} trapped && /^[[:space:]]*exec / {found=1} END {exit !found}' \
     scripts/kova-session.sh \
     || fail "kova-session must release Plymouth before exec'ing the compositor"
+# No early VM/software branch may exec the compositor before the release block.
+awk '/^release_plymouth$/ {exit} /exec[[:space:]]+\/usr\/local\/bin\/start-hyprland/ {bad=1} END {exit bad}' \
+    scripts/kova-session.sh \
+    || fail "kova-session must not exec the compositor before releasing Plymouth"
+user_config_def="$(grep -n '^user_config()' scripts/kova-session.sh | head -n 1 | cut -d: -f1)"
+user_config_use="$(grep -n 'user_config ' scripts/kova-session.sh | head -n 1 | cut -d: -f1)"
+[ -n "$user_config_def" ] && [ -n "$user_config_use" ] \
+    && [ "$user_config_def" -lt "$user_config_use" ] \
+    || fail "kova-session must define user_config before using it"
 grep -Fq 'pgrep -x plymouthd' scripts/kova-session.sh \
     || fail "kova-session must only touch Plymouth when it is running"
 grep -Fq 'plymouth --wait' scripts/kova-session.sh \
@@ -590,6 +599,8 @@ grep -Fq 'scripts/build-repo.sh' scripts/build-iso.sh \
     || fail "build-iso must build the local kova-system package"
 grep -Fq 'Pruning staged files owned by kova-system' scripts/build-iso.sh \
     || fail "build-iso must remove package-owned staged files before mkarchiso"
+grep -Fq 'sudo mkarchiso -v' scripts/build-iso.sh \
+    || fail "build-iso must run mkarchiso (script truncated?)"
 grep -Fq 'tar --zstd -tf "$LOCAL_PKG"' scripts/build-iso.sh \
     || fail "build-iso must derive staged cleanup from the built package"
 grep -Fq 'Server = https://nathanoyewole.github.io/kova/repo/stable/$arch' \
@@ -604,6 +615,12 @@ grep -Fq 'publish_dir: ./site' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must publish the GitHub Pages site directory"
 grep -Fq 'scripts/build-repo.sh' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must build the pacman repository"
+grep -Fq -- '-(test|alpha|beta|rc)(\.[0-9]+)?' .github/workflows/build-iso.yml \
+    || fail "build-iso workflow must accept v0.x.y-stage.N tags"
+grep -Fq 'ISO_TAG_SUFFIX="${TAG#v$VERSION}"' .github/workflows/build-iso.yml \
+    || fail "build-iso workflow must preserve the full tag suffix"
+grep -Fq 'tag_name: ${{ env.KOVA_RELEASE_TAG }}' .github/workflows/build-iso.yml \
+    || fail "build-iso workflow must publish to the tag-matched release"
 [ -s site/index.html ] || fail "missing GitHub Pages landing page: site/index.html"
 for needle in \
     'ENGINEERED TO BE QUIET.' \

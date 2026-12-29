@@ -47,6 +47,17 @@ resolve_profile() {
 }
 export KOVA_PROFILE="$(resolve_profile)"
 
+user_config() {
+    # Prefer the user's copy so edits in ~/.config work, falling back to the
+    # system config shipped in /usr/share/kova.
+    local user_path="$1" system_path="$2"
+    if [ -n "${HOME:-}" ] && [ -f "$HOME/$user_path" ]; then
+        printf '%s\n' "$HOME/$user_path"
+    else
+        printf '%s\n' "$system_path"
+    fi
+}
+
 if [ "$(id -u)" -eq 0 ]; then
     printf 'kova-session: refusing to start the Wayland desktop as root; log in as a regular user.\n' >&2
     exit 1
@@ -63,6 +74,7 @@ is_virtualbox() {
 # Mesa's software rasterizer there, and respect the Settings panel toggle
 # (~/.config/kova/software-render). KOVA_SOFTWARE_RENDER=0 disables forcing.
 software_requested=0
+software_mode=0
 if [ -n "${HOME:-}" ] && [ -f "$HOME/.config/kova/software-render" ]; then
     software_requested=1
 fi
@@ -73,9 +85,7 @@ if [ "${KOVA_SOFTWARE_RENDER:-auto}" != "0" ] \
     export QT_QUICK_BACKEND=software
     export WLR_RENDERER_ALLOW_SOFTWARE=1
     export WLR_NO_HARDWARE_CURSORS=1
-    # Use start-hyprland wrapper for VM compatibility; it handles environment
-    # setup and error reporting before invoking Hyprland.
-    exec /usr/local/bin/start-hyprland "$(user_config .config/hypr/hyprland.conf /usr/share/kova/compositor/hyprland.conf)"
+    software_mode=1
 fi
 
 # Without a KMS device neither Hyprland nor Niri can create an output. Fail
@@ -118,17 +128,6 @@ start_bluetooth_agent() {
 }
 start_bluetooth_agent
 
-user_config() {
-    # Prefer the user's copy so edits in ~/.config work, falling back to the
-    # system config shipped in /usr/share/kova.
-    local user_path="$1" system_path="$2"
-    if [ -n "${HOME:-}" ] && [ -f "$HOME/$user_path" ]; then
-        printf '%s\n' "$HOME/$user_path"
-    else
-        printf '%s\n' "$system_path"
-    fi
-}
-
 # Plymouth holds DRM/KMS master while the splash is visible. Release it and
 # wait for plymouthd to drop the display immediately before exec so the Wayland
 # compositor can take over the DRM device; keeping the splash alive until
@@ -142,6 +141,11 @@ case "$compositor" in
         exec niri -c "$(user_config .config/niri/config.kdl /usr/share/kova/compositor/niri.kdl)"
         ;;
     hyprland|*)
+        if [ "$software_mode" -eq 1 ] && [ -x /usr/local/bin/start-hyprland ]; then
+            # VM/software path: start-hyprland runs kova-scan and applies safe
+            # software rendering defaults before launching Hyprland.
+            exec /usr/local/bin/start-hyprland "$(user_config .config/hypr/hyprland.conf /usr/share/kova/compositor/hyprland.conf)"
+        fi
         exec Hyprland -c "$(user_config .config/hypr/hyprland.conf /usr/share/kova/compositor/hyprland.conf)"
         ;;
 esac

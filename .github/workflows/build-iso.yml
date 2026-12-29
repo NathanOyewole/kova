@@ -30,40 +30,44 @@ jobs:
         shell: bash
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] || [ "$GITHUB_EVENT_NAME" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
-            # Validate tag format: v0.x.y or v0.x.y-stage (test/alpha/beta/rc)
-            if [[ ! "$TAG" =~ ^v0\.[0-9]+\.[0-9]+(-(test|alpha|beta|rc))?$ ]]; then
-              echo "Tag $TAG is not a valid v0.MAJOR.MINOR or v0.MAJOR.MINOR-stage format (allowed stages: test, alpha, beta, rc)" >&2
+            # Validate tag format: v0.x.y or v0.x.y-stage[.N] (test/alpha/beta/rc)
+            if [[ ! "$TAG" =~ ^v0\.[0-9]+\.[0-9]+(-(test|alpha|beta|rc)(\.[0-9]+)?)?$ ]]; then
+              echo "Tag $TAG is not a valid v0.MAJOR.MINOR or v0.MAJOR.MINOR-stage[.N] format (allowed stages: test, alpha, beta, rc)" >&2
               exit 1
             fi
-            if [ "$TAG" != "v$VERSION" ] && [ "$TAG" != "v$VERSION-test" ] && [ "$TAG" != "v$VERSION-alpha" ] && [ "$TAG" != "v$VERSION-beta" ] && [ "$TAG" != "v$VERSION-rc" ]; then
-              echo "Tag $TAG does not match VERSION file v$VERSION or approved stage suffixes (test/alpha/beta/rc)" >&2
+            if [[ "$TAG" != "v$VERSION" && "$TAG" != "v$VERSION"-* ]]; then
+              echo "Tag $TAG does not match VERSION file v$VERSION" >&2
               exit 1
             fi
-            # Extract stage suffix for ISO naming
-            ISO_TAG_SUFFIX="${TAG#v}"
-            # Keep only the stage part (test/alpha/beta/rc)
-            case "$ISO_TAG_SUFFIX" in
-              *-test) ISO_TAG_SUFFIX="-test" ;;
-              *-alpha) ISO_TAG_SUFFIX="-alpha" ;;
-              *-beta) ISO_TAG_SUFFIX="-beta" ;;
-              *-rc) ISO_TAG_SUFFIX="-rc" ;;
-              *) ISO_TAG_SUFFIX="" ;;
-            esac
-            # Use the full version from VERSION file
-            ISO_VERSION="$VERSION"
-            echo "KOVA_VERSION=$ISO_VERSION" >> "$GITHUB_ENV"
-            echo "KOVA_TAG_SUFFIX=$ISO_TAG_SUFFIX" >> "$GITHUB_ENV"
-            echo "Building KOVA v$ISO_VERSION with tag suffix [$ISO_TAG_SUFFIX]"
-          else
-            # Pull request or other event - just use the VERSION file
+            # Full suffix after the version, e.g. "-test.1" (keeps .N!)
+            ISO_TAG_SUFFIX="${TAG#v$VERSION}"
+            if [ "$TAG" = "v$VERSION" ]; then
+              PRERELEASE="false"
+            else
+              PRERELEASE="true"
+            fi
             echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
-            echo "KOVA_TAG_SUFFIX=" >> "$GITHUB_ENV"
-            echo "Building KOVA v$VERSION (no tag suffix)"
+            echo "KOVA_TAG_SUFFIX=$ISO_TAG_SUFFIX" >> "$GITHUB_ENV"
+            echo "KOVA_RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+            echo "KOVA_PRERELEASE=$PRERELEASE" >> "$GITHUB_ENV"
+            echo "Building KOVA v$VERSION from tag $TAG (ISO suffix '$ISO_TAG_SUFFIX')"
+          else
+            # Branch dispatch. Refuse refs that look like release tags (for
+            # example a branch named v0.1.1-test.1 shadowing the real tag).
+            if [[ "${GITHUB_REF_NAME:-}" =~ ^v0\.[0-9]+\.[0-9]+ ]]; then
+              echo "Refusing to build from branch '${GITHUB_REF_NAME}' because it looks like a release tag; dispatch from the tag itself or from a normal branch." >&2
+              exit 1
+            fi
+            # Branch dispatch publishes a test pre-release named
+            # v$VERSION-test, so give the ISO the same -test suffix.
+            echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
+            echo "KOVA_TAG_SUFFIX=-test" >> "$GITHUB_ENV"
+            echo "KOVA_RELEASE_TAG=v$VERSION-test" >> "$GITHUB_ENV"
+            echo "KOVA_PRERELEASE=true" >> "$GITHUB_ENV"
+            echo "Building KOVA v$VERSION from branch ${GITHUB_REF_NAME:-unknown} (ISO suffix '-test')"
           fi
-          echo "Building KOVA v$VERSION"
-          echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Free up runner disk space
         run: |
@@ -89,7 +93,7 @@ jobs:
       - name: Build KOVA ISO
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} bash -c '
             set -euo pipefail
             cd "$1"
             chmod +x scripts/*.sh
@@ -99,10 +103,11 @@ jobs:
       - name: Build KOVA platform update bundle
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} bash -c '
             set -euo pipefail
             cd "$1"
-            ISO_PATH="$(ls iso/out/*.iso | head -n 1)"
+            ISO_PATH="iso/out/kova-${{ env.KOVA_VERSION }}${{ env.KOVA_TAG_SUFFIX }}-x86_64.iso"
+            test -s "$ISO_PATH"
             KOVA_ISO="$ISO_PATH" ./scripts/build-update.sh
             cp "$ISO_PATH" dist/
             (
@@ -123,6 +128,10 @@ jobs:
           test -x "$WORK/usr/libexec/kova/kova-telemetry"
           test -x "$WORK/usr/libexec/kova/kova-system-sync"
           rm -rf "$WORK"
+          ISO_PATH="dist/kova-${VERSION}${{ env.KOVA_TAG_SUFFIX }}-x86_64.iso"
+          test -s "$ISO_PATH"
+          [ "$(stat -c %s "$ISO_PATH")" -gt 104857600 ] \
+            || { echo "ISO is suspiciously small: $(stat -c %s "$ISO_PATH") bytes" >&2; exit 1; }
           jq -e --arg v "$VERSION" '.version == $v and (.sha256 | length > 0) and (.bundle | length > 0)' dist/latest.json >/dev/null
 
       - name: Upload KOVA release artifacts
@@ -133,27 +142,19 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-      - name: Publish test pre-release
-        if: github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ env.KOVA_VERSION }}-test
-          name: KOVA v${{ env.KOVA_VERSION }} test build
-          prerelease: true
-          make_latest: false
-          body: |
-            Automated test build from commit `${{ github.sha }}`.
-
-            The installer ISO is attached directly as a `.iso` file (no archive
-            extraction required). This is a pre-release test build, not the
-            stable release.
-          files: dist/*
-          fail_on_unmatched_files: true
-
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          tag_name: ${{ env.KOVA_RELEASE_TAG }}
+          name: KOVA ${{ env.KOVA_RELEASE_TAG }}
+          prerelease: ${{ env.KOVA_PRERELEASE == 'true' }}
+          make_latest: ${{ env.KOVA_PRERELEASE != 'true' }}
           generate_release_notes: true
+          body: |
+            Automated build from commit `${{ github.sha }}`.
+
+            The installer ISO is attached directly as a `.iso` file (no archive
+            extraction required). ISO filename matches the release tag.
+          files: dist/*
           fail_on_unmatched_files: true
