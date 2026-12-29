@@ -32,8 +32,8 @@ jobs:
           VERSION="$(tr -d '[:space:]' < VERSION)"
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
-            # Validate tag format: v0.x.y or v0.x.y-stage.num (test/alpha/beta/rc)
-            if [[ ! "$TAG" =~ ^v0\.[0-9]+\.[0-9]+(-(test|alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            # Validate tag format: v0.x.y or v0.x.y-stage (test/alpha/beta/rc)
+            if [[ ! "$TAG" =~ ^v0\.[0-9]+\.[0-9]+(-(test|alpha|beta|rc))?$ ]]; then
               echo "Tag $TAG is not a valid v0.MAJOR.MINOR or v0.MAJOR.MINOR-stage format (allowed stages: test, alpha, beta, rc)" >&2
               exit 1
             fi
@@ -41,14 +41,26 @@ jobs:
               echo "Tag $TAG does not match VERSION file v$VERSION or approved stage suffixes (test/alpha/beta/rc)" >&2
               exit 1
             fi
-            # Guard: prevent version regression - ensure this version hasn't been built before
-            # (On first run, there's no prior version to compare against)
-            echo "Building KOVA v$VERSION"
-            echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
+            # Extract stage suffix for ISO naming
+            ISO_TAG_SUFFIX="${TAG#v}"
+            # Remove any non-stage suffixes (keep only test/alpha/beta/rc)
+            case "$ISO_TAG_SUFFIX" in
+              *-test) ISO_TAG_SUFFIX="-test" ;;
+              *-alpha) ISO_TAG_SUFFIX="-alpha" ;;
+              *-beta) ISO_TAG_SUFFIX="-beta" ;;
+              *-rc) ISO_TAG_SUFFIX="-rc" ;;
+              *) ISO_TAG_SUFFIX="" ;;
+            esac
+            # Extract just the version number part (remove v and -stage suffix)
+            ISO_VERSION="$VERSION"
+            echo "KOVA_VERSION=$ISO_VERSION" >> "$GITHUB_ENV"
+            echo "KOVA_TAG_SUFFIX=$ISO_TAG_SUFFIX" >> "$GITHUB_ENV"
+            echo "Building KOVA v$ISO_VERSION with tag suffix [$ISO_TAG_SUFFIX]"
           else
             # Pull request or other event - just use the VERSION file
-            echo "Building KOVA v$VERSION"
             echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
+            echo "KOVA_TAG_SUFFIX=" >> "$GITHUB_ENV"
+            echo "Building KOVA v$VERSION (no tag suffix)"
           fi
           echo "Building KOVA v$VERSION"
           echo "KOVA_VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -62,6 +74,7 @@ jobs:
           pacman-key --init
           pacman-key --populate archlinux
           pacman -Syu --noconfirm archiso syslinux grub gcc rust fakeroot git sed sudo curl jq xz zstd
+
           # Build Rust binaries beforehand so makepkg can install them
           cargo build --release --manifest-path kova-config-validator/Cargo.toml
           cargo build --release --manifest-path kova-scan/Cargo.toml
@@ -115,7 +128,7 @@ jobs:
       - name: Upload KOVA release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kova-x86_64-${{ env.KOVA_VERSION }}
+          name: kova-x86_64-${{ env.KOVA_VERSION }}${{ env.KOVA_TAG_SUFFIX }}
           path: dist/*
           retention-days: 14
           compression-level: 0
