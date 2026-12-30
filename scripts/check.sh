@@ -73,7 +73,9 @@ for pkg in \
     linux-firmware-intel linux-firmware-atheros linux-firmware-realtek \
     linux-firmware-broadcom linux-firmware-mediatek linux-firmware-amdgpu \
     linux-firmware-radeon linux-firmware-amd sof-firmware \
-    intel-ucode amd-ucode networkmanager wpa_supplicant bluez bluez-utils; do
+    intel-ucode amd-ucode networkmanager iwd wpa_supplicant bluez bluez-utils \
+    vulkan-intel vulkan-radeon intel-media-driver libva-mesa-driver \
+    ffmpeg vlc vlc-plugins-all; do
     array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
         || fail "hardware support package missing from live manifest: $pkg"
     array_contains_exact "$pkg" "${INSTALLED_PKGS[@]}" \
@@ -359,6 +361,11 @@ for unit in plymouth-quit.service plymouth-quit-wait.service; do
     [ -L "iso/profile/airootfs/etc/systemd/system/$unit" ] \
         && [ "$(readlink "iso/profile/airootfs/etc/systemd/system/$unit")" = "/dev/null" ] \
         || fail "live splash handoff requires masking $unit"
+done
+for unit in NetworkManager.service bluetooth.service; do
+    [ -L "iso/profile/airootfs/etc/systemd/system/multi-user.target.wants/$unit" ] \
+        && [ "$(readlink "iso/profile/airootfs/etc/systemd/system/multi-user.target.wants/$unit")" = "/usr/lib/systemd/system/$unit" ] \
+        || fail "ISO must enable $unit for bare-metal Wi-Fi/Bluetooth"
 done
 for needle in \
     'Theme=kova' \

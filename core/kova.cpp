@@ -1236,6 +1236,14 @@ void printDoctor() {
                                     : (hasCommand("niri") ? "niri" : "missing"));
   printCheck("terminal", hasCommand("kitty"),
              hasCommand("kitty") ? "kitty" : "kitty not found");
+  printCheck("NetworkManager", hasCommand("nmcli"),
+             hasCommand("nmcli") ? "nmcli" : "nmcli not found");
+  printCheck("pipewire", hasCommand("pipewire"),
+             hasCommand("pipewire") ? "pipewire" : "pipewire not found");
+  printCheck("pipewire-pulse", hasCommand("pipewire-pulse"),
+             hasCommand("pipewire-pulse") ? "pipewire-pulse" : "pipewire-pulse not found");
+  printCheck("wireplumber", hasCommand("wireplumber"),
+             hasCommand("wireplumber") ? "wireplumber" : "wireplumber not found");
   const ProfileInfo profile = detectProfile();
   printCheck("hardware profile", true,
              profile.profile + " (" + profile.reason + ")");
