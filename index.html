@@ -712,8 +712,9 @@
             <h3>Hyprland &amp; Niri</h3>
             <p>
               Tiling Wayland sessions with matching KOVA defaults, Kitty and Zsh,
-              shared keybinds, and a restrained dark interface driven by exact
-              design tokens.
+              shared keybinds, dark GTK3/GTK4/Qt defaults, a PAM lock screen,
+              adaptive wallpaper palettes, and a restrained dark interface driven
+              by exact design tokens.
             </p>
           </article>
           <article class="card">
@@ -734,15 +735,28 @@
             <p class="kicker">02 / Updates</p>
             <h2 id="updates-title">Arch-native updates.</h2>
             <p>
-              KOVA ships a real <code>kova-system</code> package through the
-              <code>[kova-repo]</code> pacman repository. On stable installs,
-              <code>kova update</code> runs one <code>pacman -Syu</code>
-              transaction for Arch packages and the KOVA layer together.
+              KOVA ships split Arch packages — <code>kova-cli</code>,
+              <code>kova-desktop</code>, the <code>kova-system</code> meta
+              package, and standalone <code>termwall</code> — through the
+              <code>[kova-repo]</code> pacman repository. On stable and rolling
+              installs, <code>kova update</code> runs one
+              <code>pacman -Syu</code> transaction for Arch packages and the KOVA
+              layer together.
             </p>
             <p>
-              Release bundles, offline ISO-driven updates, and the rolling
-              <code>main-latest</code> channel remain available as fallbacks when
-              a package-managed path is not in use.
+              Configuration uses versioned templates with pacnew-style
+              <code>.kova-new</code> candidates, so administrator edits are
+              preserved across rolling updates; user Hyprland and Niri template
+              upgrades require an interactive backup-and-sync confirmation.
+              Every push to <code>main</code> publishes rolling packages to
+              <code>repo/main/$arch</code>, and <code>kova channel
+              main-latest</code> switches <code>[kova-repo]</code> to them for
+              pacman-managed updates without a new ISO. Release bundles,
+              offline ISO-driven updates, and <code>--kova-only</code> remain
+              available as fallbacks when a package-managed path is not in use.
+              Public channel checks work unauthenticated; a GitHub token is
+              optional for private repositories
+              (<code>TOKEN : optional (unauthenticated)</code> when unset).
             </p>
           </div>
           <div>
