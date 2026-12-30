@@ -92,18 +92,27 @@ if [ "${KOVA_SOFTWARE_RENDER:-auto}" != "0" ] \
     export QT_QUICK_BACKEND=software
     export WLR_RENDERER_ALLOW_SOFTWARE=1
     export WLR_NO_HARDWARE_CURSORS=1
+    export AQ_NO_ATOMIC=1
     export KOVA_ECO_MODE=1
     software_mode=1
 fi
 
 # Without a KMS device neither Hyprland nor Niri can create an output. Fail
 # with an actionable message so the tty1 launcher can return to a shell.
+# In practice, many VM environments (VirtualBox, WSL, etc.) have no /dev/dri
+# but still run fine with Mesa's software rasterizer (llvmpipe). If software
+# rendering flags have been exported (see WLR_RENDERER_ALLOW_SOFTWARE above),
+# we proceed; otherwise we exit with a helpful message.
 if ! compgen -G '/dev/dri/card*' >/dev/null; then
-    printf 'kova-session: no DRM/KMS device (/dev/dri/card*) found.\n' >&2
-    if is_virtualbox; then
-        printf 'kova-session: VirtualBox VMSVGA may have failed to initialize; set Graphics Controller to VBoxSVGA (3D Acceleration off) and reboot, or use this TTY shell.\n' >&2
+    if [ "${KOVA_SOFTWARE_RENDER:-}" = "0" ]; then
+        # User explicitly disabled software render; exit with error
+        printf 'kova-session: no DRM/KMS device (/dev/dri/card*) found.\n' >&2
+        printf 'kova-session: Add "WLR_RENDERER_ALLOW_SOFTWARE=1" and retry, or\n' >&2
+        printf 'kova-session: create /dev/dri/card0 for full hardware acceleration.\n' >&2
+        exit 1
     fi
-    exit 1
+    # Software render mode (default in VMs): proceed with llvmpipe initialization
+    printf 'kova-session: no DRM/KMS device detected; proceeding with software rendering.\n' >&2
 fi
 
 export XDG_CURRENT_DESKTOP="KOVA"
@@ -174,14 +183,14 @@ run_session() {
     # Start Quickshell in background, also under systemd-cat
     if command -v qs >/dev/null 2>&1; then
         # shellcheck disable=SC2086
-        systemd-cat --identifier=kova-session --stderr --priority=info \
+        systemd-cat --identifier=kova-session --stderr-priority=info \
             qs -c "$(user_config .config/quickshell/shell.qml /usr/share/kova/shell/shell.qml)" &
         QS_PID=$!
     fi
 
     # Run compositor under systemd-cat; this is the main process we wait on
     # shellcheck disable=SC2086
-    systemd-cat --identifier=kova-session --stderr --priority=info \
+    systemd-cat --identifier=kova-session --stderr-priority=info \
         bash -c "$COMPOSITOR_CMD"
     COMPOSITOR_EXIT=$?
 
