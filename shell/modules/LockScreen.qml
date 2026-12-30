@@ -24,19 +24,33 @@ WlSessionLock {
                 KovaState.locked = false
             } else {
                 passField.text = ""
+                const wasPending = sessionLock.pendingResponse
                 lockSurface.errorMsg = result === PamResult.MaxTries
                                      ? "TOO MANY ATTEMPTS" : "AUTHENTICATION FAILED"
                 shakeAnim.restart()
-                if (sessionLock.locked)
+                // Preserve queued password for retry attempt
+                if (sessionLock.locked && wasPending.length > 0) {
+                    sessionLock.pendingResponse = wasPending
+                } else if (sessionLock.locked) {
                     pam.start()
+                }
             }
         }
 
         onError: error => {
+            console.warn("PAM error:", error)
             sessionLock.pendingResponse = ""
             passField.text = ""
             lockSurface.errorMsg = "AUTH ERROR"
             shakeAnim.restart()
+            // Attempt recovery: restart PAM if still locked
+            if (sessionLock.locked) {
+                Qt.callLater(() => {
+                    if (sessionLock.locked && !pam.active) {
+                        pam.start()
+                    }
+                })
+            }
         }
 
         onResponseRequiredChanged: {

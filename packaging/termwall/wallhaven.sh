@@ -33,6 +33,9 @@ wallhaven_search() {
 
   curl -fsSG \
     --max-time 30 \
+    --connect-timeout 10 \
+    --retry 2 \
+    --ipv4 \
     "$WALLHAVEN_API/search" \
     --data-urlencode "q=$query" \
     --data-urlencode "purity=100" \
@@ -51,6 +54,9 @@ wallhaven_get() {
 
   curl -fsSG \
     --max-time 30 \
+    --connect-timeout 10 \
+    --retry 2 \
+    --ipv4 \
     "$WALLHAVEN_API/w/$id"
 }
 
@@ -68,8 +74,10 @@ wallhaven_download_url() {
   if ! curl -fL \
     --silent \
     --show-error \
+    --connect-timeout 10 \
     --max-time 180 \
     --retry 2 \
+    --retry-delay 1 \
     --output "$temporary" \
     "$url"; then
     rm -f "$temporary"
