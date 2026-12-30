@@ -563,8 +563,15 @@ grep -Fq 'color_scheme_path = /etc/xdg/qt6ct/colors/kova-dark.conf' \
     || fail "Qt6CT default palette path missing"
 grep -Fq 'gtk-theme=' iso/profile/airootfs/etc/dconf/db/local.d/00-kova \
     || fail "dconf KOVA default missing"
+# gschema override is installed to system location by build-iso.sh (ISO) and
+# kova-postinstall.sh/kova-system-sync.sh (installed systems), NOT by stage-config.
+# The branding copy comes from PKGBUILD's `cp -a branding` command.
+# Verify stage-config does NOT install to system location:
 grep -Fq 'branding/glib-2.0/schemas/99_kova.gschema.override' scripts/kova-stage-config.sh \
-    || fail "stage-config must install the glib schema override from branding"
+    && fail "stage-config must NOT install glib schema to system location (conflict with ISO)"
+# Verify PKGBUILD copies branding (which includes the gschema):
+grep -Fq 'cp -a "$_source_dir/branding"' packaging/PKGBUILD \
+    || fail "PKGBUILD must copy branding directory (includes gschema)"
 grep -Fq 'ExecStart=/usr/libexec/kova/kova-radio-init' \
     branding/kova-radio-init.service \
     || fail "radio-init service must invoke the /usr/libexec helper"
@@ -1128,7 +1135,7 @@ if command -v makepkg >/dev/null 2>&1 \
         usr/share/icons/hicolor/scalable/apps/kova.svg \
         usr/share/wayland-sessions/kova-hyprland.desktop \
         usr/share/wayland-sessions/kova-niri.desktop \
-        usr/share/glib-2.0/schemas/99_kova.gschema.override \
+        usr/share/kova/branding/glib-2.0/schemas/99_kova.gschema.override \
         etc/skel/.zshrc \
         etc/skel/.config/hypr/hyprland.lua \
         etc/skel/.config/gtk-3.0/settings.ini \

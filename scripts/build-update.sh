@@ -68,6 +68,10 @@ install -Dm755 "$REPO_DIR/kova-config-validator/target/release/kova-config-valid
     "$ROOT/usr/libexec/kova/kova-config-validator"
 install -Dm755 "$REPO_DIR/kova-scan/target/release/kova-scan" \
     "$ROOT/usr/local/bin/kova-scan"
+# gschema override needed by glib-compile-schemas on target systems.
+mkdir -p "$ROOT/usr/share/glib-2.0/schemas"
+install -Dm644 "$REPO_DIR/branding/glib-2.0/schemas/99_kova.gschema.override" \
+    "$ROOT/usr/share/glib-2.0/schemas/99_kova.gschema.override"
 # System configuration is installed through kova-system-sync from the
 # versioned templates (not raw /etc overwrites), so administrator edits are
 # preserved across bundle updates.

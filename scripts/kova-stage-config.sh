@@ -56,8 +56,9 @@ copy_template "systemd/system/kova-radio-init.service" "$REPO_ROOT/branding/kova
 
 # Non-/etc support assets that travel with the templates.
 install -Dm644 "$ETC_SRC/xdg/mimeapps.list" "$TARGET_ROOT/usr/share/kova/etc/mimeapps.list"
-install -Dm644 "$REPO_ROOT/branding/glib-2.0/schemas/99_kova.gschema.override" \
-    "$TARGET_ROOT/usr/share/glib-2.0/schemas/99_kova.gschema.override"
+# gschema override is installed to /usr/share/glib-2.0/schemas/ by build-iso.sh (ISO)
+# and by kova-postinstall.sh/kova-system-sync.sh (installed systems).
+# Do NOT install it here to avoid package file conflict with ISO build.
 
 if [ "$MODE" = "--with-etc" ]; then
     # Package-owned defaults. Conflict-prone paths (os-release, issue, motd,
