@@ -1,0 +1,15 @@
+[Unit]
+Description=KOVA Quickshell Watchdog
+After=kova-session.service
+Wants=kova-session.service
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/user/%u
+Environment=KOVA_SESSION_STARTED=0
+ExecStart=/usr/local/bin/kova-session hyprland
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
