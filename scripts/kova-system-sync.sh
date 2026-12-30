@@ -14,6 +14,7 @@ SRC="$ROOT/usr/share/kova"
 ETC="$ROOT/etc"
 TEMPLATES="$SRC/templates/etc"
 STATE_FILE="$ROOT/var/lib/kova/etc-templates.sha256"
+USER_STATE_FILE="$ROOT/var/lib/kova/user-templates.sha256"
 
 if [ ! -d "$SRC/branding" ]; then
     echo "kova-system-sync: missing $SRC/branding" >&2
@@ -167,6 +168,69 @@ refresh_desktop_caches() {
 }
 refresh_desktop_caches
 
+# Sync user configs from /etc/skel templates to each user's home directory.
+# Uses pacnew-style: creates <file>.kova-new if local edits exist.
+sync_user_configs() {
+    [ -z "$ROOT" ] || return 0
+    [ -d "/etc/skel" ] || return 0
+
+    local skel_root="/etc/skel"
+    mkdir -p "$ROOT/var/lib/kova"
+
+    # Iterate over user home directories
+    for home in /home/* /root; do
+        [ -d "$home" ] || continue
+        local user=$(basename "$home")
+
+        # Skip if home is not a regular user (system users often have /home but not 1000+ uid)
+        if [ "$user" = "lost+found" ] || [ "$user" = "kova" ]; then
+            continue
+        fi
+
+        # Find all template files in /etc/skel
+        find "$skel_root" -type f | while IFS= read -r skel_file; do
+            # Get relative path from /etc/skel
+            local rel="${skel_file#$skel_root/}"
+            local user_file="$home/.$rel"
+            local user_dir=$(dirname "$user_file")
+
+            mkdir -p "$user_dir"
+
+            # Compute hashes
+            local template_hash=$(sha256sum "$skel_file" 2>/dev/null | awk '{print $1}')
+            local user_hash=""
+            [ -f "$user_file" ] && user_hash=$(sha256sum "$user_file" 2>/dev/null | awk '{print $1}')
+
+            if [ -z "$user_hash" ]; then
+                # User doesn't have the file - install template
+                install -m 644 "$skel_file" "$user_file"
+                echo "[KOVA] Installed $rel for user $user"
+            elif [ "$user_hash" = "$template_hash" ]; then
+                # Already in sync
+                :
+            else
+                # Check if user's file matches a previously shipped version
+                local old_hash=""
+                if [ -f "$USER_STATE_FILE" ]; then
+                    old_hash=$(awk -v path="$user:$rel" '$2 == path { print $1; exit }' "$USER_STATE_FILE")
+                fi
+
+                if [ -n "$old_hash" ] && [ "$old_hash" = "$user_hash" ]; then
+                    # User's file matches old template - update it
+                    install -m 644 "$skel_file" "$user_file"
+                    echo "[KOVA] Updated $rel for user $user (was matching old template)"
+                else
+                    # User has local modifications - create .kova-new
+                    if [ ! -f "${user_file}.kova-new" ] || ! cmp -s "$skel_file" "${user_file}.kova-new"; then
+                        install -m 644 "$skel_file" "${user_file}.kova-new"
+                        echo "[KOVA] New template available for $rel (saved as $user_file.kova-new)"
+                    fi
+                fi
+            fi
+        done
+    done
+}
+
 if [ "$MODE" = "--post-install" ] || [ "$MODE" = "--refresh-initramfs" ]; then
     if [ -z "$ROOT" ] \
         && [ -f "$ETC/mkinitcpio.conf" ] \
@@ -175,4 +239,10 @@ if [ "$MODE" = "--post-install" ] || [ "$MODE" = "--refresh-initramfs" ]; then
         && grep -qE '^HOOKS=\(.*\bplymouth\b' "$ETC/mkinitcpio.conf"; then
         mkinitcpio -P || true
     fi
+    # Sync user configs for all existing users
+    sync_user_configs
+fi
+
+if [ "$MODE" = "--sync-users" ]; then
+    sync_user_configs
 fi

@@ -6,6 +6,9 @@ post_install() {
 
 post_upgrade() {
     if [ -d /usr/share/kova/branding ] && [ -x /usr/libexec/kova/kova-system-sync ]; then
+        # Refresh system templates and initramfs
         /usr/libexec/kova/kova-system-sync --post-install || true
+        # Notify/refresh active user configs (creates .kova-new for modified files)
+        /usr/libexec/kova/kova-system-sync --sync-users || true
     fi
 }

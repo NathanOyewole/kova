@@ -1250,6 +1250,9 @@ void printDoctor() {
   printDivider();
 }
 
+// Forward declarations
+void syncInstalledKovaConfig(const std::string &targetRoot);
+
 std::vector<std::string> packageRunner() {
   if (hasCommand("yay") && !isRoot())
     return {"yay"};
@@ -1259,9 +1262,10 @@ std::vector<std::string> packageRunner() {
 bool syncKovaCore(const std::string &repo) {
   const fs::path repoPath(repo);
   if (!fs::exists(repoPath / ".git")) {
-    warn("no git checkout at " + repo +
-         " — update KOVA with 'pacman -Syu' or clone the repo there");
-    return false;
+    // No local git checkout — fall back to installed system sync
+    step("No local KOVA repo found; syncing installed config templates...");
+    syncInstalledKovaConfig("/");
+    return true;
   }
 
   step("Synchronizing KOVA repository...");
@@ -1306,6 +1310,8 @@ bool syncKovaCore(const std::string &repo) {
     warn("could not install compiled binaries");
     return false;
   }
+  // Also sync config templates after building from source
+  syncInstalledKovaConfig("/");
   return true;
 }
 
