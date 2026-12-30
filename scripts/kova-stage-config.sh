@@ -56,7 +56,7 @@ copy_template "systemd/system/kova-radio-init.service" "$REPO_ROOT/branding/kova
 
 # Non-/etc support assets that travel with the templates.
 install -Dm644 "$ETC_SRC/xdg/mimeapps.list" "$TARGET_ROOT/usr/share/kova/etc/mimeapps.list"
-install -Dm644 "$REPO_ROOT/iso/profile/airootfs/usr/share/glib-2.0/schemas/99_kova.gschema.override" \
+install -Dm644 "$REPO_ROOT/branding/glib-2.0/schemas/99_kova.gschema.override" \
     "$TARGET_ROOT/usr/share/glib-2.0/schemas/99_kova.gschema.override"
 
 if [ "$MODE" = "--with-etc" ]; then

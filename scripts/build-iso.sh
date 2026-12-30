@@ -163,6 +163,10 @@ cp "$UPDATE_BUNDLE" "$AIROOT/usr/share/kova/update/"
 # packages. Remove staged copies of files owned by those packages so pacman
 # can install them without unowned-file conflicts; non-package live configs,
 # the embedded update bundle, and the local package copies stay in airootfs.
+# Exception: the gschema overrides file is needed by glib-compile-schemas in
+# customize_airootfs.sh (which runs before pacstrap), but it gets pruned because
+# it's shipped in kova-desktop. Re-stage it here so the live system can compile
+# the schemas; the package install will overwrite it during pacstrap.
 echo "[KOVA] Pruning staged files owned by KOVA packages..."
 for local_pkg in "${LOCAL_PKGS[@]}"; do
     while IFS= read -r pkg_path; do
@@ -173,6 +177,13 @@ for local_pkg in "${LOCAL_PKGS[@]}"; do
         rm -f "$AIROOT/$pkg_path"
     done < <(tar --zstd -tf "$local_pkg")
 done
+
+# Re-stage gschema override for glib-compile-schemas (runs in customize script
+# before pacstrap installs the kova-desktop package). The installed system
+# will get it from the package.
+mkdir -p "$AIROOT/usr/share/glib-2.0/schemas"
+install -Dm644 "$REPO_DIR/branding/glib-2.0/schemas/99_kova.gschema.override" \
+    "$AIROOT/usr/share/glib-2.0/schemas/99_kova.gschema.override"
 
 echo "[KOVA] Building ISO with mkarchiso..."
 sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$STAGE_DIR"

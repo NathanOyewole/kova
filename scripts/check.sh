@@ -535,7 +535,6 @@ for asset in \
     iso/profile/airootfs/etc/xdg/qt6ct/colors/kova-dark.conf \
     iso/profile/airootfs/etc/dconf/profile/user \
     iso/profile/airootfs/etc/dconf/db/local.d/00-kova \
-    iso/profile/airootfs/usr/share/glib-2.0/schemas/99_kova.gschema.override \
     iso/profile/airootfs/etc/skel/.config/gtk-3.0/settings.ini \
     iso/profile/airootfs/etc/skel/.config/gtk-4.0/settings.ini \
     scripts/kova-radio-init.sh scripts/kova-stage-config.sh; do
@@ -556,8 +555,8 @@ grep -Fq 'color_scheme_path = /etc/xdg/qt6ct/colors/kova-dark.conf' \
     || fail "Qt6CT default palette path missing"
 grep -Fq 'gtk-theme=' iso/profile/airootfs/etc/dconf/db/local.d/00-kova \
     || fail "dconf KOVA default missing"
-grep -Fq '99_kova.gschema.override' scripts/kova-stage-config.sh \
-    || fail "stage-config must install the glib schema override"
+grep -Fq 'branding/glib-2.0/schemas/99_kova.gschema.override' scripts/kova-stage-config.sh \
+    || fail "stage-config must install the glib schema override from branding"
 grep -Fq 'ExecStart=/usr/libexec/kova/kova-radio-init' \
     branding/kova-radio-init.service \
     || fail "radio-init service must invoke the /usr/libexec helper"
@@ -629,7 +628,13 @@ grep -Fq 'glib-compile-schemas' iso/profile/airootfs/root/customize_airootfs.sh 
     || fail "live root customization must compile GSettings schemas"
 pass "desktop defaults, lock screen, launcher, and helpers"
 
-echo "[KOVA] Checking OpenSSH is installed but disabled by default..."
+echo "[KOVA] Checking gschema override in branding..."
+[ -s branding/glib-2.0/schemas/99_kova.gschema.override ] \
+    || fail "branding/glib-2.0/schemas/99_kova.gschema.override must exist for GSettings schema"
+grep -Fq 'gtk-theme=' branding/glib-2.0/schemas/99_kova.gschema.override \
+    || fail "gschema must set gtk-theme for Qt6CT compatibility"
+
+echo "[KOVA] Checking OpenMP is installed but disabled by default..."
 for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
     grep -Fxq openssh <(grep -vE '^[[:space:]]*(#|$)' "$manifest") \
         || fail "openssh missing from package manifest: $manifest"
