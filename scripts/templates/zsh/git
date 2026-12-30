@@ -1,0 +1,9 @@
+# KOVA Git Branch Prompt — packaged under /usr/share/kova/zsh/
+
+git_branch() {
+    local branch
+    branch=$(git branch --show-current 2>/dev/null)
+    if [ -n "$branch" ]; then
+        printf ' %F{#a3e635} %s%f' "$branch"
+    fi
+}

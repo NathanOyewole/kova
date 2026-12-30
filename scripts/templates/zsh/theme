@@ -1,0 +1,26 @@
+# KOVA Zsh Theme — packaged under /usr/share/kova/zsh/
+# This file is installed by the kova-desktop package and sourced by /etc/skel/.zshrc
+
+# Color palette (matches KOVA design tokens)
+KOVA_COLOR_PRIMARY="#09090b"
+KOVA_COLOR_SECONDARY="#111114"
+KOVA_COLOR_ACCENT="#a3e635"
+KOVA_COLOR_TEXT="#ededed"
+KOVA_COLOR_SUBTLE="#52525b"
+KOVA_COLOR_STATUS_CRIT="#ef4444"
+KOVA_COLOR_STATUS_WARN="#f59e0b"
+
+# Prompt segments
+KOVA_USER="%n"
+KOVA_HOST="%m"
+KOVA_DIR="%~"
+KOVA_GIT="\$(git_branch)"
+
+# Prompt: user@host dir git_prompt $#
+POKOVA_PROMPT='%F{$KOVA_COLOR_SUBTLE}%n@%m%f %F{$KOVA_COLOR_TEXT}%~%f\$(git_branch)%F{$KOVA_COLOR_SUBTLE} %#%f'
+
+# Alias for kova update
+alias kova-up='kova update'
+
+# Alias for kova report
+alias kova-apps='kova report'

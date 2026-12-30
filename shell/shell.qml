@@ -68,7 +68,7 @@ ShellRoot {
     // Lightweight update check (silent when offline or unauthenticated).
     Process {
         id: updateProc
-        command: ["/usr/local/bin/kova", "check-update"]
+        command: ["/usr/bin/kova", "check-update"]
         stdout: SplitParser {
             onRead: data => {
                 const clean = String(data).replace(/\x1b\[[0-9;]*m/g, "")

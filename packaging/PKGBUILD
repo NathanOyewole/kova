@@ -70,7 +70,6 @@ package_kova-desktop() {
              'adwaita-icon-theme' 'papirus-icon-theme' 'gnome-themes-extra'
              'gsettings-desktop-schemas')
     backup=(
-        'etc/skel/.zshrc'
         'etc/skel/.config/hypr/hyprland.lua'
         'etc/skel/.config/niri/config.kdl'
         'etc/skel/.config/kitty/kitty.conf'

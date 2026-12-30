@@ -6,18 +6,30 @@ import "../theme"
 import "../core"
 import "../components"
 
-Item {
+PanelWindow {
     id: root
     anchors { top: true; left: true; right: true }
-    height: 52
+    implicitHeight: 46
+    exclusiveZone: 46
+    color: "transparent"
 
-    // Three floating island panels — anchored layout for precise edge control
-    Item {
-        anchors { fill: parent; topMargin: 8; leftMargin: 10; rightMargin: 10 }
-        // Left island anchored to left
-        KovaPanel {
+    // Three floating island panels — anchored to screen edges with 10px margins
+    PanelWindow {
+        anchors { top: true; left: true; right: true }
+        implicitHeight: 52
+        exclusiveZone: 52
+        color: "transparent"
+    }
+    Row {
+        anchors { fill: parent; topMargin: 6; leftMargin: 10; rightMargin: 10 }
+        spacing: 12
+
+        // LEFT ISLAND: KOVA brand + workspace pills (anchored to LEFT)
+        Item {
             id: leftIsland
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            anchors.left: parent.left
+            anchors.leftMargin: 10
+            verticalCenter: parent.verticalCenter
             height: 34
             radius: Tokens.radiusLg
 
@@ -97,39 +109,48 @@ Item {
             }
         }
 
-        // Center island anchored to horizontal center
-        KovaPanel {
+        // CENTER ISLAND: Precision Clock (anchored HORIZONTAL CENTER)
+        Item {
             id: centerIsland
-            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-            height: 34
-            radius: Tokens.radiusLg
-
-            Row {
-                anchors.centerIn: parent
-                spacing: Tokens.spaceSm
-                // REMOVED: redundant green dot next to clock (was at line 112)
-                Text {
-                    id: clockText
-                    color: Tokens.liveTextPrimary
-                    font.family: Tokens.fontMono
-                    font.pixelSize: Tokens.textSm
-                    font.weight: Font.Medium
-                    text: Qt.formatTime(new Date(), "HH:mm:ss")
-                    Timer { interval: 1000; running: true; repeat: true; onTriggered: clockText.text = Qt.formatTime(new Date(), "HH:mm:ss") }
-                }
-            }
-        }
-
-        // Right island anchored to RIGHT EDGE — no clipping
-        KovaPanel {
-            id: rightIsland
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.leftMargin: 12
+            verticalCenter: parent.verticalCenter
             height: 34
             radius: Tokens.radiusLg
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-                spacing: Tokens.spaceSm // tighter horizontal spacing
+                spacing: Tokens.spaceSm
+
+                // Clock (center)
+                Row {
+                    anchors.centerIn: parent
+                    spacing: Tokens.spaceSm
+                    Text {
+                        id: clockText
+                        color: Tokens.liveTextPrimary
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.textSm
+                        font.weight: Font.Medium
+                        text: Qt.formatTime(new Date(), "HH:mm:ss")
+                        Timer { interval: 1000; running: true; repeat: true; onTriggered: clockText.text = Qt.formatTime(new Date(), "HH:mm:ss") }
+                    }
+                }
+            }
+        }
+
+        // RIGHT ISLAND: SYS + telemetry (anchored to RIGHT)
+        Item {
+            id: rightIsland
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            verticalCenter: parent.verticalCenter
+            height: 34
+            radius: Tokens.radiusLg
+
+            RowLayout {
+                anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
+                spacing: Tokens.spaceSm
 
                 // Battery (only if present)
                 Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter; visible: KovaState.battery > 0
@@ -137,13 +158,12 @@ Item {
                     Text { text: KovaState.battery + "%"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                 }
 
-                // Update indicator dot — ONLY green dot for ACTIVE/ALERT state (update available)
+                // Update indicator dot — ONLY green dot for ACTIVE/ALERT state
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; visible: KovaState.updateAvailable; color: Tokens.liveAccent }
 
-                // Settings button ("SYS") — NO green dot by default, only glow when open
+                // Settings button ("SYS") — NO green dot by default
                 Rectangle {
                     id: settingsButton
-                    Layout.alignment: Qt.AlignVCenter
                     width: 34; height: 24; radius: 10
                     color: settingsArea.containsMouse || KovaState.settingsOpen ? Tokens.controlHover : "transparent"
                     border.width: Tokens.borderWidth
@@ -154,9 +174,9 @@ Item {
                     MouseArea { id: settingsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { KovaState.drawerOpen = false; KovaState.launcherOpen = false; KovaState.settingsOpen = !KovaState.settingsOpen } }
                 }
 
-                // Memory bar + text — constrained width to prevent overflow
+                // Memory bar + text — constrained width, elided
                 Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
-                    Layout.maximumWidth: 120 // prevents MEM text from overflowing
+                    Layout.maximumWidth: 120
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 12; radius: 2; color: Tokens.sliderTrack
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(2, parent.height * (KovaState.telemetryReady && KovaState.memTotal > 0 ? Math.min(1, KovaState.memUsed / KovaState.memTotal) : 0)); radius: 2; color: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.liveAccent }
                     }
@@ -164,8 +184,7 @@ Item {
                         readonly property bool highMem: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8
                         text: KovaState.telemetryReady ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G" : "MEM --"
                         color: highMem ? Tokens.statusWarn : Tokens.liveTextSecondary
-                        font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
-                        elide: Text.ElideRight
+                        font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; elide: Text.ElideRight
                     }
                 }
 
@@ -179,14 +198,5 @@ Item {
                 }
             }
         }
-    }
-
-    // Exclusive zone: reserve space for all three islands so tiled windows never slide underneath
-    PanelWindow {
-        anchors { top: true; left: true; right: true }
-        implicitHeight: 52
-        exclusiveZone: 52
-        color: "transparent"
-        visible: false
     }
 }

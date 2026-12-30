@@ -166,6 +166,27 @@ refresh_desktop_caches() {
         glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || true
     fi
 }
+
+# Promote a newer .pacnew or .kova-new file (if present) for /etc/skel/.zshrc.
+promote_pacnew_configs() {
+    [ -z "$ROOT" ] || return 0
+    local base="/etc/skel/.zshrc"
+    local pacnew="/etc/skel/.zshrc.pacnew"
+    local kovanew="/etc/skel/.zshrc.kova-new"
+
+    if [ -f "$pacnew" ] && [ "$pacnew" -nt "$base" ]; then
+        cp -f "$pacnew" "$base"
+        echo "[KOVA] Promoted .zshrc.pacnew (newer)"
+    fi
+    if [ -f "$kovanew" ] && [ "$kovanew" -nt "$base" ]; then
+        cp -f "$kovanew" "$base"
+        echo "[KOVA] Promoted .zshrc.kova-new (newer)"
+    fi
+    # Clean up stale files
+    [ -f "$pacnew" ] && rm -f "$pacnew"
+    [ -f "$kovanew" ] && rm -f "$kovanew"
+}
+
 refresh_desktop_caches
 
 # Sync user configs from /etc/skel templates to each user's home directory.
@@ -232,6 +253,7 @@ sync_user_configs() {
 }
 
 if [ "$MODE" = "--post-install" ] || [ "$MODE" = "--refresh-initramfs" ]; then
+    promote_pacnew_configs
     if [ -z "$ROOT" ] \
         && [ -f "$ETC/mkinitcpio.conf" ] \
         && [ ! -f "$ETC/mkinitcpio.conf.d/archiso.conf" ] \

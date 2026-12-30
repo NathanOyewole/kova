@@ -687,18 +687,26 @@ grep -q "$VERSION" <("$TMP/kova" --version) || fail "kova --version mismatch"
 pass "C++ compile and CLI version"
 
 echo "[KOVA] Checking QML syntax..."
-QMLFORMAT="$(command -v qmlformat || true)"
-if [ -z "$QMLFORMAT" ] && [ -x /usr/lib/qt6/bin/qmlformat ]; then
-    QMLFORMAT="/usr/lib/qt6/bin/qmlformat"
+# Try qmllint first (preferred), fall back to qmlformat
+QMLCHECK="$(command -v qmllint || true)"
+if [ -z "$QMLCHECK" ]; then
+    QMLCHECK="/usr/lib/qt6/bin/qmlformat"
 fi
-if [ -n "$QMLFORMAT" ]; then
+if [ -n "$QMLCHECK" ]; then
+    QML_FAILED=0
     while IFS= read -r -d '' qml; do
-        "$QMLFORMAT" --ignore-settings "$qml" >/dev/null 2>"$TMP/qml.err" \
-            || { cat "$TMP/qml.err" >&2; fail "QML syntax: $qml"; }
+        # Run syntax check: qmllint or qmlformat --dry-run
+        if ! "$QMLCHECK" --ignore-settings "$qml" >/dev/null 2>"$TMP/qml.err"; then
+            cat "$TMP/qml.err" >&2
+            QML_FAILED=1
+        fi
     done < <(find shell -type f -name '*.qml' -print0)
+    if [ "$QML_FAILED" -eq 1 ]; then
+        fail "QML syntax error(s) found in shell/*.qml"
+    fi
     pass "QML syntax"
 else
-    echo "  (skipped: qmlformat not installed)"
+    echo "  (skipped: QML linting tool not available)"
 fi
 
 echo "[KOVA] Checking telemetry and Git truthfulness..."
