@@ -131,12 +131,14 @@ hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call k
 hl.bind("SUPER + D", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova toggleLauncher"))
 hl.bind("SUPER + Q", hl.dsp.window.close())
 hl.bind("SUPER + M", hl.dsp.exit())
-hl.bind("SUPER + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind("SUPER + L", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova lock"))
 hl.bind("SUPER + comma", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova toggleSettings"))
 hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd("sh -c 'cliphist list | fuzzel --dmenu | cliphist decode | wl-copy'"))
 hl.bind("Print", hl.dsp.exec_cmd("kova-screenshot"))
+
+-- Resize active window
+hl.bind("SUPER + R", hl.dsp.exec_cmd("hyprctl dispatch resizeactive +5 0"))
 
 -- Hardware keys
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"))
@@ -144,6 +146,20 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"))
+
+-- Hyprland Minimal Tiling Navigation
+-- focus/swap window
+hl.bind("SUPER + H", hl.dsp.focus({ direction = "left" }))
+hl.bind("SUPER + J", hl.dsp.focus({ direction = "down" }))
+hl.bind("SUPER + K", hl.dsp.focus({ direction = "up" }))
+hl.bind("SUPER + L", hl.dsp.focus({ direction = "right" }))
+hl.bind("SUPER + SHIFT + H", hl.dsp.window.move({ direction = "left" }))
+hl.bind("SUPER + SHIFT + J", hl.dsp.window.move({ direction = "down" }))
+hl.bind("SUPER + SHIFT + K", hl.dsp.window.move({ direction = "up" }))
+hl.bind("SUPER + SHIFT + L", hl.dsp.window.move({ direction = "right" }))
+
+-- toggle split
+hl.bind("SUPER + T", hl.dsp.exec_cmd("hyprctl dispatch togglesplit"))
 
 -- Workspace Navigation
 for i = 1, 5 do
