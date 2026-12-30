@@ -17,12 +17,12 @@ Rectangle {
     radius: height / 2
     antialiasing: true
 
-    color: root.checked ? Tokens.accentSoft
+    color: root.checked ? Tokens.liveAccentSoft
                         : Qt.rgba(1, 1, 1, root.hovered ? 0.10 : 0.06)
     border.width: Tokens.borderWidth
     border.color: root.checked
-                  ? (root.hovered ? Tokens.accent : Tokens.accentGlow)
-                  : (root.hovered ? Tokens.borderActive : Tokens.cardBorder)
+                  ? (root.hovered ? Tokens.liveAccent : Tokens.liveAccentGlow)
+                  : (root.hovered ? Tokens.liveBorderActive : Tokens.cardBorder)
 
     Behavior on color {
         ColorAnimation { duration: root.animationDuration; easing.type: Easing.OutCubic }
@@ -39,7 +39,7 @@ Rectangle {
         height: 18
         radius: 9
         antialiasing: true
-        color: root.checked ? Tokens.accent : Tokens.textSecondary
+        color: root.checked ? Tokens.liveAccent : Tokens.liveTextSecondary
 
         Behavior on x {
             NumberAnimation {
@@ -57,7 +57,7 @@ Rectangle {
             width: root.checked ? 8 : 6
             height: 2
             radius: 1
-            color: root.checked ? Tokens.bgBase : Tokens.bgSurface
+            color: root.checked ? Tokens.liveBgBase : Tokens.liveBgSurface
 
             Behavior on width {
                 NumberAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }

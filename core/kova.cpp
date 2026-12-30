@@ -33,6 +33,10 @@ const std::string BOLD = "\033[1m";
 const std::string RESET = "\033[0m";
 
 const std::string DEFAULT_UPDATE_REPO = "NathanOyewole/kova";
+const std::string KOVA_REPO_STABLE_URL =
+    "https://nathanoyewole.github.io/kova/repo/stable/$arch";
+const std::string KOVA_REPO_ROLLING_URL =
+    "https://nathanoyewole.github.io/kova/repo/main/$arch";
 
 void step(const std::string &msg) {
   std::cout << LIME << BOLD << ":: " << RESET << WHITE << BOLD << msg << RESET
@@ -285,6 +289,60 @@ bool setUserConfigKey(const std::string &key, const std::string &value) {
   return true;
 }
 
+enum class RepoChannelSwitch { NoConfig, AlreadySet, Updated, Custom, Failed };
+
+bool kovaRepoPointsToRolling() {
+  const std::string content = readFile(rooted("/etc/pacman.d/kova-repo.conf"));
+  return content.find(KOVA_REPO_ROLLING_URL) != std::string::npos;
+}
+
+RepoChannelSwitch switchKovaRepoChannel(bool rolling) {
+  const std::string path = rooted("/etc/pacman.d/kova-repo.conf");
+  std::error_code ec;
+  if (!fs::exists(path, ec))
+    return RepoChannelSwitch::NoConfig;
+  const std::string target =
+      rolling ? KOVA_REPO_ROLLING_URL : KOVA_REPO_STABLE_URL;
+  const std::string other =
+      rolling ? KOVA_REPO_STABLE_URL : KOVA_REPO_ROLLING_URL;
+  std::string content = readFile(path);
+  if (content.find(target) != std::string::npos)
+    return RepoChannelSwitch::AlreadySet;
+  if (content.find(other) == std::string::npos)
+    return RepoChannelSwitch::Custom;
+  size_t pos = 0;
+  while ((pos = content.find(other, pos)) != std::string::npos) {
+    content.replace(pos, other.size(), target);
+    pos += target.size();
+  }
+  std::string tmpl = "/tmp/kova-repo-conf-XXXXXX";
+  std::vector<char> buf(tmpl.begin(), tmpl.end());
+  buf.push_back('\0');
+  const int fd = mkstemp(buf.data());
+  if (fd < 0)
+    return RepoChannelSwitch::Failed;
+  const std::string tmpPath(buf.data());
+  close(fd);
+  {
+    std::ofstream out(tmpPath);
+    if (!out) {
+      fs::remove(tmpPath, ec);
+      return RepoChannelSwitch::Failed;
+    }
+    out << content;
+  }
+  chmod(tmpPath.c_str(), 0644);
+  int rc = 0;
+  if (!installRoot().empty()) {
+    fs::copy_file(tmpPath, path, fs::copy_options::overwrite_existing, ec);
+    rc = ec ? 1 : 0;
+  } else {
+    rc = runCommand(privileged({"install", "-m644", tmpPath, path}));
+  }
+  fs::remove(tmpPath, ec);
+  return rc == 0 ? RepoChannelSwitch::Updated : RepoChannelSwitch::Failed;
+}
+
 std::string envOrEmpty(const char *name) {
   const char *value = std::getenv(name);
   return value ? value : "";
@@ -435,6 +493,13 @@ int printChannel() {
   } else {
     std::cout << WHITE << "CHANNEL : " << RESET << tag << "\n";
   }
+  if (fs::exists(rooted("/etc/pacman.d/kova-repo.conf"))) {
+    std::cout << WHITE << "PACKAGES: " << RESET
+              << (kovaRepoPointsToRolling()
+                      ? "rolling ([kova-repo] main)"
+                      : "stable ([kova-repo] stable)")
+              << "\n";
+  }
   printDivider();
   std::cout << MUTED
             << "Set with: kova channel stable|main-latest" << RESET << "\n";
@@ -455,6 +520,18 @@ int setChannel(const std::string &channel) {
   if (!setUserConfigKey("release_tag", value)) {
     warn("could not write user update configuration");
     return 1;
+  }
+  const bool rolling = !value.empty();
+  const RepoChannelSwitch repoSwitch = switchKovaRepoChannel(rolling);
+  if (repoSwitch == RepoChannelSwitch::Updated) {
+    step(rolling ? "[kova-repo] switched to the rolling main package repository."
+                 : "[kova-repo] switched to the stable package repository.");
+  } else if (repoSwitch == RepoChannelSwitch::Custom) {
+    warn("custom [kova-repo] Server left unchanged; update it manually to "
+         "switch package channels.");
+  } else if (repoSwitch == RepoChannelSwitch::Failed) {
+    warn("could not update /etc/pacman.d/kova-repo.conf; rerun from an "
+         "interactive terminal with sudo access or edit its Server line.");
   }
   step(value.empty() ? "Update channel set to stable releases."
                      : "Update channel set to main-latest rolling builds.");
@@ -1601,8 +1678,9 @@ int checkKovaUpdate() {
               << "update available" << RESET << MUTED << "  (rolling build)"
               << RESET << "\n";
     std::cout << MUTED
-              << "Run 'kova update --kova-only' to refresh the rolling KOVA "
-                 "layer."
+              << "Run 'kova update' to upgrade Arch + KOVA packages from "
+                 "[kova-repo], or set KOVA_UPDATE_BACKEND=bundle to use the "
+                 "update bundle."
               << RESET << "\n";
   } else if (cmp > 0) {
     std::cout << LIME << BOLD << "STATUS    : " << RESET << LIME
@@ -1898,6 +1976,10 @@ int main(int argc, char *argv[]) {
     }
 
     const std::string versionBefore = installedKovaVersion();
+    const bool rollingChannel = isRollingUpdateChannel();
+    const bool repoConfigured = kovaRepoConfigured();
+    const bool repoChannelReady =
+        repoConfigured && (!rollingChannel || kovaRepoPointsToRolling());
     bool repoFallback = false;
     if (!kovaOnly) {
       const bool packageWasInstalled = kovaPackageInstalled();
@@ -1911,7 +1993,7 @@ int main(int argc, char *argv[]) {
       const int rc = runCommand(cmd);
       if (rc != 0) {
         if (!systemOnly && !packageWasInstalled &&
-            !isRollingUpdateChannel() && kovaRepoConfigured()) {
+            !rollingChannel && kovaRepoConfigured()) {
           warn("package repository sync failed; falling back to the KOVA "
                "update bundle");
           repoFallback = true;
@@ -1922,9 +2004,14 @@ int main(int argc, char *argv[]) {
       }
     }
 
+    if (!systemOnly && rollingChannel && repoConfigured &&
+        !kovaRepoPointsToRolling()) {
+      warn("[kova-repo] still points at the stable channel; run 'kova channel "
+           "main-latest' to switch it (using the update bundle for now)");
+    }
+
     bool repoManaged = false;
-    if (!systemOnly && !repoFallback && !isRollingUpdateChannel() &&
-        kovaRepoConfigured()) {
+    if (!systemOnly && !repoFallback && repoChannelReady) {
       if (kovaPackageInstalled()) {
         if (kovaOnly) {
           warn("--kova-only is the bundle fallback, not the [kova-repo] path");

@@ -375,11 +375,11 @@ install_network_root() {
     say "Downloading and installing packages from Arch repositories..."
     mapfile -t PKGS < <(grep -vE '^[[:space:]]*(#|$)' "$PKG_FILE")
     local -a OFFICIAL_PKGS=()
-    local has_kova_system=0
+    local has_kova_packages=0
     for pkg in "${PKGS[@]}"; do
         case "$pkg" in
-            kova-system|kova-cli|kova-desktop)
-                has_kova_system=1
+            kova-system|kova-cli|kova-desktop|termwall)
+                has_kova_packages=1
                 ;;
             *)
                 OFFICIAL_PKGS+=("$pkg")
@@ -387,11 +387,12 @@ install_network_root() {
         esac
     done
     pacstrap -K /mnt "${OFFICIAL_PKGS[@]}"
-    if [ "$has_kova_system" -eq 1 ]; then
+    if [ "$has_kova_packages" -eq 1 ]; then
         say "Installing the embedded KOVA packages..."
         local -a local_pkgs=()
         mapfile -t local_pkgs < <(find /usr/share/kova/local -maxdepth 1 \
-            -name 'kova-*.pkg.tar.zst' -type f 2>/dev/null | sort)
+            \( -name 'kova-*.pkg.tar.zst' -o -name 'termwall-*.pkg.tar.zst' \) \
+            -type f 2>/dev/null | sort)
         [ "${#local_pkgs[@]}" -gt 0 ] \
             || die "embedded KOVA packages are missing; rebuild the ISO"
         mkdir -p /mnt/var/cache/kova/local

@@ -18,7 +18,7 @@ Variants {
             right: true
             bottom: true
         }
-        color: Tokens.bgBase
+        color: Tokens.liveBgBase
         WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "kova-background"

@@ -30,19 +30,19 @@ KovaPanel {
 
     readonly property color stateColor: {
         if (gitReady)
-            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.accent
-        return gitError ? Tokens.statusWarn : Tokens.textSecondary
+            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.liveAccent
+        return gitError ? Tokens.statusWarn : Tokens.liveTextSecondary
     }
 
     readonly property color stateBackground: {
         if (gitReady)
-            return KovaState.gitDirty ? Tokens.statusWarnSoft : Tokens.accentSoft
+            return KovaState.gitDirty ? Tokens.statusWarnSoft : Tokens.liveAccentSoft
         return Tokens.controlFill
     }
 
     readonly property color stateBorder: {
         if (gitReady)
-            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.accentGlow
+            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.liveAccentGlow
         return Tokens.cardBorder
     }
 
@@ -69,13 +69,13 @@ KovaPanel {
     component DataRow: RowLayout {
         property string keyText: ""
         property string valText: ""
-        property color valColor: Tokens.textPrimary
+        property color valColor: Tokens.liveTextPrimary
 
         Layout.fillWidth: true
 
         Text {
             text: keyText
-            color: Tokens.textMuted
+            color: Tokens.liveTextMuted
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textXs
         }
@@ -105,7 +105,7 @@ KovaPanel {
 
             Text {
                 text: "DEVELOPMENT / GIT"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -147,7 +147,7 @@ KovaPanel {
             Text {
                 Layout.fillWidth: true
                 text: root.titleText
-                color: root.gitReady ? Tokens.textPrimary : Tokens.textSecondary
+                color: root.gitReady ? Tokens.liveTextPrimary : Tokens.liveTextSecondary
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textMd
                 font.weight: Font.Medium
@@ -167,7 +167,7 @@ KovaPanel {
                     id: branchText
                     anchors.centerIn: parent
                     text: KovaState.gitBranch || "detached"
-                    color: Tokens.accent
+                    color: Tokens.liveAccent
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     font.weight: Font.Medium
@@ -183,7 +183,7 @@ KovaPanel {
         DataRow {
             keyText: "BRANCH"
             valText: root.gitReady ? KovaState.gitBranch : "--"
-            valColor: root.gitReady ? Tokens.accent : Tokens.textPrimary
+            valColor: root.gitReady ? Tokens.liveAccent : Tokens.liveTextPrimary
         }
 
         DataRow {

@@ -47,6 +47,10 @@ checking graceful "no hardware" fallbacks.
   navigates with PageUp/PageDown, hides Xfce-only helper entries, and launches
   kitty/Helium.
 - [ ] Settings panel opens and shows version, profile, and update channel.
+- [ ] `Alt+W` opens TermWall in floating centered kitty; `Alt+Shift+W` cycles
+  wallpapers; `kova-wallpaper set <path>` updates the backdrop and regenerates
+  Quickshell/Kitty/Hyprland/Niri palettes from `~/.local/state/kova/theme.json`;
+  Settings toggles adaptive wallpaper palette sync.
 - [ ] Screenshot (`Print`) saves to `~/Pictures/Screenshots` and shows a toast.
 - [ ] Lock screen (`Super+L`) locks and unlocks with the live password (`kova`)
   through the dedicated `quickshell` PAM service and aborts cleanly on IPC unlock.
@@ -81,8 +85,9 @@ checking graceful "no hardware" fallbacks.
 - [ ] Hyprland session works; Niri session works as alternate.
 - [ ] Telemetry starts with neutral `--` placeholders and updates truthfully.
 - [ ] Git widget correctly identifies `$HOME` repository state (or "NO REPO").
-- [ ] `pacman -Q kova-cli kova-desktop kova-system` reports all three split
-  packages, and `/etc/pacman.conf` includes `/etc/pacman.d/kova-repo.conf`.
+- [ ] `pacman -Q kova-cli kova-desktop kova-system termwall matugen` reports the
+  split packages plus TermWall and matugen, and `/etc/pacman.conf` includes
+  `/etc/pacman.d/kova-repo.conf`.
 - [ ] Template-managed `/etc` files are synchronized via
   `/usr/libexec/kova/kova-system-sync`: editing `/etc/motd` and running an
   update preserves the edit and creates `/etc/motd.kova-new`; accepting the
@@ -98,13 +103,17 @@ checking graceful "no hardware" fallbacks.
   bundle fallback and reports up to date/updates cleanly.
 - [ ] `kova update --iso <newer.iso>` applies the KOVA layer offline from an
   embedded ISO bundle and refreshes the initramfs.
-- [ ] `kova channel main-latest; kova update --kova-only` applies the rolling
-  `main-latest` bundle without requiring `--force` (online/authenticated).
+- [ ] `kova channel main-latest` switches `/etc/pacman.d/kova-repo.conf` to
+  `repo/main/$arch`; `kova update` upgrades Arch + KOVA packages from the
+  rolling repository without `--force` (online/authenticated). `kova channel
+  stable` switches back.
+- [ ] `KOVA_UPDATE_BACKEND=bundle kova update --kova-only` applies the rolling
+  or release bundle fallback without requiring `--force`.
 - [ ] `kova update --system-only` upgrades packages.
-- [ ] GitHub Pages `gh-pages` serves `/repo/stable/x86_64/kova-repo.db` and
-  `kova-cli-*.pkg.tar.zst`, `kova-desktop-*.pkg.tar.zst`, and
-  `kova-system-*.pkg.tar.zst`; a fresh `pacman -Syu` can fetch all three split
-  packages from `[kova-repo]`.
+- [ ] GitHub Pages `gh-pages` serves `/repo/stable/x86_64/` and
+  `/repo/main/x86_64/` repository databases and packages (`kova-cli`,
+  `kova-desktop`, `kova-system`, and `termwall`); a fresh `pacman -Syu` can
+  fetch all packages from `[kova-repo]`.
 - [ ] `kova profile set eco|balanced|performance` persists and applies on next login.
 - [ ] `kova channel stable|main-latest` persists update channel selection.
 - [ ] `kova doctor --fix` reports/fixes common config issues; `kova report` and
@@ -146,4 +155,5 @@ checking graceful "no hardware" fallbacks.
 - Private GitHub release updates need a token, `gh auth login`, or a custom
   `manifest_url`; public checks work unauthenticated and `kova report` shows
   `TOKEN : optional (unauthenticated)` when unset. The rolling `main-latest`
-  channel is for KOVA-layer updates.
+  channel upgrades packages from `repo/main/$arch`; the update bundle remains
+  the fallback.

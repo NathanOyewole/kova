@@ -82,7 +82,7 @@ WlSessionLock {
 
         Rectangle {
             anchors.fill: parent
-            color: Tokens.bgBase
+            color: Tokens.liveBgBase
 
             BrandBackdrop {}
 
@@ -106,7 +106,7 @@ WlSessionLock {
                     }
                     Text {
                         text: "KOVA // SESSION LOCKED"
-                        color: Tokens.textSecondary
+                        color: Tokens.liveTextSecondary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                         font.bold: true
@@ -120,7 +120,7 @@ WlSessionLock {
                     text: KovaState.telemetryReady
                           ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G  ·  CPU " + KovaState.cpuUsage + "%  ·  UP " + KovaState.uptime
                           : "TELEMETRY WAITING"
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                 }
@@ -135,7 +135,7 @@ WlSessionLock {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatTime(lockSurface.now, "HH:mm")
-                    color: Tokens.textPrimary
+                    color: Tokens.liveTextPrimary
                     font.family: Tokens.fontSans
                     font.pixelSize: 88
                     font.weight: Font.DemiBold
@@ -145,7 +145,7 @@ WlSessionLock {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatDate(lockSurface.now, "dddd / MMMM dd, yyyy").toUpperCase()
-                    color: Tokens.textSecondary
+                    color: Tokens.liveTextSecondary
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textSm
                     font.letterSpacing: 0.8
@@ -189,7 +189,7 @@ WlSessionLock {
 
                                 Text {
                                     text: "UNLOCK SESSION"
-                                    color: Tokens.textMuted
+                                    color: Tokens.liveTextMuted
                                     font.family: Tokens.fontMono
                                     font.pixelSize: Tokens.textXs
                                     font.bold: true
@@ -200,7 +200,7 @@ WlSessionLock {
 
                                 Text {
                                     text: "USER // " + (Quickshell.env("USER") || "KOVA").toUpperCase()
-                                    color: Tokens.textMuted
+                                    color: Tokens.liveTextMuted
                                     font.family: Tokens.fontMono
                                     font.pixelSize: Tokens.textXs
                                 }
@@ -241,7 +241,7 @@ WlSessionLock {
                                 Layout.alignment: Qt.AlignHCenter
                                 Layout.topMargin: Tokens.spaceXs
                                 text: lockSurface.errorMsg !== "" ? lockSurface.errorMsg : "TYPE PASSWORD + PRESS ENTER"
-                                color: lockSurface.errorMsg !== "" ? Tokens.statusCrit : Tokens.textMuted
+                                color: lockSurface.errorMsg !== "" ? Tokens.statusCrit : Tokens.liveTextMuted
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
                             }
@@ -258,7 +258,7 @@ WlSessionLock {
                     bottomMargin: Tokens.spaceXl
                 }
                 text: "KOVA LINUX // SECURE SESSION"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.letterSpacing: 0.8

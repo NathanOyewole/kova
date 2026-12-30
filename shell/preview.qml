@@ -12,7 +12,7 @@ FloatingWindow {
     title: "KOVA // UI Preview"
     implicitWidth: 380
     implicitHeight: 760
-    color: Tokens.bgBase
+    color: Tokens.liveBgBase
 
     // Preview shares the shipped desktop backdrop.
     BrandBackdrop {}

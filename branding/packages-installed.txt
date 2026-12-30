@@ -28,6 +28,8 @@ e2fsprogs
 gptfdisk
 sudo
 curl
+file
+jq
 zsh
 networkmanager
 wpa_supplicant
@@ -98,3 +100,5 @@ cliphist
 fuzzel
 wlsunset
 desktop-file-utils
+matugen
+termwall

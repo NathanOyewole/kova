@@ -36,7 +36,7 @@ Rectangle {
                         : root.hovered ? Tokens.controlHover : Tokens.fieldFill
     border.width: Tokens.borderWidth
     border.color: root.invalid ? Tokens.statusCrit
-                               : root.focused ? Tokens.accentGlow
+                               : root.focused ? Tokens.liveAccentGlow
                                : root.hovered ? Tokens.panelBorder : Tokens.cardBorder
 
     Behavior on color {
@@ -52,7 +52,7 @@ Rectangle {
         width: parent.width - x - Tokens.spaceMd
         text: root.placeholderText
         visible: editor.text.length === 0
-        color: Tokens.textSecondary
+        color: Tokens.liveTextSecondary
         opacity: root.focused ? 0.45 : 0.72
         font.family: Tokens.fontSans
         font.pixelSize: Tokens.textSm
@@ -64,9 +64,9 @@ Rectangle {
         x: Tokens.spaceMd
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - Tokens.spaceMd
-        color: root.password ? Tokens.accent : Tokens.textPrimary
-        selectionColor: Tokens.accentGlow
-        selectedTextColor: Tokens.bgBase
+        color: root.password ? Tokens.liveAccent : Tokens.liveTextPrimary
+        selectionColor: Tokens.liveAccentGlow
+        selectedTextColor: Tokens.liveBgBase
         font.family: root.password ? Tokens.fontMono : Tokens.fontSans
         font.pixelSize: root.password ? Tokens.textMd : Tokens.textSm
         font.letterSpacing: root.password ? 2 : 0

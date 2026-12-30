@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "modules"
 import "core"
+import "theme"
 
 ShellRoot {
     // Desktop backdrop on the Wayland background layer.
@@ -156,6 +157,53 @@ ShellRoot {
 
         function notify(title: string, detail: string): void {
             KovaState.notify(title, detail)
+        }
+
+        // Wallpaper/Theme IPC — called by kova-wallpaper for live palette updates
+        function updateWallpaper(wallpaperPath: string): void {
+            KovaState.wallpaperPath = wallpaperPath
+            themeFile.reload()
+        }
+    }
+
+    // Restore the selected wallpaper across shell restarts.
+    FileView {
+        id: currentWallpaperFile
+        path: Quickshell.env("HOME") + "/.local/state/kova/current-wallpaper"
+        watchChanges: true
+        preload: true
+
+        onFileChanged: reload()
+        onLoaded: {
+            const wall = text().trim()
+            if (wall.length > 0)
+                KovaState.wallpaperPath = wall
+        }
+        onLoadFailed: {
+            // No wallpaper state yet, use the default backdrop
+        }
+    }
+
+    // Live theme.json watcher for adaptive wallpaper palette sync
+    FileView {
+        id: themeFile
+        path: Quickshell.env("HOME") + "/.local/state/kova/theme.json"
+        watchChanges: true
+        preload: true
+
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const data = JSON.parse(text())
+                if (data.colors) {
+                    Tokens.applyTheme(data.colors)
+                }
+            } catch (e) {
+                // Invalid JSON, use default tokens
+            }
+        }
+        onLoadFailed: {
+            // File may not exist yet, that's ok
         }
     }
 }

@@ -149,8 +149,8 @@ KovaPanel {
                 Layout.preferredWidth: 6
                 Layout.preferredHeight: 6
                 radius: 3
-                color: row.checked ? (row.warning ? Tokens.statusWarn : Tokens.accent)
-                                   : Tokens.textMuted
+                color: row.checked ? (row.warning ? Tokens.statusWarn : Tokens.liveAccent)
+                                   : Tokens.liveTextMuted
             }
 
             ColumnLayout {
@@ -158,7 +158,7 @@ KovaPanel {
 
                 Text {
                     text: row.label
-                    color: row.checked ? Tokens.textPrimary : Tokens.textSecondary
+                    color: row.checked ? Tokens.liveTextPrimary : Tokens.liveTextSecondary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textSm
                     font.weight: Font.Medium
@@ -166,7 +166,7 @@ KovaPanel {
 
                 Text {
                     text: row.detail
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
                 }
@@ -208,7 +208,7 @@ KovaPanel {
 
             Text {
                 text: "QUICK ACTIONS"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -219,7 +219,7 @@ KovaPanel {
 
             Text {
                 text: root.powerProfile.toUpperCase()
-                color: root.perfMode ? Tokens.statusWarn : Tokens.accent
+                color: root.perfMode ? Tokens.statusWarn : Tokens.liveAccent
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true

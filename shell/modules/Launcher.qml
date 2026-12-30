@@ -225,7 +225,7 @@ PanelWindow {
 
                 Text {
                     text: "KOVA // LAUNCHER"
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     font.bold: true
@@ -236,7 +236,7 @@ PanelWindow {
 
                 Text {
                     text: launcher.filtered.length + " RESULTS"
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
                 }
@@ -296,7 +296,7 @@ PanelWindow {
                                     : rowArea.containsMouse ? Tokens.controlFill
                                     : "transparent"
                     border.width: Tokens.borderWidth
-                    border.color: selected ? Tokens.accentGlow : "transparent"
+                    border.color: selected ? Tokens.liveAccentGlow : "transparent"
 
                     RowLayout {
                         anchors {
@@ -310,14 +310,14 @@ PanelWindow {
                             Layout.preferredWidth: 28
                             Layout.preferredHeight: 28
                             radius: 8
-                            color: resultRow.selected ? Tokens.accentSoft : Tokens.controlFill
+                            color: resultRow.selected ? Tokens.liveAccentSoft : Tokens.controlFill
                             border.width: Tokens.borderWidth
                             border.color: Tokens.cardBorder
 
                             Text {
                                 anchors.centerIn: parent
                                 text: resultRow.modelData.name.charAt(0).toUpperCase()
-                                color: resultRow.selected ? Tokens.accent : Tokens.textSecondary
+                                color: resultRow.selected ? Tokens.liveAccent : Tokens.liveTextSecondary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textSm
                                 font.bold: true
@@ -331,7 +331,7 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true
                                 text: resultRow.modelData.name
-                                color: Tokens.textPrimary
+                                color: Tokens.liveTextPrimary
                                 font.family: Tokens.fontSans
                                 font.pixelSize: Tokens.textSm
                                 font.weight: Font.Medium
@@ -341,7 +341,7 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true
                                 text: resultRow.modelData.detail
-                                color: Tokens.textMuted
+                                color: Tokens.liveTextMuted
                                 font.family: Tokens.fontMono
                                 font.pixelSize: 9
                                 elide: Text.ElideRight
@@ -351,7 +351,7 @@ PanelWindow {
                         Text {
                             visible: resultRow.selected
                             text: "ENTER"
-                            color: Tokens.accent
+                            color: Tokens.liveAccent
                             font.family: Tokens.fontMono
                             font.pixelSize: 9
                             font.bold: true
@@ -376,7 +376,7 @@ PanelWindow {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 text: "NO MATCHES"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }

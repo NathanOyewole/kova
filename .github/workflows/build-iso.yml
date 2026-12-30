@@ -129,6 +129,7 @@ jobs:
           test -x "$WORK/usr/libexec/kova/kova-system-sync"
           test -x "$WORK/usr/libexec/kova/kova-radio-init"
           test -x "$WORK/usr/libexec/kova/kova-config-validator"
+          test -x "$WORK/usr/local/bin/kova-wallpaper"
           test -f "$WORK/usr/share/kova/templates/etc/pam.d/quickshell"
           test -f "$WORK/usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf"
           rm -rf "$WORK"

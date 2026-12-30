@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: kova-main-update
-  cancel-in-progress: true
+  group: kova-pages
+  cancel-in-progress: false
 
 jobs:
   update-bundle:
@@ -22,22 +22,35 @@ jobs:
     steps:
       - name: Checkout KOVA repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install build dependencies
         run: |
           pacman-key --init
           pacman-key --populate archlinux
-          pacman -Syu --noconfirm gcc rust tar gzip curl
+          pacman -Syu --noconfirm gcc rust tar gzip curl fakeroot git zstd
           cargo build --release --manifest-path kova-config-validator/Cargo.toml
           cargo build --release --manifest-path kova-scan/Cargo.toml
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+
+      - name: Compute rolling package version
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          COUNT="$(git rev-list --count HEAD)"
+          SHA="$(git rev-parse --short=8 HEAD)"
+          PKGVER="${VERSION}.r${COUNT}.g${SHA}"
+          echo "KOVA_PKGVER=$PKGVER" >> "$GITHUB_ENV"
+          echo "Rolling package version: $PKGVER"
 
       - name: Build KOVA platform update bundle
         shell: bash
         run: |
           chmod +x scripts/*.sh
-          VERSION="$(tr -d '[:space:]' < VERSION)"
-          KOVA_RELEASE_TAG="main-latest" ./scripts/build-update.sh
-          test -f "dist/kova-update-$VERSION.tar.gz"
+          KOVA_VERSION="$KOVA_PKGVER" KOVA_RELEASE_TAG="main-latest" ./scripts/build-update.sh
+          test -f "dist/kova-update-$KOVA_PKGVER.tar.gz"
           test -f dist/latest.json
           (
             cd dist
@@ -45,19 +58,65 @@ jobs:
             cat SHA256SUMS
           )
 
+      - name: Build rolling KOVA packages and repository
+        shell: bash
+        env:
+          KOVA_ROLLING_REPO_URL: 'https://nathanoyewole.github.io/kova/repo/main/$arch'
+        run: |
+          runuser -u builder -- env HOME=/home/builder USER=builder \
+            KOVA_VERSION="$KOVA_PKGVER" \
+            KOVA_PKGREL=1 \
+            KOVA_REPO_CHANNEL=main \
+            KOVA_REPO_URL="$KOVA_ROLLING_REPO_URL" \
+            KOVA_REPO_DIR="$GITHUB_WORKSPACE/site/repo/main/x86_64" \
+            bash -c '
+              set -euo pipefail
+              cd "$1"
+              chmod +x scripts/*.sh
+              ./scripts/build-repo.sh
+            ' _ "$GITHUB_WORKSPACE"
+          ROOT="$GITHUB_WORKSPACE/site/repo/main/x86_64"
+          test -f "$ROOT/kova-repo.db"
+          test -f "$ROOT/kova-repo.db.tar.gz"
+          test -f "$ROOT/kova-repo.files"
+          for component in kova-cli kova-desktop kova-system; do
+            test -f "$ROOT/${component}-$KOVA_PKGVER-1-x86_64.pkg.tar.zst"
+          done
+          compgen -G "$ROOT/termwall-*.pkg.tar.zst" >/dev/null
+          touch "$GITHUB_WORKSPACE/site/.nojekyll"
+
+      - name: Smoke-test rolling repository packages
+        shell: bash
+        run: |
+          ROOT="$GITHUB_WORKSPACE/site/repo/main/x86_64"
+          TERMWALL_PKG="$(find "$ROOT" -maxdepth 1 -name 'termwall-*.pkg.tar.zst' -type f | head -n 1)"
+          test -n "$TERMWALL_PKG"
+          WORK="$(mktemp -d)"
+          tar --zstd -xf "$TERMWALL_PKG" -C "$WORK"
+          test -L "$WORK/usr/bin/termwall"
+          test -f "$WORK/usr/lib/termwall/termwall.sh"
+          test -f "$WORK/usr/lib/termwall/sources/wallhaven.sh"
+          rm -rf "$WORK"
+          WORK="$(mktemp -d)"
+          tar --zstd -xf "$ROOT/kova-cli-$KOVA_PKGVER-1-x86_64.pkg.tar.zst" -C "$WORK"
+          test -x "$WORK/usr/local/bin/kova-wallpaper"
+          grep -Fq 'Server = https://nathanoyewole.github.io/kova/repo/main/$arch' \
+            "$WORK/etc/pacman.d/kova-repo.conf"
+          rm -rf "$WORK"
+
       - name: Smoke-test update bundle
         shell: bash
         run: |
-          VERSION="$(tr -d '[:space:]' < VERSION)"
           WORK="$(mktemp -d)"
-          tar -xzf "dist/kova-update-$VERSION.tar.gz" -C "$WORK"
-          "$WORK/usr/local/bin/kova" --version | grep -q "$VERSION"
+          tar -xzf "dist/kova-update-$KOVA_PKGVER.tar.gz" -C "$WORK"
+          "$WORK/usr/local/bin/kova" --version | grep -Fq "$KOVA_PKGVER"
           test -f "$WORK/usr/share/kova/shell/shell.qml"
           test -x "$WORK/usr/libexec/kova/kova-telemetry"
           test -x "$WORK/usr/libexec/kova/kova-system-sync"
           test -x "$WORK/usr/libexec/kova/kova-radio-init"
           test -x "$WORK/usr/libexec/kova/kova-config-validator"
           test -x "$WORK/usr/local/bin/kova-scan"
+          test -x "$WORK/usr/local/bin/kova-wallpaper"
           test -f "$WORK/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua"
           test -f "$WORK/usr/share/kova/templates/etc/pam.d/quickshell"
           test -f "$WORK/usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf"
@@ -75,16 +134,22 @@ jobs:
           make_latest: false
           overwrite_files: true
           body: |
-            Rolling KOVA platform layer from `main` at commit
+            Rolling KOVA platform layer and packages from `main` at commit
             `${{ github.sha }}`.
 
-            This is a lightweight update bundle for `kova update`, not an ISO.
-            On an installed system:
+            This publishes the `main-latest` update bundle and the rolling
+            `[kova-repo]` package repository, not an ISO. On an installed
+            system:
 
             ```bash
             kova channel main-latest
-            kova update --kova-only
+            kova update
             ```
+
+            `kova update` upgrades Arch packages and KOVA packages
+            (`kova-cli`, `kova-desktop`, `kova-system`, `termwall`) together
+            through pacman. `KOVA_UPDATE_BACKEND=bundle kova update --kova-only`
+            remains the bundle fallback.
 
             Boot-critical changes still require a tagged or manually built ISO.
           files: |
@@ -92,3 +157,12 @@ jobs:
             dist/latest.json
             dist/SHA256SUMS
           fail_on_unmatched_files: true
+
+      - name: Publish rolling pacman repository
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./site
+          keep_files: true
+          commit_message: Deploy KOVA rolling repository

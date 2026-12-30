@@ -81,14 +81,14 @@ PanelWindow {
                         Layout.preferredWidth: 7
                         Layout.preferredHeight: 7
                         radius: 3.5
-                        color: Tokens.accent
+                        color: Tokens.liveAccent
                     }
 
                     ColumnLayout {
                         spacing: 0
                         Text {
                             text: "KOVA // COMMAND DRAWER"
-                            color: Tokens.textPrimary
+                            color: Tokens.liveTextPrimary
                             font.family: Tokens.fontMono
                             font.pixelSize: Tokens.textXs
                             font.bold: true
@@ -96,7 +96,7 @@ PanelWindow {
                         }
                         Text {
                             text: "ARCH LINUX / ENGINEERED SESSION"
-                            color: Tokens.textMuted
+                            color: Tokens.liveTextMuted
                             font.family: Tokens.fontMono
                             font.pixelSize: 9
                         }
@@ -129,7 +129,7 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: "×"
-                            color: closeArea.containsMouse ? Tokens.textPrimary : Tokens.textSecondary
+                            color: closeArea.containsMouse ? Tokens.liveTextPrimary : Tokens.liveTextSecondary
                             font.family: Tokens.fontSans
                             font.pixelSize: 18
                         }

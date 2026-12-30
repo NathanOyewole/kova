@@ -26,7 +26,7 @@ KovaPanel {
 
             Text {
                 text: label
-                color: Tokens.textSecondary
+                color: Tokens.liveTextSecondary
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textSm
                 font.weight: Font.Medium
@@ -36,7 +36,7 @@ KovaPanel {
 
             Text {
                 text: valueText
-                color: high ? Tokens.statusWarn : Tokens.textPrimary
+                color: high ? Tokens.statusWarn : Tokens.liveTextPrimary
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -52,7 +52,7 @@ KovaPanel {
                 height: parent.height
                 width: Math.max(0, Math.min(1, ratio)) * parent.width
                 radius: height / 2
-                color: high || ratio > 0.8 ? Tokens.statusWarn : Tokens.accent
+                color: high || ratio > 0.8 ? Tokens.statusWarn : Tokens.liveAccent
 
                 Behavior on width {
                     NumberAnimation {
@@ -73,7 +73,7 @@ KovaPanel {
 
         Text {
             text: keyText
-            color: Tokens.textMuted
+            color: Tokens.liveTextMuted
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textXs
         }
@@ -82,7 +82,7 @@ KovaPanel {
 
         Text {
             text: valueText
-            color: Tokens.textPrimary
+            color: Tokens.liveTextPrimary
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textXs
         }
@@ -103,7 +103,7 @@ KovaPanel {
 
             Text {
                 text: "SYSTEM / TELEMETRY"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -119,11 +119,11 @@ KovaPanel {
                     width: 6
                     height: 6
                     radius: 3
-                    color: root.ready ? Tokens.accent : Tokens.textMuted
+                    color: root.ready ? Tokens.liveAccent : Tokens.liveTextMuted
                 }
                 Text {
                     text: root.ready ? "OPERATIONAL" : "WAITING"
-                    color: root.ready ? Tokens.accent : Tokens.textMuted
+                    color: root.ready ? Tokens.liveAccent : Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     font.bold: true

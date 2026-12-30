@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: kova-repo-${{ github.ref }}
+  group: kova-pages
   cancel-in-progress: false
 
 jobs:
@@ -53,6 +53,7 @@ jobs:
             for component in kova-cli kova-desktop kova-system; do
               test -f "site/repo/stable/x86_64/${component}-$VERSION-1-x86_64.pkg.tar.zst"
             done
+            compgen -G "site/repo/stable/x86_64/termwall-*.pkg.tar.zst" >/dev/null
           ' _ "$GITHUB_WORKSPACE"
 
       - name: Smoke-test split packages and landing page
@@ -88,6 +89,17 @@ jobs:
           grep -q "^depend = kova-cli$" "$WORK/.PKGINFO"
           grep -q "^depend = kova-desktop$" "$WORK/.PKGINFO"
           rm -rf "$WORK"
+          TERMWALL_PKG="$(find "$REPO" -maxdepth 1 -name 'termwall-*.pkg.tar.zst' -type f | head -n 1)"
+          test -n "$TERMWALL_PKG"
+          WORK="$(mktemp -d)"
+          tar --zstd -xf "$TERMWALL_PKG" -C "$WORK"
+          test -L "$WORK/usr/bin/termwall"
+          test -f "$WORK/usr/lib/termwall/termwall.sh"
+          test -f "$WORK/usr/lib/termwall/sources/wallhaven.sh"
+          for command in search preview download favorites; do
+            test -f "$WORK/usr/lib/termwall/commands/${command}.sh"
+          done
+          rm -rf "$WORK"
 
       - name: Publish GitHub Pages repository
         uses: peaceiris/actions-gh-pages@v4
@@ -95,4 +107,5 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
           publish_dir: ./site
-          force_orphan: true
+          keep_files: true
+          commit_message: Deploy KOVA stable repository

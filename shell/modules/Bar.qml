@@ -55,7 +55,7 @@ PanelWindow {
                                                : KovaState.drawerOpen ? Tokens.controlFill
                                                : "transparent"
                 border.width: Tokens.borderWidth
-                border.color: KovaState.drawerOpen ? Tokens.accentGlow : "transparent"
+                border.color: KovaState.drawerOpen ? Tokens.liveAccentGlow : "transparent"
 
                 Behavior on color {
                     ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -74,12 +74,12 @@ PanelWindow {
                         height: 7
                         radius: 3.5
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Tokens.accent
+                        color: Tokens.liveAccent
                     }
 
                     Text {
                         text: "KOVA"
-                        color: Tokens.textPrimary
+                        color: Tokens.liveTextPrimary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                         font.bold: true
@@ -105,7 +105,7 @@ PanelWindow {
                 color: launcherArea.containsMouse || KovaState.launcherOpen
                        ? Tokens.controlHover : "transparent"
                 border.width: Tokens.borderWidth
-                border.color: KovaState.launcherOpen ? Tokens.accentGlow : "transparent"
+                border.color: KovaState.launcherOpen ? Tokens.liveAccentGlow : "transparent"
 
                 Behavior on color {
                     ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -114,7 +114,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     text: "APPS"
-                    color: KovaState.launcherOpen ? Tokens.accent : Tokens.textMuted
+                    color: KovaState.launcherOpen ? Tokens.liveAccent : Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
                     font.bold: true
@@ -151,7 +151,7 @@ PanelWindow {
                                         : wsArea.containsMouse ? Tokens.controlFill
                                         : "transparent"
                         border.width: Tokens.borderWidth
-                        border.color: isActive ? Tokens.accentGlow : "transparent"
+                        border.color: isActive ? Tokens.liveAccentGlow : "transparent"
 
                         Behavior on color {
                             ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -163,9 +163,9 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: "0" + wsPill.wsId
-                            color: wsPill.isActive ? Tokens.accent
-                                                   : wsArea.containsMouse ? Tokens.textSecondary
-                                                   : Tokens.textMuted
+                            color: wsPill.isActive ? Tokens.liveAccent
+                                                   : wsArea.containsMouse ? Tokens.liveTextSecondary
+                                                   : Tokens.liveTextMuted
                             font.family: Tokens.fontMono
                             font.pixelSize: Tokens.textXs
                             font.bold: wsPill.isActive
@@ -192,12 +192,12 @@ PanelWindow {
                     width: 5
                     height: 5
                     radius: 2.5
-                    color: Tokens.accent
+                    color: Tokens.liveAccent
                     opacity: 0.75
                 }
                 Text {
                     id: clockText
-                    color: Tokens.textPrimary
+                    color: Tokens.liveTextPrimary
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textSm
                     font.weight: Font.Medium
@@ -225,14 +225,14 @@ PanelWindow {
 
                     Text {
                         text: KovaState.battery <= 15 ? "!" : "▮"
-                        color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.accent
+                        color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveAccent
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                     }
 
                     Text {
                         text: KovaState.battery + "%"
-                        color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.textSecondary
+                        color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveTextSecondary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                     }
@@ -244,7 +244,7 @@ PanelWindow {
                     height: 6
                     radius: 3
                     visible: KovaState.updateAvailable
-                    color: Tokens.accent
+                    color: Tokens.liveAccent
                 }
 
                 Rectangle {
@@ -256,12 +256,12 @@ PanelWindow {
                     color: settingsArea.containsMouse || KovaState.settingsOpen
                            ? Tokens.controlHover : "transparent"
                     border.width: Tokens.borderWidth
-                    border.color: KovaState.settingsOpen ? Tokens.accentGlow : "transparent"
+                    border.color: KovaState.settingsOpen ? Tokens.liveAccentGlow : "transparent"
 
                     Text {
                         anchors.centerIn: parent
                         text: "SYS"
-                        color: KovaState.settingsOpen ? Tokens.accent : Tokens.textMuted
+                        color: KovaState.settingsOpen ? Tokens.liveAccent : Tokens.liveTextMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: 9
                         font.bold: true
@@ -295,7 +295,7 @@ PanelWindow {
                             width: parent.width
                             height: Math.max(2, parent.height * (KovaState.telemetryReady && KovaState.memTotal > 0 ? Math.min(1, KovaState.memUsed / KovaState.memTotal) : 0))
                             radius: 2
-                            color: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.accent
+                            color: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.liveAccent
                         }
                     }
 
@@ -304,7 +304,7 @@ PanelWindow {
                         text: KovaState.telemetryReady
                               ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G"
                               : "MEM --"
-                        color: highMem ? Tokens.statusWarn : Tokens.textSecondary
+                        color: highMem ? Tokens.statusWarn : Tokens.liveTextSecondary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                     }
@@ -325,13 +325,13 @@ PanelWindow {
                             width: parent.width
                             height: Math.max(2, parent.height * (KovaState.telemetryReady ? Math.min(1, KovaState.cpuUsage / 100) : 0))
                             radius: 2
-                            color: Tokens.accent
+                            color: Tokens.liveAccent
                         }
                     }
 
                     Text {
                         text: KovaState.telemetryReady ? "CPU " + KovaState.cpuUsage + "%" : "CPU --"
-                        color: Tokens.textSecondary
+                        color: Tokens.liveTextSecondary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                     }

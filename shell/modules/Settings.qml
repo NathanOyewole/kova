@@ -27,6 +27,7 @@ PanelWindow {
     property string versionText: "..."
     property string channelText: "stable"
     property bool softwareRender: false
+    property bool wallpaperSync: true
 
     function run(args) {
         commandProc.command = args
@@ -64,6 +65,13 @@ PanelWindow {
         KovaState.notify("SOFTWARE RENDERING", on ? "Enabled for next session" : "Disabled for next session")
     }
 
+    function toggleWallpaperSync(on) {
+        settings.wallpaperSync = on
+        KovaState.wallpaperSync = on
+        run(["kova-wallpaper", "sync", on ? "on" : "off"])
+        KovaState.notify("WALLPAPER PALETTE SYNC", on ? "Adaptive palette enabled" : "Adaptive palette disabled")
+    }
+
     onVisibleChanged: {
         if (visible)
             refreshInfo()
@@ -80,7 +88,8 @@ PanelWindow {
             "  echo main-latest; " +
             "elif [ -f /etc/kova/update.conf ] && grep -Eq '^[[:space:]]*release_tag=main-latest' /etc/kova/update.conf; then " +
             "  echo main-latest; else echo stable; fi; " +
-            "if [ -f \"$HOME/.config/kova/software-render\" ]; then echo 'SOFTWARE=1'; else echo 'SOFTWARE=0'; fi"]
+            "if [ -f \"$HOME/.config/kova/software-render\" ]; then echo 'SOFTWARE=1'; else echo 'SOFTWARE=0'; fi; " +
+            "if [ -f \"$HOME/.local/state/kova/wallpaper-sync\" ] && [ \"$(cat \"$HOME/.local/state/kova/wallpaper-sync\" 2>/dev/null)\" = \"0\" ]; then echo 'WALLSYNC=0'; else echo 'WALLSYNC=1'; fi"]
         stdout: SplitParser {
             onRead: data => {
                 const line = String(data)
@@ -90,6 +99,10 @@ PanelWindow {
                     settings.channelText = line.slice(8).trim() || "stable"
                 else if (line.startsWith("SOFTWARE="))
                     settings.softwareRender = line.slice(9).trim() === "1"
+                else if (line.startsWith("WALLSYNC=")) {
+                    settings.wallpaperSync = line.slice(9).trim() === "1"
+                    KovaState.wallpaperSync = settings.wallpaperSync
+                }
             }
         }
     }
@@ -126,14 +139,14 @@ PanelWindow {
                     Layout.preferredWidth: 7
                     Layout.preferredHeight: 7
                     radius: 3.5
-                    color: Tokens.accent
+                    color: Tokens.liveAccent
                 }
 
                 ColumnLayout {
                     spacing: 0
                     Text {
                         text: "KOVA // SETTINGS"
-                        color: Tokens.textPrimary
+                        color: Tokens.liveTextPrimary
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                         font.bold: true
@@ -141,7 +154,7 @@ PanelWindow {
                     }
                     Text {
                         text: "VERSION " + settings.versionText + " · " + Compositor.name.toUpperCase() + " SESSION"
-                        color: Tokens.textMuted
+                        color: Tokens.liveTextMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: 9
                     }
@@ -183,7 +196,7 @@ PanelWindow {
 
                         Text {
                             text: "SYSTEM"
-                            color: Tokens.textMuted
+                            color: Tokens.liveTextMuted
                             font.family: Tokens.fontMono
                             font.pixelSize: Tokens.textXs
                             font.bold: true
@@ -196,45 +209,45 @@ PanelWindow {
                             rowSpacing: Tokens.spaceXs
                             columnSpacing: Tokens.spaceLg
 
-                            Text { text: "Profile"; color: Tokens.textMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
+                            Text { text: "Profile"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                             Text {
                                 Layout.fillWidth: true
                                 text: KovaState.telemetryReady
                                       ? KovaState.profile.toUpperCase() + "  ·  " + KovaState.profileReason
                                       : "DETECTING"
-                                color: KovaState.telemetryReady ? Tokens.accent : Tokens.textSecondary
+                                color: KovaState.telemetryReady ? Tokens.liveAccent : Tokens.liveTextSecondary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
                                 elide: Text.ElideRight
                             }
 
-                            Text { text: "Compositor"; color: Tokens.textMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
+                            Text { text: "Compositor"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                             Text {
                                 Layout.fillWidth: true
                                 text: Compositor.name.toUpperCase()
-                                color: Tokens.textPrimary
+                                color: Tokens.liveTextPrimary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
                             }
 
-                            Text { text: "Battery"; color: Tokens.textMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
+                            Text { text: "Battery"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                             Text {
                                 Layout.fillWidth: true
                                 text: !KovaState.telemetryReady
                                       ? "Waiting for telemetry"
                                       : KovaState.battery > 0 ? KovaState.battery + "%" : "No battery (desktop)"
-                                color: Tokens.textPrimary
+                                color: Tokens.liveTextPrimary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
                             }
 
-                            Text { text: "Memory"; color: Tokens.textMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
+                            Text { text: "Memory"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                             Text {
                                 Layout.fillWidth: true
                                 text: KovaState.telemetryReady
                                       ? KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GiB"
                                       : "Waiting for telemetry"
-                                color: Tokens.textPrimary
+                                color: Tokens.liveTextPrimary
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
                             }
@@ -250,7 +263,7 @@ PanelWindow {
 
                         Text {
                             text: "ADAPTIVE HARDWARE PROFILE"
-                            color: Tokens.textMuted
+                            color: Tokens.liveTextMuted
                             font.family: Tokens.fontMono
                             font.pixelSize: Tokens.textXs
                             font.bold: true
@@ -260,7 +273,7 @@ PanelWindow {
                         Text {
                             Layout.fillWidth: true
                             text: "Eco trims effects and polling; performance unlocks full effects. Auto detects from RAM, CPU, and virtualization."
-                            color: Tokens.textSecondary
+                            color: Tokens.liveTextSecondary
                             font.family: Tokens.fontSans
                             font.pixelSize: Tokens.textSm
                             wrapMode: Text.WordWrap
@@ -292,7 +305,7 @@ PanelWindow {
 
                         Text {
                             text: "UPDATE CHANNEL"
-                            color: Tokens.textMuted
+                            color: Tokens.liveTextMuted
                             font.family: Tokens.fontMono
                             font.pixelSize: Tokens.textXs
                             font.bold: true
@@ -334,7 +347,7 @@ PanelWindow {
 
                             Text {
                                 text: "Software Rendering"
-                                color: Tokens.textPrimary
+                                color: Tokens.liveTextPrimary
                                 font.family: Tokens.fontSans
                                 font.pixelSize: Tokens.textSm
                                 font.weight: Font.Medium
@@ -342,7 +355,7 @@ PanelWindow {
 
                             Text {
                                 text: "Force Mesa llvmpipe on next login (VirtualBox safe mode)"
-                                color: Tokens.textMuted
+                                color: Tokens.liveTextMuted
                                 font.family: Tokens.fontMono
                                 font.pixelSize: 9
                             }
@@ -351,6 +364,37 @@ PanelWindow {
                         KovaToggle {
                             checked: settings.softwareRender
                             onToggled: checked => settings.toggleSoftwareRender(checked)
+                        }
+                    }
+
+                    // Adaptive wallpaper palette sync
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spaceSm
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            Text {
+                                text: "Adaptive Wallpaper Palette"
+                                color: Tokens.liveTextPrimary
+                                font.family: Tokens.fontSans
+                                font.pixelSize: Tokens.textSm
+                                font.weight: Font.Medium
+                            }
+
+                            Text {
+                                text: "Regenerate KOVA, Kitty, and compositor colors from the wallpaper"
+                                color: Tokens.liveTextMuted
+                                font.family: Tokens.fontMono
+                                font.pixelSize: 9
+                            }
+                        }
+
+                        KovaToggle {
+                            checked: settings.wallpaperSync
+                            onToggled: checked => settings.toggleWallpaperSync(checked)
                         }
                     }
 

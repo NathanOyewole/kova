@@ -27,7 +27,7 @@ PanelWindow {
             return Tokens.statusWarn
         if (KovaState.osdTone === "crit")
             return Tokens.statusCrit
-        return Tokens.accent
+        return Tokens.liveAccent
     }
 
     Timer {
@@ -72,7 +72,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true
                     text: KovaState.osdTitle
-                    color: Tokens.textPrimary
+                    color: Tokens.liveTextPrimary
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     font.bold: true
@@ -83,7 +83,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     visible: KovaState.osdDetail.length > 0
                     text: KovaState.osdDetail
-                    color: Tokens.textSecondary
+                    color: Tokens.liveTextSecondary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textSm
                     elide: Text.ElideRight

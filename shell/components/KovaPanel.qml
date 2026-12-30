@@ -33,7 +33,7 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: root.glass ? Tokens.panelSurface : Tokens.bgSurface
+        color: root.glass ? Tokens.panelSurface : Tokens.liveBgSurface
         antialiasing: true
         border.width: root.showBorder && !root.glass ? Tokens.borderWidth : 0
         border.color: Tokens.panelBorder

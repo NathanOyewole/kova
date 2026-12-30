@@ -47,7 +47,7 @@ KovaPanel {
 
                 Text {
                     text: Qt.formatTime(root.now, "HH:mm")
-                    color: Tokens.textPrimary
+                    color: Tokens.liveTextPrimary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textHero
                     font.weight: Font.DemiBold
@@ -56,7 +56,7 @@ KovaPanel {
 
                 Text {
                     text: Qt.formatDate(root.now, "dddd / MMMM dd, yyyy").toUpperCase()
-                    color: Tokens.textSecondary
+                    color: Tokens.liveTextSecondary
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     font.letterSpacing: 0.5
@@ -77,7 +77,7 @@ KovaPanel {
                 Text {
                     anchors.centerIn: parent
                     text: Qt.formatTime(root.now, "ss")
-                    color: Tokens.accent
+                    color: Tokens.liveAccent
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textSm
                     font.bold: true
@@ -104,7 +104,7 @@ KovaPanel {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: modelData
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     font.weight: Font.Medium
@@ -123,7 +123,7 @@ KovaPanel {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 24
                     radius: Tokens.radiusSm
-                    color: isToday ? Tokens.accent
+                    color: isToday ? Tokens.liveAccent
                                    : dayHover.hovered && validDay ? Tokens.controlFill
                                    : "transparent"
 
@@ -139,8 +139,8 @@ KovaPanel {
                     Text {
                         anchors.centerIn: parent
                         text: dayCell.validDay ? (dayCell.dayNum < 10 ? "0" + dayCell.dayNum : dayCell.dayNum) : ""
-                        color: dayCell.isToday ? Tokens.bgBase
-                                               : dayCell.validDay ? Tokens.textSecondary
+                        color: dayCell.isToday ? Tokens.liveBgBase
+                                               : dayCell.validDay ? Tokens.liveTextSecondary
                                                : "transparent"
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs

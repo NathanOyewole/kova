@@ -22,7 +22,7 @@ build() {
 
 package_kova-cli() {
     pkgdesc="KOVA Linux CLI, installer, telemetry core, and update runtime"
-    depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'pacman' 'sed' 'util-linux')
+    depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'jq' 'pacman' 'sed' 'util-linux')
     backup=('etc/pacman.d/kova-repo.conf')
     install=kova-cli.install
 
@@ -45,6 +45,8 @@ package_kova-cli() {
         "$pkgdir/usr/libexec/kova/kova-radio-init"
     install -Dm755 "$_source_dir/scripts/kova-system-sync.sh" \
         "$pkgdir/usr/libexec/kova/kova-system-sync"
+    install -Dm755 "$_source_dir/scripts/kova-wallpaper" \
+        "$pkgdir/usr/local/bin/kova-wallpaper"
     install -Dm755 \
         "$_source_dir/kova-config-validator/target/release/kova-config-validator" \
         "$pkgdir/usr/libexec/kova/kova-config-validator"
@@ -64,7 +66,7 @@ package_kova-cli() {
 
 package_kova-desktop() {
     pkgdesc="KOVA Linux desktop layer (Quickshell, compositor configs, branding, session defaults)"
-    depends=('kova-cli' 'bash' 'pam' 'gtk3' 'gtk4' 'dconf' 'qt6ct'
+    depends=('kova-cli' 'termwall' 'matugen' 'bash' 'pam' 'gtk3' 'gtk4' 'dconf' 'qt6ct'
              'adwaita-icon-theme' 'papirus-icon-theme' 'gnome-themes-extra'
              'gsettings-desktop-schemas')
     backup=(

@@ -429,12 +429,12 @@ KovaPanel {
         Layout.fillWidth: true
         implicitHeight: 44
         radius: 10
-        color: wifiRow.connected ? Tokens.accentSoft
+        color: wifiRow.connected ? Tokens.liveAccentSoft
              : wifiRow.isPending ? Tokens.controlHover
              : wifiArea.containsMouse ? Tokens.controlFill
              : "transparent"
         border.width: Tokens.borderWidth
-        border.color: wifiRow.connected || wifiRow.isPending ? Tokens.accentGlow : "transparent"
+        border.color: wifiRow.connected || wifiRow.isPending ? Tokens.liveAccentGlow : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -453,9 +453,9 @@ KovaPanel {
 
             Text {
                 text: wifiRow.secured ? "▲" : "◇"
-                color: wifiRow.connected ? Tokens.accent
-                     : wifiRow.secured ? Tokens.textSecondary
-                     : Tokens.textMuted
+                color: wifiRow.connected ? Tokens.liveAccent
+                     : wifiRow.secured ? Tokens.liveTextSecondary
+                     : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -467,7 +467,7 @@ KovaPanel {
                 Text {
                     Layout.fillWidth: true
                     text: wifiRow.network ? wifiRow.network.name : ""
-                    color: wifiRow.connected ? Tokens.textPrimary : Tokens.textSecondary
+                    color: wifiRow.connected ? Tokens.liveTextPrimary : Tokens.liveTextSecondary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textSm
                     font.weight: wifiRow.connected ? Font.Medium : Font.Normal
@@ -479,7 +479,7 @@ KovaPanel {
                           ? root.securityLabel(wifiRow.network.security)
                             + (wifiRow.known ? " · SAVED" : "")
                           : ""
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
                 }
@@ -487,7 +487,7 @@ KovaPanel {
 
             Text {
                 text: root.signalLabel(wifiRow.network ? wifiRow.network.signalStrength : 0)
-                color: wifiRow.connected ? Tokens.accent : Tokens.textMuted
+                color: wifiRow.connected ? Tokens.liveAccent : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -498,7 +498,7 @@ KovaPanel {
                     : wifiRow.isPending ? "PASSWORD"
                     : wifiRow.known ? "SAVED"
                     : "CONNECT"
-                color: wifiRow.connected || wifiRow.isPending ? Tokens.accent : Tokens.textMuted
+                color: wifiRow.connected || wifiRow.isPending ? Tokens.liveAccent : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
                 font.bold: wifiRow.connected || wifiRow.isPending
@@ -538,11 +538,11 @@ KovaPanel {
         Layout.fillWidth: true
         implicitHeight: 44
         radius: 10
-        color: btRow.connected ? Tokens.accentSoft
+        color: btRow.connected ? Tokens.liveAccentSoft
              : btArea.containsMouse ? Tokens.controlFill
              : "transparent"
         border.width: Tokens.borderWidth
-        border.color: btRow.connected ? Tokens.accentGlow : "transparent"
+        border.color: btRow.connected ? Tokens.liveAccentGlow : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -561,9 +561,9 @@ KovaPanel {
 
             Text {
                 text: btRow.device && btRow.device.icon === "audio-card" ? "◉" : "◆"
-                color: btRow.connected ? Tokens.accent
-                     : btRow.paired ? Tokens.textSecondary
-                     : Tokens.textMuted
+                color: btRow.connected ? Tokens.liveAccent
+                     : btRow.paired ? Tokens.liveTextSecondary
+                     : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -575,7 +575,7 @@ KovaPanel {
                 Text {
                     Layout.fillWidth: true
                     text: root.deviceLabel(btRow.device)
-                    color: btRow.connected ? Tokens.textPrimary : Tokens.textSecondary
+                    color: btRow.connected ? Tokens.liveTextPrimary : Tokens.liveTextSecondary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textSm
                     font.weight: btRow.connected ? Font.Medium : Font.Normal
@@ -584,7 +584,7 @@ KovaPanel {
 
                 Text {
                     text: btRow.device ? btRow.device.address : ""
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
                 }
@@ -592,10 +592,10 @@ KovaPanel {
 
             Text {
                 text: root.deviceStatus(btRow.device)
-                color: btRow.connected ? Tokens.accent
+                color: btRow.connected ? Tokens.liveAccent
                      : btRow.pairing || btRow.connecting ? Tokens.statusWarn
-                     : btRow.paired ? Tokens.textSecondary
-                     : Tokens.textMuted
+                     : btRow.paired ? Tokens.liveTextSecondary
+                     : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
                 font.bold: btRow.connected || btRow.pairing || btRow.connecting
@@ -671,7 +671,7 @@ KovaPanel {
              : tabArea.containsMouse ? Tokens.controlFill
              : "transparent"
         border.width: Tokens.borderWidth
-        border.color: tabBtn.selected ? Tokens.accentGlow : "transparent"
+        border.color: tabBtn.selected ? Tokens.liveAccentGlow : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -681,7 +681,7 @@ KovaPanel {
             id: tabText
             anchors.centerIn: parent
             text: tabBtn.label
-            color: tabBtn.selected ? Tokens.accent : Tokens.textSecondary
+            color: tabBtn.selected ? Tokens.liveAccent : Tokens.liveTextSecondary
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textXs
             font.bold: true
@@ -712,7 +712,7 @@ KovaPanel {
 
             Text {
                 text: "CONNECTIVITY"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -724,8 +724,8 @@ KovaPanel {
             Text {
                 text: root.tab === 0 ? "WI-FI" : "BLUETOOTH"
                 color: root.tab === 0
-                       ? (root.connectedSsid.length > 0 ? Tokens.accent : Tokens.textMuted)
-                       : (root.btOn ? Tokens.accent : Tokens.textMuted)
+                       ? (root.connectedSsid.length > 0 ? Tokens.liveAccent : Tokens.liveTextMuted)
+                       : (root.btOn ? Tokens.liveAccent : Tokens.liveTextMuted)
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -779,7 +779,7 @@ KovaPanel {
             Text {
                 Layout.fillWidth: true
                 text: root.wifiStatus
-                color: root.connectedSsid.length > 0 || root.wiredConnected ? Tokens.accent : Tokens.textMuted
+                color: root.connectedSsid.length > 0 || root.wiredConnected ? Tokens.liveAccent : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
                 elide: Text.ElideRight
@@ -797,7 +797,7 @@ KovaPanel {
                 Layout.fillWidth: true
                 visible: root.nmAvailable && root.wifiOn && root.wifiNetworks.length === 0
                 text: "NO NETWORKS FOUND — TAP REFRESH"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
             }
@@ -811,7 +811,7 @@ KovaPanel {
                 Text {
                     Layout.fillWidth: true
                     text: "PASSWORD FOR " + root.pendingSsid
-                    color: Tokens.textSecondary
+                    color: Tokens.liveTextSecondary
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
                     elide: Text.ElideRight
@@ -851,7 +851,7 @@ KovaPanel {
                 Layout.fillWidth: true
                 visible: root.wifiMessage.length > 0
                 text: root.wifiMessage
-                color: Tokens.textSecondary
+                color: Tokens.liveTextSecondary
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
                 wrapMode: Text.WordWrap
@@ -891,7 +891,7 @@ KovaPanel {
             Text {
                 Layout.fillWidth: true
                 text: root.btStatus
-                color: root.btOn ? (root.btBlocked ? Tokens.statusWarn : Tokens.accent) : Tokens.textMuted
+                color: root.btOn ? (root.btBlocked ? Tokens.statusWarn : Tokens.liveAccent) : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
                 elide: Text.ElideRight
@@ -909,7 +909,7 @@ KovaPanel {
                 Layout.fillWidth: true
                 visible: root.btAvailable && root.btOn && root.btDevices.length === 0
                 text: "NO DEVICES YET — TAP SCAN"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
             }
@@ -918,7 +918,7 @@ KovaPanel {
                 Layout.fillWidth: true
                 visible: root.btMessage.length > 0
                 text: root.btMessage
-                color: Tokens.textSecondary
+                color: Tokens.liveTextSecondary
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
                 wrapMode: Text.WordWrap

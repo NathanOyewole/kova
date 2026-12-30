@@ -34,6 +34,10 @@ QtObject {
   property string mediaTitle: "No Active Track"
   property string mediaArtist: "MPRIS Idle"
 
+  // Wallpaper and adaptive palette sync
+  property string wallpaperPath: ""
+  property bool wallpaperSync: true
+
   // Adaptive hardware profile
   property string profile: "balanced"
   property string profileReason: "detecting"

@@ -149,7 +149,12 @@ Override with `kova profile set eco|balanced|performance` (stored in
 - Keybinds shared by Hyprland and Niri: `Super+Space` command drawer, `Super+D`
   app launcher, `Super+Comma` settings, `Super+Return` terminal, `Super+L` lock,
   `Super+Shift+V` clipboard history, `Print` region screenshot, and `Super+1..5`
-  workspaces.
+  workspaces. Wallpaper controls: `Alt+W` opens the TermWall terminal wallpaper
+  browser in a floating centered window, and `Alt+Shift+W` cycles to the next
+  local wallpaper. `kova-wallpaper set|next|random|sync` applies wallpapers and
+  regenerates adaptive Quickshell, Kitty, Hyprland, and Niri palettes via
+  matugen (`~/.local/state/kova/theme.json`); adaptive palette sync can be
+  toggled from Settings.
 - Dark desktop defaults apply to GTK3 (Adwaita-dark + Papirus-Dark), GTK4
   (Adwaita with prefer-dark) and Qt 6 apps (Qt6CT Fusion + KOVA dark palette via
   `QT_QPA_PLATFORMTHEME=qt6ct` and `GTK_THEME=Adwaita-dark`). The lock screen
@@ -161,8 +166,10 @@ packages: `kova-cli` owns the `kova` CLI, installer/session/update helpers,
 telemetry core, config validator, scanner, system helpers, and repo config;
 `kova-desktop` owns the Quickshell shell, compositor defaults, branding,
 PAM/GTK/Qt/dconf defaults, and versioned templates; `kova-system` is a
-dependency metapackage that installs both. The stable repository is published
-to GitHub Pages by `.github/workflows/publish-repo.yml` at:
+dependency metapackage that installs both. `termwall` is packaged as a
+standalone package installed at `/usr/lib/termwall` with `/usr/bin/termwall`.
+The stable repository is published to GitHub Pages by
+`.github/workflows/publish-repo.yml` at:
 
 ```text
 https://nathanoyewole.github.io/kova/repo/stable/x86_64
@@ -202,12 +209,14 @@ The repository metadata/package config uses `SigLevel = Optional
 DatabaseOptional` over HTTPS (not `TrustAll`; signing/keyring support can be
 added without changing the repo layout). The repository is enabled in the live
 ISO and installed systems, and `scripts/build-iso.sh` also embeds the matching
-`kova-cli`, `kova-desktop`, and `kova-system` packages so offline and network
-installs are package-owned without relying on network access.
+`kova-cli`, `kova-desktop`, `kova-system`, and `termwall` packages so offline
+and network installs are package-owned without relying on network access.
 
 The existing release bundle remains as a fallback when the repository is not
-configured, the package is not installed, an update frontend requests a bundle
-(for example rolling `main-latest`), or `KOVA_UPDATE_BACKEND=bundle` is set.
+configured, is pointed at another channel, the package is not installed, or
+`KOVA_UPDATE_BACKEND=bundle` is set. `--kova-only` explicitly requests the
+bundle path, but on repository-managed installs it refuses to overwrite
+pacman-owned files unless the backend is forced to bundle.
 The fallback flow is:
 
 1. Fetch `latest.json` and download `kova-update-<version>.tar.gz`.
@@ -219,9 +228,10 @@ The fallback flow is:
 4. Restart Quickshell or sign out/in.
 
 Useful flags: `--system-only`, `--kova-only`, `--force`, and `--iso <path.iso>`.
-`--kova-only` is the bundle fallback path (used by rolling updates); on a
-repository-managed stable install use `kova update` so pacman keeps package
-ownership consistent. If no release channel is reachable, `git` is installed,
+On repository-managed stable or rolling installs use `kova update` so pacman
+keeps package ownership and new dependencies consistent; `--kova-only` requests
+the bundle fallback and is refused there unless
+`KOVA_UPDATE_BACKEND=bundle` forces it. If no release channel is reachable, `git` is installed,
 and a local KOVA git checkout exists (`~/kova` or `$KOVA_REPO`), `kova update`
 falls back to pulling and rebuilding it.
 
@@ -237,10 +247,12 @@ overwritten without confirmation.
 
 ### Update channel configuration
 
-The stable package repo lives in `/etc/pacman.d/kova-repo.conf` (installed by
+The package repo lives in `/etc/pacman.d/kova-repo.conf` (installed by
 `kova-cli` and enabled through an `Include` line in `/etc/pacman.conf`).
-The bundle/rolling channel is configured separately in `/etc/kova/update.conf`
-(seeded by the installer), which accepts:
+`kova channel stable` points it at `repo/stable/$arch`, while
+`kova channel main-latest` points it at `repo/main/$arch` and records the
+rolling bundle fallback channel. The bundle/channel file lives in
+`/etc/kova/update.conf` (seeded by the installer), which accepts:
 
 ```ini
 manifest_url=https://example.com/kova/latest.json
@@ -260,30 +272,38 @@ token in `/etc/kova/update.conf`, keep the file mode `600`.
 
 ### Rolling main-branch updates (no ISO download)
 
-Every push to `main` publishes a small `main-latest` pre-release containing only
-the KOVA platform update bundle, manifest, and checksums — not an ISO. To apply
-the latest KOVA layer to an installed system without downloading another image:
+Every push to `main` publishes a `main-latest` pre-release with the KOVA
+platform update bundle, manifest, and checksums, plus a rolling pacman
+repository at `https://nathanoyewole.github.io/kova/repo/main/$arch` containing
+versioned `kova-cli`, `kova-desktop`, `kova-system`, and `termwall` packages. To
+upgrade an installed system without downloading another image:
 
 ```bash
 kova channel main-latest
-kova update --kova-only
+kova update
 ```
 
-`kova update` detects the `main-latest` release tag and applies the rolling
-layer even when `VERSION` is unchanged, so `--force` is no longer required (it
-is still accepted). `kova check-update` reports the rolling build as available.
-For a private repository, authenticate first (`export KOVA_GITHUB_TOKEN=...` or
-`gh auth login`); you can also bypass the persisted channel with
-`KOVA_UPDATE_TAG=main-latest kova update --kova-only`.
+`kova channel main-latest` switches `[kova-repo]` to the rolling package
+repository and persists the channel in `~/.config/kova/update.conf`;
+`kova update` then runs one `pacman -Syu` transaction that upgrades Arch
+packages and KOVA packages together (including new dependencies such as
+`termwall` and `matugen`), followed by the normal safe template sync.
+`kova channel stable` switches `[kova-repo]` back to tagged stable packages.
+Custom `[kova-repo]` mirror URLs are preserved untouched.
+
+Rolling packages use an automatically increasing local version
+(`<version>.r<commits>.g<sha>`), so pacman picks up new main builds without
+`--force` even when `VERSION` is unchanged. `kova check-update` reports the
+rolling build as available. For a private repository, authenticate first
+(`export KOVA_GITHUB_TOKEN=...` or `gh auth login`). The update bundle remains
+the fallback when `[kova-repo]` is unavailable or customized;
+`KOVA_UPDATE_TAG=main-latest KOVA_UPDATE_BACKEND=bundle kova update --kova-only`
+forces that rolling bundle fallback.
 
 This updates the KOVA shell, CLI, telemetry, session scripts, compositor
-defaults, and branding. Boot-critical changes such as kernel packages, the live
-autologin user, or installer partitioning still require a new ISO.
-`kova channel main-latest` persists this rolling channel in
-`~/.config/kova/update.conf`; `kova channel stable` returns to tagged releases.
-Rolling updates continue to use the bundle fallback until a rolling package
-repository is published; stable channel updates use `[kova-repo]` through
-`pacman -Syu`.
+defaults, branding, and packages. Boot-critical changes such as kernel
+packages, the live autologin user, or installer partitioning still require a
+new ISO. Stable channel updates also use `[kova-repo]` through `pacman -Syu`.
 
 ---
 
@@ -291,9 +311,9 @@ repository is published; stable channel updates use `[kova-repo]` through
 
 `VERSION` is the single source of truth for both the ISO and the update
 bundle. Bump it, commit, and tag the matching `v<version>` (for example
-`0.1.1` → `v0.1.1`). Pushes to `main` publish only the rolling `main-latest`
-update bundle (no ISO); version tags or manual workflow runs build the ISO and
-publish a release. Every built ISO embeds the matching platform update bundle
+`0.1.1` → `v0.1.1`). Pushes to `main` publish the rolling `main-latest` update
+bundle and rolling `[kova-repo]` packages (no ISO); version tags or manual
+workflow runs build the ISO and publish a release. Every built ISO embeds the matching platform update bundle
 so `kova update --iso <file.iso>` can apply that ISO's KOVA layer offline.
 
 The enforced tag format is `v0.<minor>.<patch>` (e.g., `v0.1.1`) or
@@ -400,12 +420,12 @@ and the lightweight platform update bundle, writes `latest.json` and
 Release, and on manual runs it publishes a `v<version>-test` pre-release; both
 attach the `.iso`, update bundle, manifest, and checksums directly as release
 assets, so users download the `.iso` file without unpacking a zip archive.
-Installed systems pick up new releases with `kova update` without flashing a
-new ISO. Separately, `.github/workflows/update-main.yml` publishes the rolling
-`main-latest` update bundle on every push to `main` for testing KOVA-layer
-changes without waiting for an ISO build, and
-`.github/workflows/publish-repo.yml` builds and publishes the stable pacman
-repository on `v*` tags or manual dispatch. Enable GitHub Pages for the
+Installed systems pick up new releases with `sudo pacman -Syu` or `kova update`
+without flashing a new ISO. Separately, `.github/workflows/update-main.yml`
+publishes the rolling `main-latest` update bundle and rolling `[kova-repo]`
+packages on every push to `main` for testing changes without waiting for an ISO
+build, and `.github/workflows/publish-repo.yml` builds and publishes the stable
+pacman repository on `v*` tags or manual dispatch. Enable GitHub Pages for the
 repository with source **Deploy from a branch → `gh-pages` / (root)** once
 before using `[kova-repo]`; `scripts/check.sh` statically verifies the repo
 package/database workflow and local package smoke tests.

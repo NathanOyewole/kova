@@ -34,7 +34,7 @@ KovaPanel {
         Text {
             anchors.centerIn: parent
             text: label
-            color: Tokens.textPrimary
+            color: Tokens.liveTextPrimary
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textXs
             font.bold: true
@@ -64,7 +64,7 @@ KovaPanel {
 
             Text {
                 text: "NOW PLAYING"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -75,7 +75,7 @@ KovaPanel {
 
             Text {
                 text: root.player ? "MPRIS / ACTIVE" : "IDLE"
-                color: root.isPlaying ? Tokens.accent : Tokens.textSecondary
+                color: root.isPlaying ? Tokens.liveAccent : Tokens.liveTextSecondary
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -89,7 +89,7 @@ KovaPanel {
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 52
                 radius: Tokens.radiusMd
-                color: Tokens.bgElevated
+                color: Tokens.liveBgElevated
                 border.width: Tokens.borderWidth
                 border.color: Tokens.cardBorder
                 clip: true
@@ -104,7 +104,7 @@ KovaPanel {
                 Text {
                     anchors.centerIn: parent
                     text: "◉"
-                    color: Tokens.textMuted
+                    color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textLg
                     visible: !root.player || root.player.trackArtUrl === ""
@@ -118,7 +118,7 @@ KovaPanel {
                 Text {
                     Layout.fillWidth: true
                     text: root.player && root.player.trackTitle ? root.player.trackTitle : "No Active Track"
-                    color: Tokens.textPrimary
+                    color: Tokens.liveTextPrimary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textSm
                     font.weight: Font.Medium
@@ -128,7 +128,7 @@ KovaPanel {
                 Text {
                     Layout.fillWidth: true
                     text: root.player && root.player.trackArtist ? root.player.trackArtist : "MPRIS Idle"
-                    color: Tokens.textSecondary
+                    color: Tokens.liveTextSecondary
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                     elide: Text.ElideRight

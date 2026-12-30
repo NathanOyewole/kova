@@ -1,0 +1,44 @@
+# Maintainer: KOVA Linux
+# TermWall — Terminal Wallpaper Viewer & Discovery CLI
+# Packaged at f6d13ba from https://github.com/NathanOyewole/termwall
+# NOTE: TermWall 0.2.0-alpha.2 has no LICENSE file; redistribution
+# follows the upstream project's terms.
+
+pkgname=termwall
+pkgver=0.2.0.alpha.2
+pkgrel=1
+pkgdesc="Terminal Wallpaper Viewer & Discovery CLI"
+arch=('x86_64')
+url="https://github.com/NathanOyewole/termwall"
+license=('custom')
+depends=('bash' 'coreutils' 'curl' 'file' 'jq' 'kitty')
+options=('!strip' '!debug')
+
+# Vendored local sources (all already present in build directory root)
+source=('termwall.sh' 'wallhaven.sh' 'search.sh' 'preview.sh' 'download.sh' 'favorites.sh' 'CHANGELOG.md')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+    # TermWall resolves its modules relative to the real script path, so keep
+    # the script and modules together under /usr/lib/termwall and expose the
+    # CLI via /usr/bin/termwall.
+    install -Dm755 termwall.sh "$pkgdir/usr/lib/termwall/termwall.sh"
+    install -dm755 "$pkgdir/usr/bin"
+    ln -s /usr/lib/termwall/termwall.sh "$pkgdir/usr/bin/termwall"
+
+    # Library modules
+    install -Dm644 wallhaven.sh "$pkgdir/usr/lib/termwall/sources/wallhaven.sh"
+    install -Dm644 search.sh "$pkgdir/usr/lib/termwall/commands/search.sh"
+    install -Dm644 preview.sh "$pkgdir/usr/lib/termwall/commands/preview.sh"
+    install -Dm644 download.sh "$pkgdir/usr/lib/termwall/commands/download.sh"
+    install -Dm644 favorites.sh "$pkgdir/usr/lib/termwall/commands/favorites.sh"
+
+    # Default data directories (XDG_DATA_HOME resolves at runtime)
+    install -dm755 "$pkgdir/usr/share/termwall/wallpapers"
+    install -dm755 "$pkgdir/usr/share/termwall/favorites"
+    install -dm755 "$pkgdir/usr/share/termwall/cache"
+    install -dm755 "$pkgdir/usr/share/termwall/history"
+
+    # Documentation
+    install -Dm644 CHANGELOG.md "$pkgdir/usr/share/doc/termwall/CHANGELOG.md"
+}

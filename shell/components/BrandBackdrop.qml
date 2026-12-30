@@ -9,7 +9,13 @@ Item {
 
     anchors.fill: parent
 
-    readonly property string wallpaperSource: "file:///usr/share/kova/branding/wallpapers/default-dark/kova-dark.png"
+    readonly property string defaultWallpaper: "file:///usr/share/kova/branding/wallpapers/default-dark/kova-dark.png"
+    readonly property string wallpaperSource: {
+        var wall = KovaState.wallpaperPath
+        if (!wall || wall.length === 0)
+            return defaultWallpaper
+        return wall.indexOf("file://") === 0 ? wall : "file://" + wall
+    }
 
     Item {
         anchors.fill: parent
@@ -17,11 +23,11 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: Tokens.bgBase
+            color: Tokens.liveBgBase
             gradient: Gradient {
                 GradientStop { position: 0.0; color: "#0E0E12" }
-                GradientStop { position: 0.52; color: Tokens.bgBase }
-                GradientStop { position: 1.0; color: Tokens.bgBack }
+                GradientStop { position: 0.52; color: Tokens.liveBgBase }
+                GradientStop { position: 1.0; color: Tokens.liveBgBack }
             }
         }
 
@@ -32,7 +38,7 @@ Item {
             radius: width / 2
             x: parent.width - width * 0.62
             y: -height * 0.48
-            color: Tokens.accent
+            color: Tokens.liveAccent
             opacity: KovaState.eco ? 0.02 : 0.035
             antialiasing: true
         }
@@ -49,7 +55,7 @@ Item {
                     x: parent.width * index / 12
                     width: 1
                     height: parent.height
-                    color: Tokens.borderSubtle
+                    color: Tokens.liveBorderSubtle
                     opacity: 0.16
                 }
             }
@@ -61,7 +67,7 @@ Item {
                     y: parent.height * index / 8
                     width: parent.width
                     height: 1
-                    color: Tokens.borderSubtle
+                    color: Tokens.liveBorderSubtle
                     opacity: 0.13
                 }
             }
@@ -72,7 +78,7 @@ Item {
             y: parent.height * 0.5
             width: parent.width * 0.84
             height: 1
-            color: Tokens.accent
+            color: Tokens.liveAccent
             opacity: 0.16
         }
     }

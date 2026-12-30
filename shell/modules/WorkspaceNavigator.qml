@@ -32,7 +32,7 @@ KovaPanel {
 
             Text {
                 text: "WORKSPACES"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -43,7 +43,7 @@ KovaPanel {
 
             Text {
                 text: "0" + root.activeId + " / 05"
-                color: Tokens.textMuted
+                color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -68,11 +68,11 @@ KovaPanel {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 radius: 10
-                color: isActive ? Tokens.accentSoft
+                color: isActive ? Tokens.liveAccentSoft
                                 : rowArea.containsMouse ? Tokens.controlFill
                                 : "transparent"
                 border.width: Tokens.borderWidth
-                border.color: isActive ? Tokens.accentGlow : "transparent"
+                border.color: isActive ? Tokens.liveAccentGlow : "transparent"
 
                 Behavior on color {
                     ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
@@ -91,7 +91,7 @@ KovaPanel {
 
                     Text {
                         text: "[0" + row.wsId + "]"
-                        color: row.isActive ? Tokens.accent : Tokens.textMuted
+                        color: row.isActive ? Tokens.liveAccent : Tokens.liveTextMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                         font.bold: row.isActive
@@ -99,9 +99,9 @@ KovaPanel {
 
                     Text {
                         text: root.slotNames[index]
-                        color: row.isActive ? Tokens.textPrimary
-                                            : row.isOccupied ? Tokens.textSecondary
-                                            : Tokens.textMuted
+                        color: row.isActive ? Tokens.liveTextPrimary
+                                            : row.isOccupied ? Tokens.liveTextSecondary
+                                            : Tokens.liveTextMuted
                         font.family: Tokens.fontSans
                         font.pixelSize: Tokens.textSm
                         font.weight: row.isActive ? Font.Medium : Font.Normal
@@ -111,9 +111,9 @@ KovaPanel {
 
                     Text {
                         text: row.isActive ? "ACTIVE" : (row.isOccupied ? "OPEN" : "EMPTY")
-                        color: row.isActive ? Tokens.accent
-                                            : row.isOccupied ? Tokens.textSecondary
-                                            : Tokens.textMuted
+                        color: row.isActive ? Tokens.liveAccent
+                                            : row.isOccupied ? Tokens.liveTextSecondary
+                                            : Tokens.liveTextMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                         font.bold: row.isActive

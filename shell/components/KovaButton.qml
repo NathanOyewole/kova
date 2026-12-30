@@ -23,13 +23,13 @@ Rectangle {
 
     color: {
         if (pointer.containsMouse)
-            return root.accent ? Tokens.accentSoft : Tokens.controlHover
-        return root.accent ? Tokens.accentSoft : Tokens.controlFill
+            return root.accent ? Tokens.liveAccentSoft : Tokens.controlHover
+        return root.accent ? Tokens.liveAccentSoft : Tokens.controlFill
     }
     border.width: Tokens.borderWidth
     border.color: {
         if (root.accent)
-            return Tokens.accentGlow
+            return Tokens.liveAccentGlow
         if (root.danger && pointer.containsMouse)
             return Tokens.statusWarn
         return Tokens.cardBorder
@@ -50,8 +50,8 @@ Rectangle {
             visible: root.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.glyph
-            color: root.accent ? Tokens.accent
-                               : root.danger ? Tokens.statusWarn : Tokens.textSecondary
+            color: root.accent ? Tokens.liveAccent
+                               : root.danger ? Tokens.statusWarn : Tokens.liveTextSecondary
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textSm
             font.bold: true
@@ -60,7 +60,7 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
-            color: root.accent ? Tokens.accent : Tokens.textPrimary
+            color: root.accent ? Tokens.liveAccent : Tokens.liveTextPrimary
             opacity: root.textOpacity
             font.family: Tokens.fontSans
             font.pixelSize: Tokens.textSm

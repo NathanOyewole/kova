@@ -150,3 +150,15 @@ for i = 1, 5 do
     hl.bind("SUPER + " .. i, hl.dsp.focus({ workspace = i }))
     hl.bind("SUPER + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
 end
+
+-- TermWall Integration
+hl.bind("ALT + W", hl.dsp.exec_cmd("kitty --class kova-termwall -c /usr/share/kova/compositor/kitty.conf -e termwall browse"))
+hl.bind("ALT + SHIFT + W", hl.dsp.exec_cmd("kova-wallpaper next"))
+
+-- TermWall Window Rule: floating centered terminal
+hl.window_rule({
+    match = { class = "kova-termwall" },
+    float = true,
+    center = true,
+    size = { 900, 600 },
+})

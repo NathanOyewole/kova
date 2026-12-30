@@ -20,16 +20,16 @@ cp -a "$REPO_DIR/iso/profile" "$STAGE_DIR"
 # name always matches its git tag: kova-0.1.1-test.1-x86_64.iso.
 sed -i "s/^iso_version=.*/iso_version=\"${VERSION}${TAG_SUFFIX}\"/" "$STAGE_DIR/profiledef.sh"
 
-# Build kova-cli, kova-desktop, and the kova-system metapackage and add a local
-# file:// repository for mkarchiso. The live image and offline-cloned target
-# then own KOVA files through pacman.
+# Build kova-cli, kova-desktop, kova-system, and termwall packages and add a
+# local file:// repository for mkarchiso. The live image and offline-cloned
+# target then own KOVA files through pacman.
 LOCAL_REPO_DIR="$CACHE_DIR/local-repo/x86_64"
 KOVA_REPO_DIR="$LOCAL_REPO_DIR" \
 KOVA_REPO_BUILD_DIR="$CACHE_DIR/repo-build" \
 KOVA_REPO_ARCH="x86_64" \
     "$REPO_DIR/scripts/build-repo.sh"
 mapfile -t LOCAL_PKGS < <(find "$LOCAL_REPO_DIR" -maxdepth 1 \
-    -name 'kova-*.pkg.tar.zst' -type f | sort)
+    \( -name 'kova-*.pkg.tar.zst' -o -name 'termwall-*.pkg.tar.zst' \) -type f | sort)
 for component in kova-cli kova-desktop kova-system; do
     compgen -G "$LOCAL_REPO_DIR/${component}-${VERSION}-*.pkg.tar.zst" >/dev/null \
         || {
@@ -37,6 +37,11 @@ for component in kova-cli kova-desktop kova-system; do
             exit 1
         }
 done
+compgen -G "$LOCAL_REPO_DIR/termwall-*.pkg.tar.zst" >/dev/null \
+    || {
+        echo "[KOVA] error: build-repo did not produce termwall" >&2
+        exit 1
+    }
 printf '\n[kova-repo]\nSigLevel = Optional DatabaseOptional\nServer = file://%s\n' \
     "$LOCAL_REPO_DIR" >> "$STAGE_DIR/pacman.conf"
 

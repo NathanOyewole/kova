@@ -23,6 +23,7 @@ echo "[KOVA] Checking shell syntax..."
 while IFS= read -r -d '' script; do
     bash -n "$script"
 done < <(find scripts iso/profile/airootfs -type f -name '*.sh' -print0)
+bash -n scripts/kova-wallpaper
 pass "bash syntax"
 
 echo "[KOVA] Checking package manifests..."
@@ -57,7 +58,7 @@ for pkg in linux hyprland niri quickshell kitty sddm grub mkinitcpio \
 done
 for pkg in plymouth memtest86+ kova-system openssh \
     dconf qt6ct gtk4 adwaita-icon-theme papirus-icon-theme \
-    gnome-themes-extra gsettings-desktop-schemas; do
+    gnome-themes-extra gsettings-desktop-schemas termwall matugen; do
     array_contains_exact "$pkg" "${INSTALLED_PKGS[@]}" \
         || fail "required installed package missing: $pkg"
     array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
@@ -142,10 +143,10 @@ if command -v pacman >/dev/null 2>&1 \
     && compgen -G '/var/lib/pacman/sync/*.db' >/dev/null; then
     mkdir -p "$TMP/pacdb/local"
     cp -a /var/lib/pacman/sync "$TMP/pacdb/sync"
-    # kova-system is built from this checkout into a local file:// repo by
-    # scripts/build-iso.sh, not published in the official Arch repos.
+    # kova-system and termwall are built from this checkout into a local file:// repo by
+    # scripts/build-iso.sh / build-repo.sh, not published in the official Arch repos.
     mapfile -t OFFICIAL_LIVE_PKGS < <(
-        printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxv kova-system
+        printf '%s\n' "${LIVE_PKGS[@]}" | grep -Fxv -e kova-system -e termwall
     )
     pacman -Sp --dbpath "$TMP/pacdb" --print-format '%n' \
         "${OFFICIAL_LIVE_PKGS[@]}" >/dev/null \
@@ -508,6 +509,9 @@ grep -Fq 'cp -a "$REPO_DIR/compositor" "$ROOT/usr/share/kova/compositor"' script
 grep -Fq 'install -Dm755 "$REPO_DIR/scripts/start-hyprland" "$ROOT/usr/local/bin/start-hyprland"' \
     scripts/build-update.sh \
     || fail "build-update must stage the start-hyprland wrapper"
+grep -Fq 'install -Dm755 "$REPO_DIR/scripts/kova-wallpaper" "$ROOT/usr/local/bin/kova-wallpaper"' \
+    scripts/build-update.sh \
+    || fail "build-update must stage the kova-wallpaper helper"
 grep -Fq "'etc/skel/.config/hypr/hyprland.lua'" packaging/PKGBUILD \
     || fail "PKGBUILD must install hyprland.lua as a backup file"
 grep -Fq 'usr/share/kova/compositor/hyprland.lua' scripts/kova-postinstall.sh \
@@ -758,6 +762,8 @@ test -x "$TMP/root/usr/local/bin/kova-session" \
     || fail "bundled kova-session missing"
 test -x "$TMP/root/usr/local/bin/start-hyprland" \
     || fail "bundled start-hyprland missing"
+test -x "$TMP/root/usr/local/bin/kova-wallpaper" \
+    || fail "bundled kova-wallpaper missing"
 test -f "$TMP/root/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua" \
     || fail "bundled hyprland.lua template missing"
 test -f "$TMP/root/usr/share/kova/compositor/hyprland.lua" \
@@ -858,12 +864,41 @@ else
     cat "$TMP/stable.out" >&2
     fail "stable same-version update check failed"
 fi
+mkdir -p "$TMP/chan-root/etc/pacman.d" "$TMP/chan-home"
+cp branding/kova-repo.conf "$TMP/chan-root/etc/pacman.d/kova-repo.conf"
+if ! HOME="$TMP/chan-home" KOVA_UPDATE_ROOT="$TMP/chan-root" \
+    "$TMP/kova" channel main-latest >"$TMP/chan-rolling.out" 2>&1; then
+    cat "$TMP/chan-rolling.out" >&2
+    fail "kova channel main-latest failed"
+fi
+grep -Fq 'Server = https://nathanoyewole.github.io/kova/repo/main/$arch' \
+    "$TMP/chan-root/etc/pacman.d/kova-repo.conf" \
+    || fail "kova channel main-latest must switch [kova-repo] to the rolling repository"
+grep -Fq 'release_tag=main-latest' "$TMP/chan-home/.config/kova/update.conf" \
+    || fail "kova channel main-latest must persist release_tag=main-latest"
+if ! HOME="$TMP/chan-home" KOVA_UPDATE_ROOT="$TMP/chan-root" \
+    "$TMP/kova" channel stable >"$TMP/chan-stable.out" 2>&1; then
+    cat "$TMP/chan-stable.out" >&2
+    fail "kova channel stable failed"
+fi
+grep -Fq 'Server = https://nathanoyewole.github.io/kova/repo/stable/$arch' \
+    "$TMP/chan-root/etc/pacman.d/kova-repo.conf" \
+    || fail "kova channel stable must restore the stable repository"
+mkdir -p "$TMP/chan-custom/etc/pacman.d" "$TMP/chan-custom-home"
+sed 's|https://nathanoyewole.github.io/kova/repo/stable/\$arch|https://mirror.example.invalid/kova/\$arch|' \
+    branding/kova-repo.conf > "$TMP/chan-custom/etc/pacman.d/kova-repo.conf"
+HOME="$TMP/chan-custom-home" KOVA_UPDATE_ROOT="$TMP/chan-custom" \
+    "$TMP/kova" channel main-latest >"$TMP/chan-custom.out" 2>&1 || true
+grep -Fq 'mirror.example.invalid' \
+    "$TMP/chan-custom/etc/pacman.d/kova-repo.conf" \
+    || fail "kova channel must preserve custom [kova-repo] mirror URLs"
 pass "ISO-driven and rolling updates"
 
 echo "[KOVA] Checking KOVA pacman repository and package..."
 for asset in packaging/PKGBUILD packaging/kova-cli.install \
     packaging/kova-desktop.install packaging/kova-system.install \
-    scripts/build-repo.sh scripts/kova-system-sync.sh \
+    packaging/termwall/PKGBUILD scripts/build-repo.sh scripts/kova-wallpaper \
+    scripts/kova-system-sync.sh \
     scripts/kova-stage-config.sh branding/kova-repo.conf \
     .github/workflows/publish-repo.yml; do
     [ -s "$asset" ] || fail "missing pacman repository asset: $asset"
@@ -920,6 +955,24 @@ grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/wo
     || fail "update-main workflow must prebuild kova-scan"
 grep -Fq 'test ! -e "$WORK/etc/issue"' .github/workflows/update-main.yml \
     || fail "update-main workflow must verify templates rather than raw /etc configs"
+grep -Fq 'keep_files: true' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must preserve the rolling repository on gh-pages"
+grep -Fq 'termwall-*.pkg.tar.zst' .github/workflows/publish-repo.yml \
+    || fail "publish-repo workflow must verify the termwall package"
+grep -Fq 'scripts/build-repo.sh' .github/workflows/update-main.yml \
+    || fail "update-main workflow must build rolling packages"
+grep -Fq 'KOVA_REPO_CHANNEL=main' .github/workflows/update-main.yml \
+    || fail "update-main workflow must publish packages to the rolling channel"
+grep -Fq 'repo/main/x86_64' .github/workflows/update-main.yml \
+    || fail "update-main workflow must output packages under repo/main/x86_64"
+grep -Fq 'keep_files: true' .github/workflows/update-main.yml \
+    || fail "update-main workflow must preserve the stable repository on gh-pages"
+grep -Fq 'kova-wallpaper' .github/workflows/update-main.yml \
+    || fail "update-main workflow must verify the bundled kova-wallpaper helper"
+grep -Fq 'switchKovaRepoChannel' core/kova.cpp \
+    || fail "kova channel must switch [kova-repo] between stable and rolling"
+grep -Fq 'KOVA_REPO_ROLLING_URL' core/kova.cpp \
+    || fail "kova CLI must know the rolling package repository URL"
 grep -Fq -- '-(test|alpha|beta|rc)(\.[0-9]+)?' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must accept v0.x.y-stage.N tags"
 grep -Fq 'ISO_TAG_SUFFIX="${TAG#v$VERSION}"' .github/workflows/build-iso.yml \
@@ -998,6 +1051,20 @@ if command -v makepkg >/dev/null 2>&1 \
     PKG_CLI="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-cli-*.pkg.tar.zst' -type f | head -n 1)"
     PKG_DESKTOP="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-desktop-*.pkg.tar.zst' -type f | head -n 1)"
     PKG_SYSTEM="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'kova-system-*.pkg.tar.zst' -type f | head -n 1)"
+    PKG_TERMWALL="$(find "$REPO_DIR_TMP" -maxdepth 1 -name 'termwall-*.pkg.tar.zst' -type f | head -n 1)"
+    [ -n "$PKG_TERMWALL" ] || fail "build-repo did not produce termwall package"
+    mapfile -t TERMWALL_FILES < <(tar --zstd -tf "$PKG_TERMWALL")
+    for needed in \
+        usr/bin/termwall \
+        usr/lib/termwall/termwall.sh \
+        usr/lib/termwall/sources/wallhaven.sh \
+        usr/lib/termwall/commands/search.sh \
+        usr/lib/termwall/commands/preview.sh \
+        usr/lib/termwall/commands/download.sh \
+        usr/lib/termwall/commands/favorites.sh; do
+        array_contains_exact "$needed" "${TERMWALL_FILES[@]}" \
+            || fail "termwall package missing: $needed"
+    done
     [ -f "$REPO_DIR_TMP/kova-repo.db" ] \
         || fail "build-repo did not produce kova-repo.db"
     [ ! -L "$REPO_DIR_TMP/kova-repo.db" ] \
@@ -1010,6 +1077,7 @@ if command -v makepkg >/dev/null 2>&1 \
     for needed in \
         usr/local/bin/kova \
         usr/local/bin/kova-session \
+        usr/local/bin/kova-wallpaper \
         usr/local/bin/start-hyprland \
         usr/local/bin/kova-postinstall \
         usr/local/bin/kova-install \
@@ -1066,7 +1134,7 @@ if command -v makepkg >/dev/null 2>&1 \
         | grep -q '^depend = kova-cli$' \
         || fail "kova-desktop must depend on kova-cli"
     for dep in gtk3 gtk4 dconf qt6ct adwaita-icon-theme papirus-icon-theme \
-               gnome-themes-extra gsettings-desktop-schemas; do
+               gnome-themes-extra gsettings-desktop-schemas termwall matugen; do
         tar --zstd -xOf "$PKG_DESKTOP" .PKGINFO \
             | grep -q "^depend = ${dep}$" \
             || fail "kova-desktop missing dependency: $dep"
@@ -1147,6 +1215,65 @@ if grep -RIn --exclude-dir=.git --exclude=check.sh 'qs ipc' compositor scripts s
     fail "qs ipc without -p /usr/share/kova/shell breaks keybind IPC"
 fi
 pass "shell IPC path"
+
+echo "[KOVA] Checking TermWall and adaptive wallpaper integration..."
+[ -x scripts/kova-wallpaper ] || fail "scripts/kova-wallpaper must be executable"
+grep -Fq 'pkgname=termwall' packaging/termwall/PKGBUILD \
+    || fail "termwall PKGBUILD must declare pkgname=termwall"
+grep -Fq 'termwall-*.pkg.tar.zst' scripts/build-repo.sh \
+    || fail "build-repo must package termwall"
+grep -Fq 'termwall-*.pkg.tar.zst' scripts/build-iso.sh \
+    || fail "build-iso must embed the termwall package"
+for needle in 'cmd_set' 'cmd_next' 'cmd_random' 'cmd_sync' \
+    'matugen image' 'updateWallpaper' 'kitty-palette.conf' 'niri-palette.kdl'; do
+    grep -Fq "$needle" scripts/kova-wallpaper \
+        || fail "kova-wallpaper missing required behavior: $needle"
+done
+grep -Fq 'kova-system|kova-cli|kova-desktop|termwall)' scripts/kova-install.sh \
+    || fail "network install must install termwall from the embedded KOVA packages"
+grep -Fq "\\( -name 'kova-*.pkg.tar.zst' -o -name 'termwall-*.pkg.tar.zst' \\)" \
+    scripts/kova-install.sh \
+    || fail "network install must stage both kova-* and termwall packages"
+for needle in \
+    'hl.bind("ALT + W"' \
+    'hl.bind("ALT + SHIFT + W"' \
+    'class = "kova-termwall"' \
+    'kova-wallpaper next'; do
+    grep -Fq "$needle" compositor/hyprland.lua \
+        || fail "hyprland.lua missing TermWall integration: $needle"
+done
+for needle in \
+    'Alt+W' \
+    'Alt+Shift+W' \
+    'include optional=true "~/.local/state/kova/niri-palette.kdl"'; do
+    grep -Fq "$needle" compositor/niri.kdl \
+        || fail "niri.kdl missing TermWall integration: $needle"
+done
+grep -Fq 'include ~/.local/state/kova/kitty-palette.conf' compositor/kitty.conf \
+    || fail "kitty.conf must include the adaptive palette"
+grep -Fq 'function updateWallpaper(wallpaperPath: string): void' shell/shell.qml \
+    || fail "shell must expose the updateWallpaper IPC"
+grep -Fq 'Tokens.applyTheme(data.colors)' shell/shell.qml \
+    || fail "shell must apply theme.json palette updates"
+grep -Fq '/.local/state/kova/theme.json' shell/shell.qml \
+    || fail "shell must watch ~/.local/state/kova/theme.json"
+grep -Fq 'function applyTheme(colors: var): void' shell/theme/Tokens.qml \
+    || fail "Tokens must expose applyTheme"
+grep -Fq 'property color liveAccent' shell/theme/Tokens.qml \
+    || fail "Tokens must expose dynamic live palette properties"
+grep -Fq 'property string wallpaperPath' shell/core/State.qml \
+    || fail "KovaState must track wallpaperPath"
+grep -Fq 'Adaptive Wallpaper Palette' shell/modules/Settings.qml \
+    || fail "Settings must expose adaptive wallpaper palette sync"
+grep -Fq 'KovaState.wallpaperPath' shell/components/BrandBackdrop.qml \
+    || fail "BrandBackdrop must render the selected wallpaper"
+for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
+    for pkg in termwall matugen; do
+        grep -Fxq "$pkg" <(grep -vE '^[[:space:]]*(#|$)' "$manifest") \
+            || fail "manifest missing $pkg: $manifest"
+    done
+done
+pass "TermWall and adaptive wallpaper integration"
 
 echo "[KOVA] Checking config schemas with kova-config-validator..."
 if [ -f "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" ]; then

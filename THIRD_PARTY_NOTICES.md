@@ -14,3 +14,16 @@ The full license text is included at
 KOVA does not redistribute Pond's proprietary fonts (Pond Gramercy) or its
 brand assets. KOVA uses Inter and JetBrains Mono and its own monochrome + lime
 design tokens.
+
+## TermWall
+
+KOVA includes TermWall v0.2.0-alpha.2 as a standalone package. TermWall is
+vendored from commit `f6d13ba` of https://github.com/NathanOyewole/termwall.
+
+TermWall has no LICENSE file in the repository. Redistribution follows the
+upstream project's terms. TermWall depends on `bash`, `coreutils`, `curl`, `jq`,
+and `kitty` at runtime.
+
+The TermWall source files are packaged at:
+- Binary: `/usr/bin/termwall`
+- Libraries: `/usr/lib/termwall/`

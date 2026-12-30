@@ -60,6 +60,7 @@ install -Dm755 "$REPO_DIR/scripts/start-hyprland" "$ROOT/usr/local/bin/start-hyp
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$ROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$ROOT/usr/local/bin/kova-install"
 install -Dm755 "$REPO_DIR/scripts/kova-screenshot.sh" "$ROOT/usr/local/bin/kova-screenshot"
+install -Dm755 "$REPO_DIR/scripts/kova-wallpaper" "$ROOT/usr/local/bin/kova-wallpaper"
 install -Dm755 "$REPO_DIR/scripts/install-helium.sh" "$ROOT/usr/local/bin/kova-install-helium"
 install -Dm755 "$REPO_DIR/scripts/kova-system-sync.sh" "$ROOT/usr/libexec/kova/kova-system-sync"
 install -Dm755 "$REPO_DIR/scripts/kova-radio-init.sh" "$ROOT/usr/libexec/kova/kova-radio-init"
