@@ -84,6 +84,8 @@ bool hasCommand(const std::string &name) {
   return false;
 }
 
+bool isExecutable(const std::string &path);
+
 int runCommand(const std::vector<std::string> &args) {
   if (args.empty())
     return 1;
@@ -629,6 +631,15 @@ int applyDoctorFixes() {
              zram})) == 0)
       ++fixed;
   }
+
+  // Remove shadowed /usr/local/bin/kova when /usr/bin/kova exists (pacman installs to /usr/bin)
+  if (isExecutable("/usr/local/bin/kova") && isExecutable("/usr/bin/kova")) {
+    if (runCommand(privileged({"rm", "-f", "/usr/local/bin/kova"})) == 0) {
+      step("Removed shadowed /usr/local/bin/kova (pacman owns /usr/bin/kova)");
+      ++fixed;
+    }
+  }
+
   step("Doctor applied " + std::to_string(fixed) + " fix(es).");
   return 0;
 }
@@ -1172,8 +1183,21 @@ void printDoctor() {
              hasCommand("pacman") ? "pacman" : "pacman not found");
   printCheck("AUR helper", hasCommand("yay"),
              hasCommand("yay") ? "yay (optional)" : "yay not installed (optional)");
-  printCheck("kova CLI", isExecutable("/usr/local/bin/kova"),
-             "/usr/local/bin/kova");
+
+  // Check for shadowed kova binary (pacman installs to /usr/bin/kova)
+  const bool hasLocalBin = isExecutable("/usr/local/bin/kova");
+  const bool hasUsrBin = isExecutable("/usr/bin/kova");
+  if (hasLocalBin && hasUsrBin) {
+    printCheck("kova CLI", false,
+               "SHADOWED: /usr/local/bin/kova shadows /usr/bin/kova (run 'kova doctor --fix')");
+  } else if (hasLocalBin) {
+    printCheck("kova CLI", true, "/usr/local/bin/kova (legacy)");
+  } else if (hasUsrBin) {
+    printCheck("kova CLI", true, "/usr/bin/kova");
+  } else {
+    printCheck("kova CLI", false, "kova CLI not found");
+  }
+
   printCheck("telemetry core",
              isExecutable("/usr/libexec/kova/kova-telemetry"),
              "/usr/libexec/kova/kova-telemetry");
