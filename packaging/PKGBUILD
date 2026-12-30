@@ -3,11 +3,17 @@ pkgbase=kova
 pkgname=('kova-cli' 'kova-desktop' 'kova-system')
 pkgver="${KOVA_VERSION:-$(tr -d '[:space:]' < "${KOVA_SOURCE_DIR:-$startdir/..}/VERSION")}"
 pkgrel="${KOVA_PKGREL:-1}"
+# GPG signing keys for KOVA package repository.
+# To add your signing key fingerprint, run:
+#   gpg --list-keys
+#   pacman-key --refresh-keys
+# Then add fingerprint(s) to the array below:
+validpgpkeys=('KOVA-KEY-PLACEHOLDER')
 arch=('x86_64')
 url="https://github.com/NathanOyewole/kova"
 license=('custom')
 makedepends=('gcc' 'rust')
-options=('!debug')
+options=('!debug' 'strip')
 
 _source_dir="${KOVA_SOURCE_DIR:-$startdir/..}"
 _repo_url="${KOVA_REPO_URL:-https://nathanoyewole.github.io/kova/repo/stable/\$arch}"
