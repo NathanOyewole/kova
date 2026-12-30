@@ -963,6 +963,8 @@ grep -Fq 'scripts/build-repo.sh' .github/workflows/update-main.yml \
     || fail "update-main workflow must build rolling packages"
 grep -Fq 'KOVA_REPO_CHANNEL=main' .github/workflows/update-main.yml \
     || fail "update-main workflow must publish packages to the rolling channel"
+grep -Fq 'GITHUB_RUN_NUMBER' .github/workflows/update-main.yml \
+    || fail "update-main workflow must not depend on a git checkout before git is installed"
 grep -Fq 'repo/main/x86_64' .github/workflows/update-main.yml \
     || fail "update-main workflow must output packages under repo/main/x86_64"
 grep -Fq 'keep_files: true' .github/workflows/update-main.yml \

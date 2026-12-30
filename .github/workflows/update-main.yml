@@ -39,9 +39,11 @@ jobs:
         shell: bash
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          COUNT="$(git rev-list --count HEAD)"
-          SHA="$(git rev-parse --short=8 HEAD)"
-          PKGVER="${VERSION}.r${COUNT}.g${SHA}"
+          # actions/checkout downloads an archive before git is installed in the
+          # container, so derive a monotonic version from the Actions run number
+          # and the commit SHA instead of querying a local git checkout.
+          SHA="${GITHUB_SHA:0:8}"
+          PKGVER="${VERSION}.r${GITHUB_RUN_NUMBER}.g${SHA}"
           echo "KOVA_PKGVER=$PKGVER" >> "$GITHUB_ENV"
           echo "Rolling package version: $PKGVER"
 
