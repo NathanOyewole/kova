@@ -106,8 +106,8 @@ binds {
     Mod+Shift+5 { move-column-to-workspace 5; }
 
     // TermWall Integration
-    Alt+W { spawn "kitty" "--class" "kova-termwall" "-c" "/usr/share/kova/compositor/kitty.conf" "-e" "termwall" "browse"; }
-    Alt+Shift+W { spawn "sh" "-c" "kova-wallpaper next"; }
+    Alt+W { spawn "kitty" "--class" "kova-termwall" "-c" "/usr/share/kova/compositor/kitty.conf" "-e" "kova-wallpaper" "browse"; }
+    Alt+Shift+W { spawn "kova-wallpaper" "next"; }
 
     // Minimal Tiling Navigation
     Mod+H { focus-column-left; }

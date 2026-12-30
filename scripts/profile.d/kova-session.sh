@@ -26,6 +26,7 @@ if command -v systemd-detect-virt >/dev/null 2>&1; then
 fi
 
 # Launch KOVA session on TTY1-tty3 if no Wayland display yet
-if [ -z "${WAYLAND_DISPLAY:-}" ] && { [ "$(tty)" = "/dev/tty1" ] || [ "$(tty)" = "/dev/tty2" ] || [ "$(tty)" = "/dev/tty3" ]; ]; then
+TTY="$(tty)"
+if [ -z "${WAYLAND_DISPLAY:-}" ] && { [ "$TTY" = "/dev/tty1" ] || [ "$TTY" = "/dev/tty2" ] || [ "$TTY" = "/dev/tty3" ]; }; then
     /usr/local/bin/kova-session hyprland
 fi

@@ -44,7 +44,7 @@ if [ -n "$INSTALLED_ONLY" ]; then
     fail "installed packages missing from live manifest: $INSTALLED_ONLY"
 fi
 EXPECTED_LIVE_ONLY="$(printf '%s\n' \
-    arch-install-scripts mkinitcpio-archiso rsync syslinux | sort)"
+    arch-install-scripts libva-mesa-driver mkinitcpio-archiso rsync syslinux | sort)"
 LIVE_ONLY="$(comm -23 \
     <(printf '%s\n' "${LIVE_PKGS[@]}" | sort -u) \
     <(printf '%s\n' "${INSTALLED_PKGS[@]}" | sort -u))"
@@ -74,7 +74,7 @@ for pkg in \
     linux-firmware-broadcom linux-firmware-mediatek linux-firmware-amdgpu \
     linux-firmware-radeon linux-firmware-amd sof-firmware \
     intel-ucode amd-ucode networkmanager iwd wpa_supplicant bluez bluez-utils \
-    vulkan-intel vulkan-radeon intel-media-driver libva-mesa-driver \
+    vulkan-intel vulkan-radeon intel-media-driver \
     ffmpeg vlc vlc-plugins-all; do
     array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
         || fail "hardware support package missing from live manifest: $pkg"

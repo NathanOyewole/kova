@@ -29,12 +29,16 @@ WlSessionLock {
             }
 
             if (result === PamResult.Success) {
-                passField.text = ""
-                lockSurface.errorMsg = ""
+                if (lockSurface) {
+                    lockSurface.clearPassField()
+                    lockSurface.errorMsg = ""
+                }
                 sessionLock.failedAttempts = 0
                 KovaState.locked = false
             } else {
-                passField.text = ""
+                if (lockSurface) {
+                    lockSurface.clearPassField()
+                }
                 sessionLock.failedAttempts++
 
                 // Determine specific error message based on PAM result
@@ -59,13 +63,15 @@ WlSessionLock {
                     errMsg = "INSUFFICIENT CREDENTIALS"
                 }
 
-                lockSurface.errorMsg = errMsg
-                shakeAnim.restart()
+                if (lockSurface) {
+                    lockSurface.errorMsg = errMsg
+                    lockSurface.shakeAnim.restart()
+                }
 
                 // Debounce: restart PAM for next attempt after brief delay
                 if (sessionLock.locked) {
                     Qt.callLater(() => {
-                        if (sessionLock.locked && !pam.active) {
+                        if (sessionLock.locked && pam && !pam.active) {
                             pam.start()
                         }
                     })
@@ -77,14 +83,16 @@ WlSessionLock {
             console.warn("PAM error:", error)
             sessionLock.authenticating = false
             sessionLock.pendingResponse = ""
-            passField.text = ""
-            lockSurface.errorMsg = "AUTH ERROR: " + error
-            shakeAnim.restart()
+            if (lockSurface) {
+                lockSurface.clearPassField()
+                lockSurface.errorMsg = "AUTH ERROR: " + error
+                lockSurface.shakeAnim.restart()
+            }
 
             // Attempt recovery: restart PAM if still locked
             if (sessionLock.locked) {
                 Qt.callLater(() => {
-                    if (sessionLock.locked && !pam.active) {
+                    if (sessionLock.locked && pam && !pam.active) {
                         pam.start()
                     }
                 })
@@ -92,7 +100,7 @@ WlSessionLock {
         }
 
         onResponseRequiredChanged: {
-            if (pam.responseRequired && sessionLock.pendingResponse.length > 0) {
+            if (pam && pam.responseRequired && sessionLock.pendingResponse.length > 0) {
                 const response = sessionLock.pendingResponse
                 sessionLock.pendingResponse = ""
                 pam.respond(response)
@@ -102,8 +110,10 @@ WlSessionLock {
 
     onLockedChanged: {
         if (locked) {
-            passField.text = ""
-            lockSurface.errorMsg = ""
+            if (lockSurface) {
+                lockSurface.clearPassField()
+                lockSurface.errorMsg = ""
+            }
             pendingResponse = ""
             failedAttempts = 0
             authenticating = false
@@ -112,8 +122,10 @@ WlSessionLock {
                 if (!sessionLock.locked)
                     return
                 // Force focus on password field when lock screen appears
-                passField.focusEditor()
-                if (!pam.active)
+                if (lockSurface) {
+                    lockSurface.focusPassField()
+                }
+                if (pam && !pam.active)
                     pam.start()
             })
         } else {
@@ -124,7 +136,7 @@ WlSessionLock {
                 authWatchdog.stop()
                 authWatchdog = null
             }
-            if (pam.active)
+            if (pam && pam.active)
                 pam.abort()
         }
     }
@@ -135,7 +147,7 @@ WlSessionLock {
             authWatchdog.stop()
             authWatchdog = null
         }
-        authWatchdog = Qt.createQmlObject('import QtQuick; Timer { interval: 5000; running: true; repeat: false; onTriggered: { if (sessionLock.authenticating) { sessionLock.authenticating = false; lockSurface.errorMsg = "AUTH TIMEOUT — TRY AGAIN"; shakeAnim.restart(); if (pam.active) pam.abort(); Qt.callLater(() => { if (sessionLock.locked && !pam.active) pam.start(); }) } } }', sessionLock)
+        authWatchdog = Qt.createQmlObject('import QtQuick; Timer { interval: 5000; running: true; repeat: false; onTriggered: { if (sessionLock.authenticating) { sessionLock.authenticating = false; if (lockSurface) { lockSurface.errorMsg = "AUTH TIMEOUT — TRY AGAIN"; lockSurface.shakeAnim.restart(); } if (pam && pam.active) pam.abort(); Qt.callLater(() => { if (sessionLock.locked && pam && !pam.active) pam.start(); }) } } }', sessionLock)
     }
 
     WlSessionLockSurface {
@@ -149,6 +161,22 @@ WlSessionLock {
             running: KovaState.locked
             repeat: true
             onTriggered: lockSurface.now = new Date()
+        }
+
+        function clearPassField() {
+            if (passField) {
+                passField.text = ""
+            }
+        }
+
+        function focusPassField() {
+            if (passField) {
+                passField.focusEditor()
+            }
+        }
+
+        function shakeAnim() {
+            return shakeAnimInternal
         }
 
         Rectangle {
@@ -238,7 +266,7 @@ WlSessionLock {
                         transform: Translate { id: shakeTranslate; x: 0 }
 
                         SequentialAnimation {
-                            id: shakeAnim
+                            id: shakeAnimInternal
                             NumberAnimation { target: shakeTranslate; property: "x"; to: -8; duration: 45 }
                             NumberAnimation { target: shakeTranslate; property: "x"; to: 8; duration: 45 }
                             NumberAnimation { target: shakeTranslate; property: "x"; to: -4; duration: 45 }
@@ -285,7 +313,7 @@ WlSessionLock {
                                 Layout.maximumWidth: 300
                                 Layout.alignment: Qt.AlignHCenter
                                 password: true
-                                placeholderText: (pam.active && !pam.responseRequired)
+                                placeholderText: (pam && pam.active && !pam.responseRequired)
                                                  ? "VERIFYING..." : "ENTER PASSWORD"
                                 invalid: lockSurface.errorMsg !== ""
                                 onEdited: if (lockSurface.errorMsg !== "") lockSurface.errorMsg = ""
@@ -302,11 +330,11 @@ WlSessionLock {
                                     sessionLock.authenticating = true
                                     sessionLock.startAuthWatchdog()
 
-                                    if (!pam.active) {
+                                    if (!pam || !pam.active) {
                                         sessionLock.pendingResponse = passField.text
                                         passField.text = ""
-                                        pam.start()
-                                    } else if (pam.responseRequired) {
+                                        if (pam) pam.start()
+                                    } else if (pam && pam.responseRequired) {
                                         const response = passField.text
                                         passField.text = ""
                                         pam.respond(response)
@@ -355,14 +383,14 @@ WlSessionLock {
         Component.onCompleted: {
             if (KovaState.locked) {
                 passField.focusEditor()
-                if (!pam.active)
+                if (pam && !pam.active)
                     pam.start()
             }
         }
 
         // Ensure focus on any key press anywhere on lock surface
         Keys.onPressed: {
-            if (!passField.focus) {
+            if (passField && !passField.focus) {
                 passField.focusEditor()
             }
         }

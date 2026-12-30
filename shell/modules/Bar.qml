@@ -9,29 +9,24 @@ import "../components"
 PanelWindow {
     id: root
     anchors { top: true; left: true; right: true }
-    implicitHeight: 46
-    exclusiveZone: 46
+    implicitHeight: 52
+    exclusiveZone: 52
     color: "transparent"
 
     // Three floating island panels — anchored to screen edges with 10px margins
-    PanelWindow {
-        anchors { top: true; left: true; right: true }
-        implicitHeight: 52
-        exclusiveZone: 52
-        color: "transparent"
-    }
     Row {
         anchors { fill: parent; topMargin: 6; leftMargin: 10; rightMargin: 10 }
         spacing: 12
 
-        // LEFT ISLAND: KOVA brand + workspace pills (anchored to LEFT)
-        Item {
+        // LEFT ISLAND: KOVA brand + workspace pills
+        Rectangle {
             id: leftIsland
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            verticalCenter: parent.verticalCenter
+            implicitWidth: brandRow.implicitWidth + launcherButton.implicitWidth + wsPills.implicitWidth + Tokens.spaceMd * 4 + Tokens.spaceSm * 2
             height: 34
-            radius: Tokens.radiusLg
+            radius: 14
+            color: Tokens.controlFill
+            border.width: Tokens.borderWidth
+            border.color: Tokens.cardBorder
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
@@ -89,7 +84,7 @@ PanelWindow {
                 }
 
                 // Workspace pills [01]..[05]
-                Row { spacing: 2
+                Row { id: wsPills; spacing: 2
                     Repeater { model: 5
                         Rectangle {
                             id: wsPill
@@ -109,14 +104,15 @@ PanelWindow {
             }
         }
 
-        // CENTER ISLAND: Precision Clock (anchored HORIZONTAL CENTER)
-        Item {
+        // CENTER ISLAND: Precision Clock
+        Rectangle {
             id: centerIsland
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.leftMargin: 12
-            verticalCenter: parent.verticalCenter
+            implicitWidth: clockRow.implicitWidth + Tokens.spaceMd * 2
             height: 34
-            radius: Tokens.radiusLg
+            radius: 14
+            color: Tokens.controlFill
+            border.width: Tokens.borderWidth
+            border.color: Tokens.cardBorder
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
@@ -124,6 +120,7 @@ PanelWindow {
 
                 // Clock (center)
                 Row {
+                    id: clockRow
                     anchors.centerIn: parent
                     spacing: Tokens.spaceSm
                     Text {
@@ -139,32 +136,35 @@ PanelWindow {
             }
         }
 
-        // RIGHT ISLAND: SYS + telemetry (anchored to RIGHT)
-        Item {
+        // RIGHT ISLAND: SYS + telemetry
+        Rectangle {
             id: rightIsland
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            verticalCenter: parent.verticalCenter
+            implicitWidth: batteryRow.implicitWidth + updateDot.implicitWidth + settingsButton.implicitWidth + memRow.implicitWidth + cpuRow.implicitWidth + Tokens.spaceMd * 6 + Tokens.spaceSm * 4
             height: 34
-            radius: Tokens.radiusLg
+            radius: 14
+            color: Tokens.controlFill
+            border.width: Tokens.borderWidth
+            border.color: Tokens.cardBorder
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
                 spacing: Tokens.spaceSm
 
                 // Battery (only if present)
-                Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter; visible: KovaState.battery > 0
+                Row { id: batteryRow; spacing: 4; anchors.verticalCenter: parent.verticalCenter; visible: KovaState.battery > 0
                     Text { text: KovaState.battery <= 15 ? "!" : "▮"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveAccent; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                     Text { text: KovaState.battery + "%"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                 }
 
                 // Update indicator dot — ONLY green dot for ACTIVE/ALERT state
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; visible: KovaState.updateAvailable; color: Tokens.liveAccent }
+                Rectangle { id: updateDot; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; visible: KovaState.updateAvailable; color: Tokens.liveAccent }
 
                 // Settings button ("SYS") — NO green dot by default
                 Rectangle {
                     id: settingsButton
-                    width: 34; height: 24; radius: 10
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 24
+                    radius: 10
                     color: settingsArea.containsMouse || KovaState.settingsOpen ? Tokens.controlHover : "transparent"
                     border.width: Tokens.borderWidth
                     border.color: KovaState.settingsOpen ? Tokens.liveAccentGlow : "transparent"
@@ -175,7 +175,7 @@ PanelWindow {
                 }
 
                 // Memory bar + text — constrained width, elided
-                Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                Row { id: memRow; spacing: 4; anchors.verticalCenter: parent.verticalCenter
                     Layout.maximumWidth: 120
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 12; radius: 2; color: Tokens.sliderTrack
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(2, parent.height * (KovaState.telemetryReady && KovaState.memTotal > 0 ? Math.min(1, KovaState.memUsed / KovaState.memTotal) : 0)); radius: 2; color: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.liveAccent }
@@ -189,7 +189,7 @@ PanelWindow {
                 }
 
                 // CPU bar + text — constrained width
-                Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                Row { id: cpuRow; spacing: 4; anchors.verticalCenter: parent.verticalCenter
                     Layout.maximumWidth: 100
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 12; radius: 2; color: Tokens.sliderTrack
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(2, parent.height * (KovaState.telemetryReady ? Math.min(1, KovaState.cpuUsage / 100) : 0)); radius: 2; color: Tokens.liveAccent }

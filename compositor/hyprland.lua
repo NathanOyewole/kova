@@ -57,11 +57,17 @@ local eco_mode = profile == "eco"
     or vm_environment()
 
 -- Default monitor setup (preferred mode, auto placement).
+-- VMs with llvmpipe: pin scale=1 to avoid 2x blowout.
+local function is_vm()
+    return eco_mode or vm_environment()
+end
+
 hl.monitor({
-    output = "",
-    mode = "preferred",
-    position = "auto",
-    scale = "auto",
+    output = "Virtual-1",
+    mode = "1280x800@60",
+    position = "0x0",
+    scale = is_vm() and 1 or "auto",
+    disabled = false,
 })
 
 -- Core Autostart
@@ -69,7 +75,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
     hl.exec_cmd("/usr/lib/hyprpolkitagent/hyprpolkitagent")
     hl.exec_cmd("wl-paste --watch cliphist store")
-    hl.exec_cmd("qs -p /usr/share/kova/shell")
+    -- qs is started via kova-session / systemd user service; avoid double-spawn
 end)
 
 -- Input, Engineered Minimalism Geometry, Tokens, and Decorations
@@ -175,7 +181,7 @@ for i = 1, 5 do
 end
 
 -- TermWall Integration
-hl.bind("ALT + W", hl.dsp.exec_cmd("kitty --class kova-termwall -c /usr/share/kova/compositor/kitty.conf -e termwall browse"))
+hl.bind("ALT + W", hl.dsp.exec_cmd("kitty --class kova-termwall -c /usr/share/kova/compositor/kitty.conf -e kova-wallpaper browse"))
 hl.bind("ALT + SHIFT + W", hl.dsp.exec_cmd("kova-wallpaper next"))
 
 -- TermWall Window Rule: floating centered terminal

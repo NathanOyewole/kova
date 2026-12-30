@@ -54,7 +54,6 @@ mesa
 vulkan-intel
 vulkan-radeon
 intel-media-driver
-libva-mesa-driver
 pipewire
 pipewire-pulse
 wireplumber
