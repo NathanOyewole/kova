@@ -132,7 +132,7 @@ hl.bind("SUPER + D", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova 
 hl.bind("SUPER + Q", hl.dsp.window.close())
 hl.bind("SUPER + M", hl.dsp.exit())
 hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-hl.bind("SUPER + L", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova lock"))
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova lock"))
 hl.bind("SUPER + comma", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova toggleSettings"))
 hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd("sh -c 'cliphist list | fuzzel --dmenu | cliphist decode | wl-copy'"))
 hl.bind("Print", hl.dsp.exec_cmd("kova-screenshot"))

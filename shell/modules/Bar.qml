@@ -11,17 +11,15 @@ Item {
     anchors { top: true; left: true; right: true }
     height: 52
 
-    // Three floating island panels
-    Row {
+    // Three floating island panels — anchored layout for precise edge control
+    Item {
         anchors { fill: parent; topMargin: 8; leftMargin: 10; rightMargin: 10 }
-        spacing: 12
-
-        // LEFT ISLAND: KOVA brand + workspace pills
+        // Left island anchored to left
         KovaPanel {
             id: leftIsland
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             height: 34
             radius: Tokens.radiusLg
-            Layout.alignment: Qt.AlignVCenter
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
@@ -99,17 +97,17 @@ Item {
             }
         }
 
-        // CENTER ISLAND: Precision Clock
+        // Center island anchored to horizontal center
         KovaPanel {
             id: centerIsland
+            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
             height: 34
             radius: Tokens.radiusLg
-            Layout.alignment: Qt.AlignVCenter
 
             Row {
                 anchors.centerIn: parent
                 spacing: Tokens.spaceSm
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 5; height: 5; radius: 2.5; color: Tokens.liveAccent; opacity: 0.75 }
+                // REMOVED: redundant green dot next to clock (was at line 112)
                 Text {
                     id: clockText
                     color: Tokens.liveTextPrimary
@@ -122,27 +120,27 @@ Item {
             }
         }
 
-        // RIGHT ISLAND: SYS + telemetry
+        // Right island anchored to RIGHT EDGE — no clipping
         KovaPanel {
             id: rightIsland
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             height: 34
             radius: Tokens.radiusLg
-            Layout.alignment: Qt.AlignVCenter
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-                spacing: Tokens.spaceMd
+                spacing: Tokens.spaceSm // tighter horizontal spacing
 
                 // Battery (only if present)
-                Row { spacing: 5; anchors.verticalCenter: parent.verticalCenter; visible: KovaState.battery > 0
+                Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter; visible: KovaState.battery > 0
                     Text { text: KovaState.battery <= 15 ? "!" : "▮"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveAccent; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                     Text { text: KovaState.battery + "%"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                 }
 
-                // Update indicator dot
+                // Update indicator dot — ONLY green dot for ACTIVE/ALERT state (update available)
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; visible: KovaState.updateAvailable; color: Tokens.liveAccent }
 
-                // Settings button
+                // Settings button ("SYS") — NO green dot by default, only glow when open
                 Rectangle {
                     id: settingsButton
                     Layout.alignment: Qt.AlignVCenter
@@ -150,12 +148,15 @@ Item {
                     color: settingsArea.containsMouse || KovaState.settingsOpen ? Tokens.controlHover : "transparent"
                     border.width: Tokens.borderWidth
                     border.color: KovaState.settingsOpen ? Tokens.liveAccentGlow : "transparent"
+                    Behavior on color { ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
                     Text { anchors.centerIn: parent; text: "SYS"; color: KovaState.settingsOpen ? Tokens.liveAccent : Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: 9; font.bold: true }
                     MouseArea { id: settingsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { KovaState.drawerOpen = false; KovaState.launcherOpen = false; KovaState.settingsOpen = !KovaState.settingsOpen } }
                 }
 
-                // Memory bar + text
-                Row { spacing: 5; anchors.verticalCenter: parent.verticalCenter
+                // Memory bar + text — constrained width to prevent overflow
+                Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                    Layout.maximumWidth: 120 // prevents MEM text from overflowing
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 12; radius: 2; color: Tokens.sliderTrack
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(2, parent.height * (KovaState.telemetryReady && KovaState.memTotal > 0 ? Math.min(1, KovaState.memUsed / KovaState.memTotal) : 0)); radius: 2; color: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.liveAccent }
                     }
@@ -164,15 +165,17 @@ Item {
                         text: KovaState.telemetryReady ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G" : "MEM --"
                         color: highMem ? Tokens.statusWarn : Tokens.liveTextSecondary
                         font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
+                        elide: Text.ElideRight
                     }
                 }
 
-                // CPU bar + text
-                Row { spacing: 5; anchors.verticalCenter: parent.verticalCenter
+                // CPU bar + text — constrained width
+                Row { spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                    Layout.maximumWidth: 100
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 12; radius: 2; color: Tokens.sliderTrack
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(2, parent.height * (KovaState.telemetryReady ? Math.min(1, KovaState.cpuUsage / 100) : 0)); radius: 2; color: Tokens.liveAccent }
                     }
-                    Text { text: KovaState.telemetryReady ? "CPU " + KovaState.cpuUsage + "%" : "CPU --"; color: Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
+                    Text { text: KovaState.telemetryReady ? "CPU " + KovaState.cpuUsage + "%" : "CPU --"; color: Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; elide: Text.ElideRight }
                 }
             }
         }

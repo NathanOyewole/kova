@@ -60,7 +60,7 @@ binds {
     Mod+Enter { spawn "kitty" "-c" "/usr/share/kova/compositor/kitty.conf"; }
     Mod+Space  { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleDrawer"; }
     Mod+D      { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleLauncher"; }
-    Mod+L      { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "lock"; }
+    Mod+Escape { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "lock"; }
     Mod+Comma  { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleSettings"; }
     Mod+Shift+V { spawn "sh" "-c" "cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"; }
     Print      { spawn "kova-screenshot"; }
