@@ -46,6 +46,10 @@ spawn-at-startup "qs" "-p" "/usr/share/kova/shell"
 
 prefer-no-csd
 
+idle-inhibit {
+    mode "fullscreen"
+}
+
 window-rule {
     geometry-corner-radius 12
     clip-to-geometry true
@@ -73,6 +77,13 @@ binds {
     XF86AudioMute { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
     XF86MonBrightnessUp { spawn "brightnessctl" "set" "5%+"; }
     XF86MonBrightnessDown { spawn "brightnessctl" "set" "5%-"; }
+
+    // Media keys (playerctl)
+    XF86AudioPlay { spawn "playerctl" "play-pause"; }
+    XF86AudioPause { spawn "playerctl" "play-pause"; }
+    XF86AudioNext { spawn "playerctl" "next"; }
+    XF86AudioPrev { spawn "playerctl" "previous"; }
+    XF86AudioStop { spawn "playerctl" "stop"; }
 
     // Scrollable Column Navigation
     Mod+Left  { focus-column-left; }

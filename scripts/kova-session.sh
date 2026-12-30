@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# KOVA session launcher — starts Hyprland or Niri with the KOVA configuration.
+# KOVA session launcher — starts Hyprland or Niri with crash-guard and logging.
+# Does NOT exec directly; pipes stderr to journald via systemd-cat.
+# On compositor crash: stops respawning, shows exit status + logs, drops to interactive Zsh.
+
 set -euo pipefail
 
 compositor="${1:-hyprland}"
@@ -30,8 +33,6 @@ release_plymouth() {
 # Never leave the graphical splash covering the tty if early setup exits.
 trap release_plymouth EXIT
 
-# Resolve the adaptive hardware profile before the compositor and shell start.
-# Environment override wins, then ~/.config/kova/profile, then /etc/kova/profile.
 resolve_profile() {
     local value="${KOVA_PROFILE:-}"
     if [ -z "$value" ] && [ -n "${HOME:-}" ] && [ -r "$HOME/.config/kova/profile" ]; then
@@ -48,8 +49,6 @@ resolve_profile() {
 export KOVA_PROFILE="$(resolve_profile)"
 
 user_config() {
-    # Prefer the user's copy so edits in ~/.config work, falling back to the
-    # system config shipped in /usr/share/kova.
     local user_path="$1" system_path="$2"
     if [ -n "${HOME:-}" ] && [ -f "$HOME/$user_path" ]; then
         printf '%s\n' "$HOME/$user_path"
@@ -62,6 +61,14 @@ if [ "$(id -u)" -eq 0 ]; then
     printf 'kova-session: refusing to start the Wayland desktop as root; log in as a regular user.\n' >&2
     exit 1
 fi
+
+is_virtual_machine() {
+    if command -v systemd-detect-virt >/dev/null 2>&1; then
+        local virt="$(systemd-detect-virt 2>/dev/null || true)"
+        [ "$virt" != "none" ] && [ -n "$virt" ] && return 0
+    fi
+    return 1
+}
 
 is_virtualbox() {
     if command -v systemd-detect-virt >/dev/null 2>&1; then
@@ -134,23 +141,82 @@ start_bluetooth_agent
 # Plymouth holds DRM/KMS master while the splash is visible. Release it and
 # wait for plymouthd to drop the display immediately before exec so the Wayland
 # compositor can take over the DRM device; keeping the splash alive until
-# Quickshell loads would deadlock compositor startup. The tty fallback in
-# .zprofile remains visible if exec fails.
+# Quickshell loads would deadlock compositor startup.
 release_plymouth
 trap - EXIT
 
-case "$compositor" in
-    niri)
-        exec niri -c "$(user_config .config/niri/config.kdl /usr/share/kova/compositor/niri.kdl)"
-        ;;
-    hyprland|*)
-        hyprland_config="$(user_config .config/hypr/hyprland.lua /usr/share/kova/compositor/hyprland.lua)"
-        if [ "$software_mode" -eq 1 ] && [ -x /usr/local/bin/start-hyprland ]; then
-            # VM/software path: KOVA wrapper runs kova-scan and applies safe
-            # software rendering defaults before delegating to Hyprland's
-            # official start-hyprland launcher.
-            exec /usr/local/bin/start-hyprland -- -c "$hyprland_config"
-        fi
-        exec /usr/bin/start-hyprland -- -c "$hyprland_config"
-        ;;
-esac
+# Build the compositor command (without exec) so we can wrap it with systemd-cat
+build_compositor_cmd() {
+    case "$compositor" in
+        niri)
+            printf 'niri -c %s' "$(user_config .config/niri/config.kdl /usr/share/kova/compositor/niri.kdl)"
+            ;;
+        hyprland|*)
+            local hyprland_config="$(user_config .config/hypr/hyprland.lua /usr/share/kova/compositor/hyprland.lua)"
+            if [ "$software_mode" -eq 1 ] && [ -x /usr/local/bin/start-hyprland ]; then
+                # VM/software path: KOVA wrapper runs kova-scan and applies safe
+                # software rendering defaults before delegating to Hyprland's
+                # official start-hyprland launcher.
+                printf '/usr/local/bin/start-hyprland -- -c %s' "$hyprland_config"
+            else
+                printf '/usr/bin/start-hyprland -- -c %s' "$hyprland_config"
+            fi
+            ;;
+    esac
+}
+
+COMPOSITOR_CMD="$(build_compositor_cmd)"
+
+# Run compositor + Quickshell under systemd-cat so stderr goes to journald
+# with the kova-session identifier. If compositor exits non-zero, we catch it,
+# print diagnostics, and drop to an interactive shell.
+run_session() {
+    # Start Quickshell in background, also under systemd-cat
+    if command -v qs >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        systemd-cat --identifier=kova-session --stderr --priority=info \
+            qs -c "$(user_config .config/quickshell/shell.qml /usr/share/kova/shell/shell.qml)" &
+        QS_PID=$!
+    fi
+
+    # Run compositor under systemd-cat; this is the main process we wait on
+    # shellcheck disable=SC2086
+    systemd-cat --identifier=kova-session --stderr --priority=info \
+        bash -c "$COMPOSITOR_CMD"
+    COMPOSITOR_EXIT=$?
+
+    # Compositor exited; kill Quickshell if we started it
+    if [ -n "${QS_PID:-}" ] && kill -0 "$QS_PID" 2>/dev/null; then
+        kill "$QS_PID" 2>/dev/null || true
+        wait "$QS_PID" 2>/dev/null || true
+    fi
+
+    return $COMPOSITOR_EXIT
+}
+
+# Run the session with crash-guard
+run_session
+SESSION_EXIT=$?
+
+# If we get here, compositor crashed or exited cleanly.
+# Non-zero = crash; zero = intentional logout (we still drop to shell for consistency).
+if [ "$SESSION_EXIT" -ne 0 ]; then
+    printf '\n\033[1;31m[KOVA] Compositor exited with status %d.\033[0m\n' "$SESSION_EXIT"
+else
+    printf '\n\033[1;33m[KOVA] Compositor exited cleanly (status 0).\033[0m\n'
+fi
+
+# Print last 25 lines from kova-session journal
+printf '\n\033[1;36m=== Last 25 lines from journalctl -b -t kova-session ===\033[0m\n'
+journalctl -b -t kova-session -n 25 --no-pager 2>/dev/null || true
+
+# Print recent kernel DRM warnings
+printf '\n\033[1;36m=== Recent kernel DRM warnings (journalctl -b -k -p warning -n 10) ===\033[0m\n'
+journalctl -b -k -p warning -n 10 --no-pager 2>/dev/null | grep -i drm || true
+
+# Helpful hint
+printf '\n\033[1;32mHint:\033[0m Run \033[1mkova doctor\033[0m to diagnose, or \033[1mkova logs\033[0m for full session logs.\n'
+printf 'Dropping to interactive Zsh. Type \033[1mexit\033[0m to return to TTY login.\n\n'
+
+# Drop to interactive Zsh
+exec zsh -i

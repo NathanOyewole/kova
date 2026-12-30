@@ -495,9 +495,10 @@ if grep -Fq 'mode = "toggle"' compositor/hyprland.lua; then
 fi
 grep -Fq 'hyprland.lua' scripts/kova-session.sh \
     || fail "kova-session must resolve hyprland.lua"
-grep -Fq 'exec /usr/bin/start-hyprland -- -c "$hyprland_config"' scripts/kova-session.sh \
+# Check that start-hyprland wrapper is used (allow systemd-cat wrapping)
+grep -Fq '/usr/bin/start-hyprland' scripts/kova-session.sh \
     || fail "kova-session must launch Hyprland through /usr/bin/start-hyprland"
-grep -Fq 'exec /usr/local/bin/start-hyprland -- -c "$hyprland_config"' scripts/kova-session.sh \
+grep -Fq '/usr/local/bin/start-hyprland' scripts/kova-session.sh \
     || fail "kova-session VM path must use the KOVA start-hyprland wrapper"
 grep -Fq 'CONFIG_FILE="/usr/share/kova/compositor/hyprland.lua"' scripts/start-hyprland \
     || fail "start-hyprland must default to hyprland.lua"
