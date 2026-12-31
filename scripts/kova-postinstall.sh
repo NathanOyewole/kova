@@ -39,6 +39,12 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/libexec/kova"
     copy_item "usr/local/bin/kova"
     copy_item "usr/local/bin/kova-session"
+    copy_item "usr/local/bin/kova-wallpaper"
+    copy_item "usr/local/bin/kova-apply"
+    copy_item "usr/local/bin/kova-wall"
+    copy_item "usr/local/bin/kova-theme"
+    copy_item "usr/local/bin/kova-pack"
+    copy_item "usr/local/bin/kova-doctor"
     copy_item "usr/local/bin/start-hyprland"
     copy_item "usr/local/bin/kova-install"
     copy_item "usr/local/bin/kova-postinstall"
@@ -162,6 +168,12 @@ for required in \
     usr/share/kova/compositor/niri.kdl \
     usr/local/bin/kova \
     usr/local/bin/kova-session \
+    usr/local/bin/kova-wallpaper \
+    usr/local/bin/kova-apply \
+    usr/local/bin/kova-wall \
+    usr/local/bin/kova-theme \
+    usr/local/bin/kova-pack \
+    usr/local/bin/kova-doctor \
     usr/local/bin/start-hyprland \
     usr/local/bin/kova-screenshot \
     usr/local/bin/kova-install-helium \

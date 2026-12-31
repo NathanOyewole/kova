@@ -29,6 +29,7 @@ gptfdisk
 sudo
 curl
 file
+imagemagick
 jq
 zsh
 networkmanager

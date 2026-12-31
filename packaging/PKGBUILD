@@ -28,7 +28,7 @@ build() {
 
 package_kova-cli() {
     pkgdesc="KOVA Linux CLI, installer, telemetry core, and update runtime"
-    depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'jq' 'pacman' 'sed' 'util-linux')
+    depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'imagemagick' 'jq' 'pacman' 'sed' 'util-linux')
     backup=('etc/pacman.d/kova-repo.conf')
     install=kova-cli.install
 
@@ -53,6 +53,16 @@ package_kova-cli() {
         "$pkgdir/usr/libexec/kova/kova-system-sync"
     install -Dm755 "$_source_dir/scripts/kova-wallpaper" \
         "$pkgdir/usr/local/bin/kova-wallpaper"
+    install -Dm755 "$_source_dir/scripts/kova-apply" \
+        "$pkgdir/usr/local/bin/kova-apply"
+    install -Dm755 "$_source_dir/scripts/kova-wall" \
+        "$pkgdir/usr/local/bin/kova-wall"
+    install -Dm755 "$_source_dir/scripts/kova-theme" \
+        "$pkgdir/usr/local/bin/kova-theme"
+    install -Dm755 "$_source_dir/scripts/kova-pack" \
+        "$pkgdir/usr/local/bin/kova-pack"
+    install -Dm755 "$_source_dir/scripts/kova-doctor" \
+        "$pkgdir/usr/local/bin/kova-doctor"
     install -Dm755 \
         "$_source_dir/kova-config-validator/target/release/kova-config-validator" \
         "$pkgdir/usr/libexec/kova/kova-config-validator"
