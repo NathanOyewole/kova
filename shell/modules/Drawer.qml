@@ -9,19 +9,22 @@ import "../components"
 PanelWindow {
     id: drawer
 
+    // Centered floating card — max height with internal scroll, click-outside backdrop to close
     anchors {
+        horizontalCenter: parent.horizontalCenter
         top: true
-        left: true
         bottom: true
     }
-
     margins {
         top: 54
-        left: 10
         bottom: 10
     }
 
-    implicitWidth: 378
+    // Max 90% of screen height, min 300px, centered card
+    width: Math.min(420, parent.width * 0.85)
+    maximumHeight: parent.height * 0.9
+    minimumHeight: 300
+
     color: "transparent"
     visible: KovaState.drawerOpen
     BackgroundEffect.blurRegion: drawerBlur
@@ -41,6 +44,12 @@ PanelWindow {
             gitCard.blurRegion,
             mediaCard.blurRegion
         ]
+    }
+
+    // Backdrop click to close
+    MouseArea {
+        anchors.fill: parent
+        onClicked: KovaState.drawerOpen = false
     }
 
     Flickable {
@@ -104,16 +113,7 @@ PanelWindow {
 
                     Item { Layout.fillWidth: true }
 
-                    KovaButton {
-                        Layout.preferredWidth: 58
-                        Layout.preferredHeight: 28
-                        text: "LOCK"
-                        onClicked: {
-                            KovaState.drawerOpen = false
-                            KovaState.locked = true
-                        }
-                    }
-
+                    // Single close button (×) — removed duplicate LOCK button
                     Rectangle {
                         Layout.preferredWidth: 28
                         Layout.preferredHeight: 28
@@ -163,6 +163,7 @@ PanelWindow {
             Connectivity {
                 id: connectivityCard
                 Layout.fillWidth: true
+                visible: !KovaState.wiredConnected || KovaState.wifiHardware // hide when only wired connected
             }
 
             Telemetry {
@@ -170,9 +171,11 @@ PanelWindow {
                 Layout.fillWidth: true
             }
 
+            // GitWidget: only show when git is available and repo exists
             GitWidget {
                 id: gitCard
                 Layout.fillWidth: true
+                visible: KovaState.telemetryReady && KovaState.gitState === "ready"
             }
 
             Media {

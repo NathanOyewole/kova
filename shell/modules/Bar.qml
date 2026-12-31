@@ -21,15 +21,17 @@ PanelWindow {
         // LEFT ISLAND: KOVA brand + workspace pills
         Rectangle {
             id: leftIsland
-            implicitWidth: brandRow.implicitWidth + launcherButton.implicitWidth + wsPills.implicitWidth + Tokens.spaceMd * 4 + Tokens.spaceSm * 2
             height: 34
             radius: 14
             color: Tokens.controlFill
             border.width: Tokens.borderWidth
             border.color: Tokens.cardBorder
 
+            // Dynamic width: let RowLayout compute implicitWidth from content
+            Layout.minimumWidth: brandRow.implicitWidth + launcherButton.implicitWidth + wsPills.implicitWidth + Tokens.spaceMd * 4 + Tokens.spaceSm * 2
+
             RowLayout {
-                anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
+                anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                 spacing: Tokens.spaceSm
 
                 // KOVA brand button
@@ -205,7 +207,7 @@ PanelWindow {
                 // Power / Session menu trigger (overlay surface lives in PowerMenu.qml)
                 Rectangle {
                     id: powerButton
-                    Layout.preferredWidth: 30
+                    Layout.preferredWidth: 36
                     Layout.preferredHeight: 24
                     radius: 10
                     color: powerArea.containsMouse || KovaState.powerMenuOpen ? Tokens.controlHover : "transparent"
@@ -213,7 +215,7 @@ PanelWindow {
                     border.color: KovaState.powerMenuOpen ? Tokens.liveAccentGlow : "transparent"
                     Behavior on color { ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
                     Behavior on border.color { ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
-                    Text { anchors.centerIn: parent; text: "⏻"; color: KovaState.powerMenuOpen ? Tokens.liveAccent : Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: 11; font.bold: true }
+                    Text { anchors.centerIn: parent; text: "⏻"; color: KovaState.powerMenuOpen ? Tokens.liveAccent : Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: 12; font.bold: true }
                     MouseArea {
                         id: powerArea
                         anchors.fill: parent

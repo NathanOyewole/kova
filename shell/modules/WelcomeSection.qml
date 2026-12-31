@@ -406,35 +406,7 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Tokens.spaceSm
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-
-            Text {
-                text: "Eco Mode"
-                color: Tokens.liveTextPrimary
-                font.family: Tokens.fontSans
-                font.pixelSize: Tokens.textSm
-                font.weight: Font.Medium
-            }
-
-            Text {
-                text: "Lighter lock background and fewer shell effects"
-                color: Tokens.liveTextMuted
-                font.family: Tokens.fontMono
-                font.pixelSize: 9
-            }
-        }
-
-        KovaToggle {
-            checked: KovaState.ecoMode
-            onToggled: checked => welcome.ecoRequested(checked)
-        }
-    }
 
     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
 

@@ -289,671 +289,439 @@ PanelWindow {
         onClicked: KovaState.settingsOpen = false
     }
 
-    KovaPanel {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(48, (parent.height - height) / 2)
-        width: 600
-        height: Math.min(parent.height - 90, 650)
+    // --- TAB BAR ---
+    RowLayout {
+        id: tabBar
+        Layout.fillWidth: true
+        Layout.preferredHeight: 36
+        spacing: Tokens.spaceSm
 
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.AllButtons
-            onPressed: mouse => mouse.accepted = true
+        KovaButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            text: "APPEARANCE"
+            active: KovaState.settingsTab === "appearance"
+            onClicked: KovaState.settingsTab = "appearance"
         }
 
-        ColumnLayout {
-            anchors {
-                fill: parent
-                margins: Tokens.spaceLg
-            }
+        KovaButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            text: "LOCKSCREEN"
+            active: KovaState.settingsTab === "lockscreen"
+            onClicked: KovaState.settingsTab = "lockscreen"
+        }
+
+        KovaButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            text: "WALLPAPERS"
+            active: KovaState.settingsTab === "wallpapers"
+            onClicked: KovaState.settingsTab = "wallpapers"
+        }
+
+        KovaButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            text: "WELCOME"
+            active: KovaState.settingsTab === "welcome"
+            onClicked: KovaState.settingsTab = "welcome"
+        }
+    }
+
+    // --- TAB CONTENTS ---
+    // TAB: APPEARANCE (theme, profile, software render, wallpaper sync)
+    ColumnLayout {
+        id: appearanceSection
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: KovaState.settingsTab === "appearance"
+        spacing: Tokens.spaceMd
+
+        Text {
+            text: "APPEARANCE"
+            color: Tokens.liveTextMuted
+            font.family: Tokens.fontMono
+            font.pixelSize: Tokens.textXs
+            font.bold: true
+            font.letterSpacing: 0.6
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
             spacing: Tokens.spaceSm
+
+            Repeater {
+                model: settings.themePresets
+                KovaButton {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    text: modelData.label
+                    accent: KovaState.theme === modelData.id
+                    onClicked: settings.setTheme(modelData.id)
+                }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+
+        // Update channel
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceXs
+
+            Text {
+                text: "UPDATE CHANNEL"
+                color: Tokens.liveTextMuted
+                font.family: Tokens.fontMono
+                font.pixelSize: Tokens.textXs
+                font.bold: true
+                font.letterSpacing: 0.6
+            }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Tokens.spaceSm
 
-                Rectangle {
-                    Layout.preferredWidth: 7
-                    Layout.preferredHeight: 7
-                    radius: 3.5
-                    color: Tokens.liveAccent
+                KovaButton {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 36
+                    text: "STABLE RELEASES"
+                    accent: settings.channelText !== "main-latest"
+                    onClicked: settings.setChannel("stable")
                 }
-
-                ColumnLayout {
-                    spacing: 0
-                    Text {
-                        text: "KOVA // SETTINGS"
-                        color: Tokens.liveTextPrimary
-                        font.family: Tokens.fontMono
-                        font.pixelSize: Tokens.textXs
-                        font.bold: true
-                        font.letterSpacing: 0.6
-                    }
-                    Text {
-                        text: "VERSION " + settings.versionText + " · " + Compositor.name.toUpperCase() + " SESSION"
-                        color: Tokens.liveTextMuted
-                        font.family: Tokens.fontMono
-                        font.pixelSize: 9
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
 
                 KovaButton {
-                    Layout.preferredWidth: 34
-                    Layout.preferredHeight: 28
-                    text: "×"
-                    onClicked: KovaState.settingsOpen = false
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 36
+                    text: "MAIN ROLLING"
+                    accent: settings.channelText === "main-latest"
+                    onClicked: settings.setChannel("main-latest")
+                }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+
+        // Session / rendering
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Text {
+                    text: "Software Rendering"
+                    color: Tokens.liveTextPrimary
+                    font.family: Tokens.fontSans
+                    font.pixelSize: Tokens.textSm
+                    font.weight: Font.Medium
+                }
+
+                Text {
+                    text: "Force Mesa llvmpipe on next login (VirtualBox safe mode)"
+                    color: Tokens.liveTextMuted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: 9
                 }
             }
 
-            Rectangle {
+            KovaToggle {
+                checked: settings.softwareRender
+                onToggled: checked => settings.toggleSoftwareRender(checked)
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+
+        // Adaptive wallpaper palette sync
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Tokens.borderWidth
-                color: Tokens.cardBorder
+                spacing: 0
+
+                Text {
+                    text: "Adaptive Wallpaper Palette"
+                    color: Tokens.liveTextPrimary
+                    font.family: Tokens.fontSans
+                    font.pixelSize: Tokens.textSm
+                    font.weight: Font.Medium
+                }
+
+                Text {
+                    text: "Regenerate KOVA, Kitty, and compositor colors from the wallpaper"
+                    color: Tokens.liveTextMuted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: 9
+                }
             }
 
-            Flickable {
-                id: flick
+            KovaToggle {
+                checked: settings.wallpaperSync
+                onToggled: checked => settings.toggleWallpaperSync(checked)
+            }
+        }
+    }
+
+    // TAB: LOCKSCREEN
+    ColumnLayout {
+        id: lockscreenSection
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: KovaState.settingsTab === "lockscreen"
+        spacing: Tokens.spaceMd
+
+        Text {
+            text: "LOCKSCREEN"
+            color: Tokens.liveTextMuted
+            font.family: Tokens.fontMono
+            font.pixelSize: Tokens.textXs
+            font.bold: true
+            font.letterSpacing: 0.6
+        }
+
+        Text {
+            text: "Theme Preset"
+            color: Tokens.liveTextPrimary
+            font.family: Tokens.fontSans
+            font.pixelSize: Tokens.textSm
+            font.weight: Font.Medium
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            Repeater {
+                model: settings.lockModes
+                KovaButton {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    text: modelData.label
+                    accent: KovaState.lockMode === modelData.id
+                    onClicked: settings.setLockMode(modelData.id)
+                }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            Repeater {
+                model: ["eco", "balanced", "performance", "auto"]
+                KovaButton {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    text: modelData.toUpperCase()
+                    accent: KovaState.profile === modelData && KovaState.profileSource !== "auto"
+                    onClicked: settings.setProfile(modelData)
+                }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                contentWidth: width
-                contentHeight: bodyCol.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-
-                ColumnLayout {
-                    id: bodyCol
-                    width: parent.width
-                    spacing: Tokens.spaceMd
-
-                    WelcomeSection {
-                        Layout.fillWidth: true
-                        themePresets: settings.themePresets
-                        onThemeRequested: preset => settings.setTheme(preset)
-                        onNextWallpaperRequested: settings.nextWallpaper()
-                        onEcoRequested: checked => settings.setEco(checked)
-                        onJumpToThemeLockRequested: flick.contentY = themeLockSection.y
-                        onJumpToWallpapersRequested: flick.contentY = wallpaperSection.y
-                        onDoctorRequested: {
-                            settings.run(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf",
-                                          "-e", "sh", "-c", "kova-doctor; echo; exec zsh"])
-                        }
-                        onWelcomeCleared: {
-                            KovaState.welcomeEligible = false
-                            KovaState.notify("WELCOME", "Welcome preferences updated")
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
-
-                    // System summary
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceXs
-
-                        Text {
-                            text: "SYSTEM"
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: Tokens.textXs
-                            font.bold: true
-                            font.letterSpacing: 0.6
-                        }
-
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: 2
-                            rowSpacing: Tokens.spaceXs
-                            columnSpacing: Tokens.spaceLg
-
-                            Text { text: "Profile"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
-                            Text {
-                                Layout.fillWidth: true
-                                text: KovaState.telemetryReady
-                                      ? KovaState.profile.toUpperCase() + "  ·  " + KovaState.profileReason
-                                      : "DETECTING"
-                                color: KovaState.telemetryReady ? Tokens.liveAccent : Tokens.liveTextSecondary
-                                font.family: Tokens.fontMono
-                                font.pixelSize: Tokens.textXs
-                                elide: Text.ElideRight
-                            }
-
-                            Text { text: "Compositor"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
-                            Text {
-                                Layout.fillWidth: true
-                                text: Compositor.name.toUpperCase()
-                                color: Tokens.liveTextPrimary
-                                font.family: Tokens.fontMono
-                                font.pixelSize: Tokens.textXs
-                            }
-
-                            Text { text: "Battery"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
-                            Text {
-                                Layout.fillWidth: true
-                                text: !KovaState.telemetryReady
-                                      ? "Waiting for telemetry"
-                                      : KovaState.battery > 0 ? KovaState.battery + "%" : "No battery (desktop)"
-                                color: Tokens.liveTextPrimary
-                                font.family: Tokens.fontMono
-                                font.pixelSize: Tokens.textXs
-                            }
-
-                            Text { text: "Memory"; color: Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
-                            Text {
-                                Layout.fillWidth: true
-                                text: KovaState.telemetryReady
-                                      ? KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GiB"
-                                      : "Waiting for telemetry"
-                                color: Tokens.liveTextPrimary
-                                font.family: Tokens.fontMono
-                                font.pixelSize: Tokens.textXs
-                            }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
-
-                    // Adaptive profile
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceXs
-
-                        Text {
-                            text: "ADAPTIVE HARDWARE PROFILE"
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: Tokens.textXs
-                            font.bold: true
-                            font.letterSpacing: 0.6
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Eco trims effects and polling; performance unlocks full effects. Auto detects from RAM, CPU, and virtualization."
-                            color: Tokens.liveTextSecondary
-                            font.family: Tokens.fontSans
-                            font.pixelSize: Tokens.textSm
-                            wrapMode: Text.WordWrap
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-                            Repeater {
-                                model: ["eco", "balanced", "performance", "auto"]
-                                KovaButton {
-                                    required property string modelData
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 34
-                                    text: modelData.toUpperCase()
-                                    accent: KovaState.profile === modelData && KovaState.profileSource !== "auto"
-                                    onClicked: settings.setProfile(modelData)
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
-
-                    // Update channel
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceXs
-
-                        Text {
-                            text: "UPDATE CHANNEL"
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: Tokens.textXs
-                            font.bold: true
-                            font.letterSpacing: 0.6
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 36
-                                text: "STABLE RELEASES"
-                                accent: settings.channelText !== "main-latest"
-                                onClicked: settings.setChannel("stable")
-                            }
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 36
-                                text: "MAIN ROLLING"
-                                accent: settings.channelText === "main-latest"
-                                onClicked: settings.setChannel("main-latest")
-                            }
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
-
-                    // Session / rendering
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceSm
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-
-                            Text {
-                                text: "Software Rendering"
-                                color: Tokens.liveTextPrimary
-                                font.family: Tokens.fontSans
-                                font.pixelSize: Tokens.textSm
-                                font.weight: Font.Medium
-                            }
-
-                            Text {
-                                text: "Force Mesa llvmpipe on next login (VirtualBox safe mode)"
-                                color: Tokens.liveTextMuted
-                                font.family: Tokens.fontMono
-                                font.pixelSize: 9
-                            }
-                        }
-
-                        KovaToggle {
-                            checked: settings.softwareRender
-                            onToggled: checked => settings.toggleSoftwareRender(checked)
-                        }
-                    }
-
-                    // Adaptive wallpaper palette sync
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceSm
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-
-                            Text {
-                                text: "Adaptive Wallpaper Palette"
-                                color: Tokens.liveTextPrimary
-                                font.family: Tokens.fontSans
-                                font.pixelSize: Tokens.textSm
-                                font.weight: Font.Medium
-                            }
-
-                            Text {
-                                text: "Regenerate KOVA, Kitty, and compositor colors from the wallpaper"
-                                color: Tokens.liveTextMuted
-                                font.family: Tokens.fontMono
-                                font.pixelSize: 9
-                            }
-                        }
-
-                        KovaToggle {
-                            checked: settings.wallpaperSync
-                            onToggled: checked => settings.toggleWallpaperSync(checked)
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
-
-                    // Maintenance shortcuts
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceSm
-
-                        KovaButton {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            text: "CHECK UPDATES"
-                            accent: true
-                            onClicked: {
-                                KovaState.settingsOpen = false
-                                settings.run(["qs", "-p", "/usr/share/kova/shell", "ipc", "call", "kova", "checkUpdate"])
-                            }
-                        }
-
-                        KovaButton {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            text: "DIAGNOSTICS"
-                            onClicked: {
-                                KovaState.settingsOpen = false
-                                settings.run(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf",
-                                              "-e", "sh", "-c", "kova report; echo; kova doctor; exec zsh"])
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceSm
-
-                        KovaButton {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            text: "CLEAN CACHE"
-                            danger: true
-                            onClicked: {
-                                KovaState.settingsOpen = false
-                                settings.run(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf",
-                                              "-e", "kova", "clean"])
-                            }
-                        }
-
-                        KovaButton {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            text: "WELCOME"
-                            onClicked: KovaState.requestWelcome()
-                        }
-                    }
-
-                    // Theme, lockscreen, and wallpaper controls
-                    ColumnLayout {
-                        id: themeLockSection
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceSm
-
-                        Text {
-                            text: "THEME & LOCKSCREEN"
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: Tokens.textXs
-                            font.bold: true
-                            font.letterSpacing: 0.6
-                        }
-
-                        Text {
-                            text: "Theme Preset"
-                            color: Tokens.liveTextPrimary
-                            font.family: Tokens.fontSans
-                            font.pixelSize: Tokens.textSm
-                            font.weight: Font.Medium
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            Repeater {
-                                model: settings.themePresets
-                                KovaButton {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 32
-                                    text: modelData.label
-                                    accent: KovaState.theme === modelData.id
-                                    onClicked: settings.setTheme(modelData.id)
-                                }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 32
-                                text: "EXTRACT ACCENT"
-                                onClicked: settings.extractAccent()
-                            }
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 32
-                                text: "CLEAR ACCENT"
-                                onClicked: settings.clearAccent()
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-
-                                Text {
-                                    text: "Eco Mode"
-                                    color: Tokens.liveTextPrimary
-                                    font.family: Tokens.fontSans
-                                    font.pixelSize: Tokens.textSm
-                                    font.weight: Font.Medium
-                                }
-
-                                Text {
-                                    text: "Skip lock blur pre-bake and large wallpaper analysis"
-                                    color: Tokens.liveTextMuted
-                                    font.family: Tokens.fontMono
-                                    font.pixelSize: 9
-                                }
-                            }
-
-                            KovaToggle {
-                                checked: KovaState.ecoMode
-                                onToggled: checked => settings.setEco(checked)
-                            }
-                        }
-
-                        Text {
-                            text: "Lockscreen Mode"
-                            color: Tokens.liveTextPrimary
-                            font.family: Tokens.fontSans
-                            font.pixelSize: Tokens.textSm
-                            font.weight: Font.Medium
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            Repeater {
-                                model: settings.lockModes
-                                KovaButton {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 32
-                                    text: modelData.label
-                                    accent: KovaState.lockMode === modelData.id
-                                    onClicked: settings.setLockMode(modelData.id)
-                                }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-
-                                Text {
-                                    text: "Show Clock & Date"
-                                    color: Tokens.liveTextPrimary
-                                    font.family: Tokens.fontSans
-                                    font.pixelSize: Tokens.textSm
-                                    font.weight: Font.Medium
-                                }
-
-                                Text {
-                                    text: "Display the large clock and date on the lock screen"
-                                    color: Tokens.liveTextMuted
-                                    font.family: Tokens.fontMono
-                                    font.pixelSize: 9
-                                }
-                            }
-
-                            KovaToggle {
-                                checked: KovaState.lockShowClock
-                                onToggled: checked => settings.applyState("lock.show_clock", checked ? "true" : "false")
-                            }
-                        }
-
-                        Text {
-                            text: "Lockscreen Badge Text"
-                            color: Tokens.liveTextPrimary
-                            font.family: Tokens.fontSans
-                            font.pixelSize: Tokens.textSm
-                            font.weight: Font.Medium
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            KovaField {
-                                id: badgeField
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 40
-                                placeholderText: "KOVA"
-                                onEdited: settings.badgeDraft = badgeField.text
-                                onAccepted: settings.applyBadge()
-                            }
-
-                            KovaButton {
-                                Layout.preferredWidth: 78
-                                Layout.preferredHeight: 40
-                                text: "APPLY"
-                                onClicked: settings.applyBadge()
-                            }
-                        }
-
-                        Text {
-                            text: "Lockscreen Logo Path"
-                            color: Tokens.liveTextPrimary
-                            font.family: Tokens.fontSans
-                            font.pixelSize: Tokens.textSm
-                            font.weight: Font.Medium
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            KovaField {
-                                id: logoField
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 40
-                                placeholderText: "~/.config/kova/lock-logo.png"
-                                onEdited: settings.logoDraft = logoField.text
-                                onAccepted: settings.applyLogo()
-                            }
-
-                            KovaButton {
-                                Layout.preferredWidth: 66
-                                Layout.preferredHeight: 40
-                                text: "APPLY"
-                                onClicked: settings.applyLogo()
-                            }
-
-                            KovaButton {
-                                Layout.preferredWidth: 66
-                                Layout.preferredHeight: 40
-                                text: "CLEAR"
-                                onClicked: settings.clearLogo()
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Missing or corrupt logo files fall back to the badge text; unlock is never blocked."
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: 9
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
-
-                    // Wallpaper library
-                    ColumnLayout {
-                        id: wallpaperSection
-                        Layout.fillWidth: true
-                        spacing: Tokens.spaceSm
-
-                        Text {
-                            text: "WALLPAPERS"
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: Tokens.textXs
-                            font.bold: true
-                            font.letterSpacing: 0.6
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                text: "NEXT WALLPAPER"
-                                accent: true
-                                onClicked: settings.nextWallpaper()
-                            }
-
-                            KovaButton {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                text: "IMPORT TERMWALL"
-                                onClicked: settings.importWallpapers()
-                            }
-                        }
-
-                        Text {
-                            text: "Wallpaper Source"
-                            color: Tokens.liveTextPrimary
-                            font.family: Tokens.fontSans
-                            font.pixelSize: Tokens.textSm
-                            font.weight: Font.Medium
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            Repeater {
-                                model: [
-                                    { id: "local", label: "LOCAL" },
-                                    { id: "pack", label: "PACK" }
-                                ]
-                                KovaButton {
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 32
-                                    text: modelData.label
-                                    accent: KovaState.wallpaperSource === modelData.id
-                                    onClicked: settings.setWallpaperSource(modelData.id)
-                                }
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length > 0
-                            text: "LIBRARY // " + settings.libraryPaths.length + " shown"
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: 9
-                        }
-
-                        ListView {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 78
-                            visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length > 0
-                            orientation: ListView.Horizontal
-                            spacing: Tokens.spaceSm
-                            clip: true
-                            model: settings.libraryPaths
-                            boundsBehavior: Flickable.StopAtBounds
-
-                            delegate: Rectangle {
+                spacing: 0
+
+                Text {
+                    text: "Show Clock & Date"
+                    color: Tokens.liveTextPrimary
+                    font.family: Tokens.fontSans
+                    font.pixelSize: Tokens.textSm
+                    font.weight: Font.Medium
+                }
+
+                Text {
+                    text: "Display the large clock and date on the lock screen"
+                    color: Tokens.liveTextMuted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: 9
+                }
+            }
+
+            KovaToggle {
+                checked: KovaState.lockShowClock
+                onToggled: checked => settings.applyState("lock.show_clock", checked ? "true" : "false")
+            }
+        }
+
+        Text {
+            text: "Lockscreen Badge Text"
+            color: Tokens.liveTextPrimary
+            font.family: Tokens.fontSans
+            font.pixelSize: Tokens.textSm
+            font.weight: Font.Medium
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            KovaField {
+                id: badgeField
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                placeholderText: "KOVA"
+                onEdited: settings.badgeDraft = badgeField.text
+                onAccepted: settings.applyBadge()
+            }
+
+            KovaButton {
+                Layout.preferredWidth: 78
+                Layout.preferredHeight: 40
+                text: "APPLY"
+                onClicked: settings.applyBadge()
+            }
+        }
+
+        Text {
+            text: "Lockscreen Logo Path"
+            color: Tokens.liveTextPrimary
+            font.family: Tokens.fontSans
+            font.pixelSize: Tokens.textSm
+            font.weight: Font.Medium
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            KovaField {
+                id: logoField
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                placeholderText: "~/.config/kova/lock-logo.png"
+                onEdited: settings.logoDraft = logoField.text
+                onAccepted: settings.applyLogo()
+            }
+
+            KovaButton {
+                Layout.preferredWidth: 66
+                Layout.preferredHeight: 40
+                text: "APPLY"
+                onClicked: settings.applyLogo()
+            }
+
+            KovaButton {
+                Layout.preferredWidth: 66
+                Layout.preferredHeight: 40
+                text: "CLEAR"
+                onClicked: settings.clearLogo()
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "Missing or corrupt logo files fall back to the badge text; unlock is never blocked."
+            color: Tokens.liveTextMuted
+            font.family: Tokens.fontMono
+            font.pixelSize: 9
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    // TAB: WALLPAPERS
+    ColumnLayout {
+        id: wallpaperSection
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: KovaState.settingsTab === "wallpapers"
+        spacing: Tokens.spaceMd
+
+        Text {
+            text: "WALLPAPERS"
+            color: Tokens.liveTextMuted
+            font.family: Tokens.fontMono
+            font.pixelSize: Tokens.textXs
+            font.bold: true
+            font.letterSpacing: 0.6
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            KovaButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                text: "NEXT WALLPAPER"
+                accent: true
+                onClicked: settings.nextWallpaper()
+            }
+
+            KovaButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                text: "IMPORT TERMWALL"
+                onClicked: settings.importWallpapers()
+            }
+        }
+
+        Text {
+            text: "Wallpaper Source"
+            color: Tokens.liveTextPrimary
+            font.family: Tokens.fontSans
+            font.pixelSize: Tokens.textSm
+            font.weight: Font.Medium
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            Repeater {
+                model: [
+                    { id: "local", label: "LOCAL" },
+                    { id: "pack", label: "PACK" }
+                ]
+                KovaButton {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    text: modelData.label
+                    accent: KovaState.wallpaperSource === modelData.id
+                    onClicked: settings.setWallpaperSource(modelData.id)
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length > 0
+            text: "LIBRARY // " + settings.libraryPaths.length + " shown"
+            color: Tokens.liveTextMuted
+            font.family: Tokens.fontMono
+            font.pixelSize: 9
+        }
+
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 78
+            visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length > 0
+            orientation: ListView.Horizontal
+            spacing: Tokens.spaceSm
+            clip: true
+            model: settings.libraryPaths
+            boundsBehavior: Flickable.StopAtBounds
+
+            delegate: Rectangle {
                                 required property string modelData
                                 width: 128
                                 height: 74
@@ -968,70 +736,55 @@ PanelWindow {
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     source: "file://" + modelData
-                                    sourceSize.width: 252
-                                    sourceSize.height: 144
-                                    asynchronous: true
-                                    cache: true
-                                    fillMode: Image.PreserveAspectCrop
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: settings.run(["kova-wall", "set", modelData])
-                                }
                             }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length === 0
-                            text: "No local wallpapers indexed yet. Use NEXT WALLPAPER, IMPORT TERMWALL, or sync a pack."
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: 9
-                            wrapMode: Text.WordWrap
-                        }
-
-                        Text {
-                            text: "External Wallpaper Pack (opt-in, sparse)"
-                            color: Tokens.liveTextPrimary
-                            font.family: Tokens.fontSans
-                            font.pixelSize: Tokens.textSm
-                            font.weight: Font.Medium
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
-
-                            KovaField {
-                                id: repoField
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 40
-                                placeholderText: "https://github.com/user/wallpaper-pack"
-                                onEdited: settings.repoDraft = repoField.text
-                                onAccepted: settings.syncPack()
-                            }
-
-                            KovaButton {
-                                Layout.preferredWidth: 108
-                                Layout.preferredHeight: 40
-                                text: "SYNC PACK"
-                                onClicked: settings.syncPack()
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Packs are fetched shallow + blobless into ~/.local/share/kova/packs. Check the pack license before use."
-                            color: Tokens.liveTextMuted
-                            font.family: Tokens.fontMono
-                            font.pixelSize: 9
-                            wrapMode: Text.WordWrap
                         }
                     }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length === 0
+                    text: "No wallpapers saved yet"
+                    color: Tokens.liveTextMuted
+                    font.family: Tokens.fontMono
+                    font.pixelSize: 9
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length > 0
+                text: "Packs are fetched shallow + blobless into ~/.local/share/kova/packs. Check the pack license before use."
+                color: Tokens.liveTextMuted
+                font.family: Tokens.fontMono
+                font.pixelSize: 9
+                wrapMode: Text.WordWrap
+            }
+        }
+
+        // TAB: WELCOME
+        ColumnLayout {
+            id: welcomeSection
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: KovaState.settingsTab === "welcome"
+            spacing: Tokens.spaceMd
+
+            WelcomeSection {
+                Layout.fillWidth: true
+                themePresets: settings.themePresets
+                onThemeRequested: preset => settings.setTheme(preset)
+                onNextWallpaperRequested: settings.nextWallpaper()
+                onEcoRequested: checked => settings.setEco(checked)
+                onJumpToThemeLockRequested: flick.contentY = themeLockSection.y
+                onJumpToWallpapersRequested: flick.contentY = wallpaperSection.y
+                onDoctorRequested: {
+                    settings.run(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf",
+                                  "-e", "sh", "-c", "kova-doctor; echo; exec zsh"])
+                }
+                onWelcomeCleared: {
+                    KovaState.welcomeEligible = false
+                    KovaState.notify("WELCOME", "Welcome preferences updated")
                 }
             }
         }

@@ -795,7 +795,7 @@ KovaPanel {
 
             Text {
                 Layout.fillWidth: true
-                visible: root.nmAvailable && root.wifiOn && root.wifiNetworks.length === 0
+                visible: root.nmAvailable && root.wifiOn && root.wifiNetworks.length === 0 && !root.wiredConnected
                 text: "NO NETWORKS FOUND — TAP REFRESH"
                 color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
