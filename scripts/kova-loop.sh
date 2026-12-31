@@ -23,7 +23,7 @@ lint_out="$(
 )"
 blocking="$(
   printf '%s\n' "$lint_out" |
-    grep -E 'Syntax error|cannot assign|Cannot assign' || true
+    grep -E 'Syntax error|cannot assign|Cannot assign|Could not find property "active"' || true
 )"
 warn_count="$(
   printf '%s\n' "$lint_out" |
@@ -34,7 +34,7 @@ if [[ -n "$blocking" ]]; then
   printf '%s\n' "$blocking"
   exit 1
 fi
-echo "   ✅ shell/**/*.qml: no blocking syntax/assignment errors (${warn_count} non-blocking warnings)"
+echo "   ✅ shell/**/*.qml: no blocking syntax/assignment/active errors (${warn_count} non-blocking warnings)"
 
 echo "[3/4] Checking KovaState.* properties in shell/core/State.qml..."
 state_file="shell/core/State.qml"

@@ -310,7 +310,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 text: "APPEARANCE"
-                active: KovaState.settingsTab === "appearance"
+                accent: KovaState.settingsTab === "appearance"
                 onClicked: KovaState.settingsTab = "appearance"
             }
 
@@ -318,7 +318,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 text: "LOCKSCREEN"
-                active: KovaState.settingsTab === "lockscreen"
+                accent: KovaState.settingsTab === "lockscreen"
                 onClicked: KovaState.settingsTab = "lockscreen"
             }
 
@@ -326,7 +326,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 text: "WALLPAPERS"
-                active: KovaState.settingsTab === "wallpapers"
+                accent: KovaState.settingsTab === "wallpapers"
                 onClicked: KovaState.settingsTab = "wallpapers"
             }
 
@@ -334,7 +334,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 text: "WELCOME"
-                active: KovaState.settingsTab === "welcome"
+                accent: KovaState.settingsTab === "welcome"
                 onClicked: KovaState.settingsTab = "welcome"
             }
         }
