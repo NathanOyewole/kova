@@ -132,6 +132,9 @@ hl.animation({ leaf = "fade", enabled = not eco_mode, speed = 2, bezier = "kovaE
 hl.animation({ leaf = "workspaces", enabled = not eco_mode, speed = 2, bezier = "kovaEase", style = "slide" })
 
 -- Core Keybinds
+-- Use hl.dsp.* dispatchers for native actions (window.close/fullscreen/exit,
+-- exec_cmd, focus, workspace). Shelling out to hyprctl is reserved for
+-- actions without a Lua helper and must forward HYPRLAND_INSTANCE_SIGNATURE.
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("kitty -c /usr/share/kova/compositor/kitty.conf"))
 hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova toggleDrawer"))
 hl.bind("SUPER + D", hl.dsp.exec_cmd("qs -p /usr/share/kova/shell ipc call kova toggleLauncher"))
@@ -144,7 +147,10 @@ hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd("sh -c 'cliphist list | fuzzel --dm
 hl.bind("Print", hl.dsp.exec_cmd("kova-screenshot"))
 
 -- Resize active window
-hl.bind("SUPER + R", hl.dsp.exec_cmd("hyprctl dispatch resizeactive +5 0"))
+-- Dispatchers in this Lua config use hl.dsp.* helpers. When shelling out to
+-- hyprctl we explicitly forward HYPRLAND_INSTANCE_SIGNATURE so the call always
+-- targets the active instance.
+hl.bind("SUPER + R", hl.dsp.exec_cmd("sh -c 'HYPRLAND_INSTANCE_SIGNATURE=\"$HYPRLAND_INSTANCE_SIGNATURE\" hyprctl dispatch resizeactive +5 0'"))
 
 -- Hardware keys
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"))
@@ -171,8 +177,8 @@ hl.bind("SUPER + SHIFT + J", hl.dsp.window.move({ direction = "down" }))
 hl.bind("SUPER + SHIFT + K", hl.dsp.window.move({ direction = "up" }))
 hl.bind("SUPER + SHIFT + L", hl.dsp.window.move({ direction = "right" }))
 
--- toggle split
-hl.bind("SUPER + T", hl.dsp.exec_cmd("hyprctl dispatch togglesplit"))
+-- toggle split (hl.dsp.* dispatcher convention; hyprctl call forwards signature)
+hl.bind("SUPER + T", hl.dsp.exec_cmd("sh -c 'HYPRLAND_INSTANCE_SIGNATURE=\"$HYPRLAND_INSTANCE_SIGNATURE\" hyprctl dispatch togglesplit'"))
 
 -- Workspace Navigation
 for i = 1, 5 do
@@ -181,6 +187,9 @@ for i = 1, 5 do
 end
 
 -- TermWall Integration
+-- ALT+W opens the TermWall browser; ALT+SHIFT+W cycles local wallpapers
+-- (kova-wallpaper next delegates to the local library; kova-wall random is
+-- equivalent).
 hl.bind("ALT + W", hl.dsp.exec_cmd("kitty --class kova-termwall -c /usr/share/kova/compositor/kitty.conf -e kova-wallpaper browse"))
 hl.bind("ALT + SHIFT + W", hl.dsp.exec_cmd("kova-wallpaper next"))
 
