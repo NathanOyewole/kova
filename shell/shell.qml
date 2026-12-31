@@ -73,6 +73,20 @@ ShellRoot {
         running: true
     }
 
+    // Quiet welcome check at startup (no polling loop; refreshed on demand).
+    Process {
+        id: welcomeCheckProc
+        command: ["kova-welcome-check"]
+        stdout: SplitParser {
+            onRead: data => {
+                const line = String(data).trim()
+                if (line.length > 0)
+                    KovaState.welcomeEligible = (line === "SHOW")
+            }
+        }
+        running: true
+    }
+
     // Lightweight update check (silent when offline or unauthenticated).
     Process {
         id: updateProc
@@ -147,6 +161,10 @@ ShellRoot {
             KovaState.settingsOpen = !KovaState.settingsOpen
         }
 
+        function openWelcome(): void {
+            KovaState.requestWelcome()
+        }
+
         function lock(): void {
             KovaState.drawerOpen = false
             KovaState.launcherOpen = false
@@ -176,6 +194,8 @@ ShellRoot {
             themeFile.reload()
             KovaState.lockBgRevision += 1
             KovaState.stateRevision += 1
+            if (!welcomeCheckProc.running)
+                welcomeCheckProc.running = true
         }
 
         // Wallpaper/Theme IPC — called by kova-wallpaper for live palette updates

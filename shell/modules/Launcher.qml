@@ -120,6 +120,7 @@ PanelWindow {
     }
 
     readonly property var builtins: [
+        { name: "KOVA Welcome", detail: "Get started, install bundles, and run diagnostics", cmd: "kova-hello" },
         { name: "KOVA Settings", detail: "Open system control panel", cmd: "qs -p /usr/share/kova/shell ipc call kova toggleSettings" },
         { name: "Take Screenshot", detail: "Capture a region with grim + slurp", cmd: "kova-screenshot" },
         { name: "Check Updates", detail: "Check Arch and KOVA update channels", cmd: "qs -p /usr/share/kova/shell ipc call kova checkUpdate" },

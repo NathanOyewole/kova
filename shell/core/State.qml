@@ -64,6 +64,10 @@ QtObject {
   readonly property bool eco: profile === "eco"
   readonly property bool performance: profile === "performance"
 
+  // Welcome hub nudge state (gate lives in ~/.local/state/kova/welcome.state.json)
+  property bool welcomeEligible: false
+  property int welcomeRevision: 0
+
   // Update notification state
   property bool updateAvailable: false
   property string availableVersion: ""
@@ -82,5 +86,17 @@ QtObject {
     osdTone = String(tone || "accent")
     osdVisible = true
     osdSerial += 1
+  }
+
+  // Single entry point for opening the welcome section from the Bar, launcher,
+  // settings drawer, or IPC. Refuses to open over ext-session-lock.
+  function requestWelcome() {
+    if (locked)
+      return
+    drawerOpen = false
+    launcherOpen = false
+    powerMenuOpen = false
+    settingsOpen = true
+    welcomeRevision += 1
   }
 }

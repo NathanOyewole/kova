@@ -157,6 +157,33 @@ PanelWindow {
                     Text { text: KovaState.battery + "%"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                 }
 
+                // Subtle welcome nudge chip — auto-hides once opened, completed, or dismissed
+                Rectangle {
+                    id: welcomeChip
+                    visible: KovaState.welcomeEligible && !KovaState.locked
+                    Layout.preferredWidth: 46
+                    Layout.preferredHeight: 24
+                    radius: 10
+                    color: welcomeArea.containsMouse ? Tokens.controlHover : Tokens.liveAccentSoft
+                    border.width: Tokens.borderWidth
+                    border.color: Tokens.liveAccentGlow
+                    Text {
+                        anchors.centerIn: parent
+                        text: "HELLO"
+                        color: Tokens.liveAccent
+                        font.family: Tokens.fontMono
+                        font.pixelSize: 9
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: welcomeArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: KovaState.requestWelcome()
+                    }
+                }
+
                 // Update indicator dot — ONLY green dot for ACTIVE/ALERT state
                 Rectangle { id: updateDot; Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3; visible: KovaState.updateAvailable; color: Tokens.liveAccent }
 

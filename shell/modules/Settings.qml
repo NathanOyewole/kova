@@ -60,6 +60,13 @@ PanelWindow {
         run(["kova-apply", "--set", key, String(value)])
     }
 
+    function markWelcomeShown() {
+        flick.contentY = 0
+        if (welcomeMarkProc.running)
+            return
+        welcomeMarkProc.running = true
+    }
+
     function setTheme(preset) {
         run(["kova-theme", "set", preset])
     }
@@ -199,6 +206,12 @@ PanelWindow {
     }
 
     Process {
+        id: welcomeMarkProc
+        command: ["kova-welcome-check", "--mark-shown"]
+        onExited: KovaState.welcomeEligible = false
+    }
+
+    Process {
         id: softwareRenderProc
         property string targetPath: (Quickshell.env("HOME") || "/tmp") + "/.config/kova/software-render"
         // command is set directly in toggleSoftwareRender with fixed argv args.
@@ -237,6 +250,9 @@ PanelWindow {
                 settings.refreshLibrary()
                 settings.refreshInfo()
             }
+        }
+        function onWelcomeRevisionChanged() {
+            settings.markWelcomeShown()
         }
     }
 
@@ -338,6 +354,7 @@ PanelWindow {
             }
 
             Flickable {
+                id: flick
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 contentWidth: width
@@ -349,6 +366,26 @@ PanelWindow {
                     id: bodyCol
                     width: parent.width
                     spacing: Tokens.spaceMd
+
+                    WelcomeSection {
+                        Layout.fillWidth: true
+                        themePresets: settings.themePresets
+                        onThemeRequested: preset => settings.setTheme(preset)
+                        onNextWallpaperRequested: settings.nextWallpaper()
+                        onEcoRequested: checked => settings.setEco(checked)
+                        onJumpToThemeLockRequested: flick.contentY = themeLockSection.y
+                        onJumpToWallpapersRequested: flick.contentY = wallpaperSection.y
+                        onDoctorRequested: {
+                            settings.run(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf",
+                                          "-e", "sh", "-c", "kova-doctor; echo; exec zsh"])
+                        }
+                        onWelcomeCleared: {
+                            KovaState.welcomeEligible = false
+                            KovaState.notify("WELCOME", "Welcome preferences updated")
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
 
                     // System summary
                     ColumnLayout {
@@ -587,6 +624,11 @@ PanelWindow {
                                               "-e", "sh", "-c", "kova report; echo; kova doctor; exec zsh"])
                             }
                         }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spaceSm
 
                         KovaButton {
                             Layout.fillWidth: true
@@ -599,10 +641,18 @@ PanelWindow {
                                               "-e", "kova", "clean"])
                             }
                         }
+
+                        KovaButton {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 34
+                            text: "WELCOME"
+                            onClicked: KovaState.requestWelcome()
+                        }
                     }
 
                     // Theme, lockscreen, and wallpaper controls
                     ColumnLayout {
+                        id: themeLockSection
                         Layout.fillWidth: true
                         spacing: Tokens.spaceSm
 
@@ -823,6 +873,7 @@ PanelWindow {
 
                     // Wallpaper library
                     ColumnLayout {
+                        id: wallpaperSection
                         Layout.fillWidth: true
                         spacing: Tokens.spaceSm
 
