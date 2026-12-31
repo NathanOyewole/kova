@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# helium-eco — Launch Helium inside a user cgroup scope with memory caps.
+# Reads eco_mode from ~/.config/kova/state.json; defaults to eco caps on low-RAM hosts.
+# If systemd-run --user --scope is unavailable, falls back to direct exec so launching never fails.
+
+set -euo pipefail
+
+# Resolve the real Helium binary
+BIN="$(command -v helium || true)"
+[[ -n "$BIN" ]] || { echo "helium-eco: helium binary not found" >&2; exit 1; }
+
+# Determine if eco mode is active
+STATE_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/kova/state.json"
+state_eco="false"
+if [ -f "$STATE_FILE" ]; then
+    state_eco="$(jq -r '.eco_mode // "false"' "$STATE_FILE" 2>/dev/null || echo "false")"
+fi
+
+# Helper: decide whether we're on a low-RAM host (~2 GB VM / llvmpipe)
+is_low_ram() {
+    local total_mb
+    total_mb="$(free -m 2>/dev/null | awk '/Mem:/ {print $2}')"
+    total_mb="${total_mb:-0}"
+    [[ "$total_mb" -le 2048 ]]
+}
+
+# Determine MemoryHigh/MemoryMax/MemorySwapMax caps
+if [ "$state_eco" = "true" ] || { [ "$state_eco" = "false" ] && is_low_ram; }; then
+    # Eco profile (~2 GB VM): hard caps to prevent llvmpipe OOM
+    MEM_HIGH="700M"
+    MEM_MAX="1G"
+    MEM_SWAP_MAX="512M"
+else
+    # Normal profile (≥4 RAM / eco_mode false): launch uncapped so Helium won't
+    # freeze the host. If the user wants proportional caps they can set
+    # KOVA_ECO_MODE=true in state.json or KOVA_PROFILE=eco.
+    MEM_HIGH=""
+    MEM_MAX=""
+    MEM_SWAP_MAX=""
+fi
+
+# Build the systemd-run scope arguments
+SCOPE_ARGS=()
+if command -v systemd-run >/dev/null 2>&1 && systemd --user --running >/dev/null 2>&1; then
+    SCOPE_ARGS+=(--user --scope)
+    [[ -n "$MEM_HIGH" ]] && SCOPE_ARGS+=(-p "MemoryHigh=$MEM_HIGH")
+    [[ -n "$MEM_MAX" ]] && SCOPE_ARGS+=(-p "MemoryMax=$MEM_MAX")
+    [[ -n "$MEM_SWAP_MAX" ]] && SCOPE_ARGS+=(-p "MemorySwapMax=$MEM_SWAP_MAX")
+else
+    # systemd-run not available (e.g. non-systemd container, no user session);
+    # fall back to direct exec so launching never fails.
+    SCOPE_ARGS=()
+fi
+
+# Execute
+if [ "${#SCOPE_ARGS[@]}" -gt 0 ]; then
+    exec systemd-run "${SCOPE_ARGS[@]}" -- "$BIN" "$@" 2>/dev/null || {
+        # Fallback: direct exec if systemd-run failed
+        exec "$BIN" "$@"
+    }
+else
+    exec "$BIN" "$@"
+fi

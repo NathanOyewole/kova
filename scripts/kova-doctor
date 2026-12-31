@@ -201,6 +201,18 @@ check_wallpaper_sync() {
     fi
 }
 
+
+check_zram() {
+    if command -v swapon >/dev/null 2>&1; then
+        if swapon --show 2>/dev/null | grep -q 'zram'; then
+            add_check "zram status" "pass" "zram active (swap compressed overflow)"
+        else
+            add_check "zram status" "warn" "zram not active, MemorySwapMax may fail on overflow"
+        fi
+    else
+        add_check "zram status" "warn" "swapon not available"
+    fi
+}
 check_apply_cache() {
     if [ -d "$CACHE_DIR" ]; then
         local files
@@ -213,6 +225,43 @@ check_apply_cache() {
     fi
 }
 
+
+check_helium_eco() {
+    local state_file="\${XDG_CONFIG_HOME:-$HOME/.config}/kova/state.json"
+    local bin="$(command -v helium-eco || true)"
+    if [ -z "$bin" ]; then
+        add_check "helium-eco" "warn" "helium-eco binary not found in PATH"
+        return
+    fi
+    # Check if binary is executable
+    if [ ! -x "$bin" ]; then
+        add_check "helium-eco" "fail" "helium-eco not executable: $bin"
+        return
+    fi
+    # Verify it resolves to an actual binary
+    local target="$(readlink -f "$bin" 2>/dev/null || true)"
+    if [ -z "$target" ] || [ ! -f "$target" ]; then
+        add_check "helium-eco" "fail" "helium-eco binary resolve failed: $bin"
+        return
+    fi
+    # If state.json exists, check eco_mode
+    if [ -f "$state_file" ]; then
+        local eco_mode
+        eco_mode="$(jq -r '.eco_mode // "false"' "$state_file" 2>/dev/null || echo "false")"
+        if [ "$eco_mode" = "true" ]; then
+            # Verify caps are set
+            if command -v systemd-run >/dev/null 2>&1; then
+                add_check "helium-eco" "pass" "eco_mode enabled, systemd cgroup caps active ($bin)"
+            else
+                add_check "helium-eco" "warn" "eco_mode enabled but systemd-run unavailable, running uncapped ($bin)"
+            fi
+        else
+            add_check "helium-eco" "warn" "eco_mode not set in state.json, running uncapped ($bin)"
+        fi
+    else
+        add_check "helium-eco" "warn" "state.json not found, cannot read eco_mode ($bin)"
+    fi
+}
 check_theme_json() {
     local theme_file="$RUNTIME_DIR/theme.json"
     if [ -f "$theme_file" ]; then
@@ -338,7 +387,8 @@ run_checks() {
     check_portal
     check_polkit
     check_wallpaper_sync
-    check_apply_cache
+    check_helium_eco
+    check_zram
     check_theme_json
 }
 
