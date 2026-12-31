@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# kova-theme — Named theme presets and explicit accent extraction.
+# Usage: kova-theme <list|set|current|accent-from-wall|clear-accent>
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -x "$SCRIPT_DIR/kova-apply" ]; then
+    KOVA_APPLY="$SCRIPT_DIR/kova-apply"
+else
+    KOVA_APPLY="$(command -v kova-apply || true)"
+fi
+
+STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kova"
+STATE_FILE="$STATE_DIR/state.json"
+
+PRESET_ORDER=("mono-obsidian" "catppuccin-mocha" "tokyonight" "kanagawa" "purple-grid")
+
+usage() {
+    cat <<'EOF' >&2
+Usage: kova-theme <command> [args...]
+
+Commands:
+  list                List available theme presets
+  set <preset>        Set a named preset (clears accent override) and apply
+  current             Show the current preset
+  accent-from-wall    Explicitly extract an accent color from the current
+                      wallpaper with matugen and store it as accent_override
+  clear-accent        Remove the accent override and restore the preset accent
+
+Presets:
+  mono-obsidian     (default)  KOVA monochrome + lime design tokens
+  catppuccin-mocha              Soothing pastel blues/pinks
+  tokyonight                    VS Code Tokyo Night palette
+  kanagawa                      Japanese-inspired wave palette
+  purple-grid                   Vibrant purple/pink grid palette
+
+Accent extraction is always opt-in; setting a wallpaper never forces it, so
+VM/llvmpipe contrast stays predictable unless you ask for extraction.
+EOF
+}
+
+require_apply() {
+    if [ -z "${KOVA_APPLY:-}" ] || [ ! -x "$KOVA_APPLY" ]; then
+        printf 'error: kova-apply not found in PATH\n' >&2
+        exit 1
+    fi
+}
+
+preset_known() {
+    local wanted="$1" p
+    for p in "${PRESET_ORDER[@]}"; do
+        [ "$p" = "$wanted" ] && return 0
+    done
+    return 1
+}
+
+cmd_list() {
+    printf 'Available theme presets:\n'
+    local p
+    for p in "${PRESET_ORDER[@]}"; do
+        if [ "$p" = "mono-obsidian" ]; then
+            printf '  %s (default)\n' "$p"
+        else
+            printf '  %s\n' "$p"
+        fi
+    done
+}
+
+cmd_current() {
+    if [ -f "$STATE_FILE" ] && command -v jq >/dev/null 2>&1; then
+        jq -r '.theme // "mono-obsidian"' "$STATE_FILE"
+    else
+        printf 'mono-obsidian\n'
+    fi
+}
+
+cmd_set() {
+    local preset="${1:-}"
+    if [ -z "$preset" ]; then
+        printf 'error: preset name required\n' >&2
+        return 1
+    fi
+    if ! preset_known "$preset"; then
+        printf 'error: unknown preset: %s\n' "$preset" >&2
+        printf 'Available: %s\n' "${PRESET_ORDER[*]}" >&2
+        return 1
+    fi
+    require_apply
+    "$KOVA_APPLY" --set theme "$preset" --set accent_override null >/dev/null
+    printf 'Theme set to: %s\n' "$preset"
+}
+
+# Extract a hex color from matugen's --json hex output (supports nested and
+# flat schemas via recursive unwrap).
+extract_primary() {
+    local file="$1"
+    jq -r '
+        def unwrap:
+            if type == "string" then .
+            elif type == "object" then
+                if has("color") then (.color | unwrap)
+                elif has("hex") then (.hex | unwrap)
+                elif has("default") then (.default | unwrap)
+                elif has("dark") then (.dark | unwrap)
+                elif has("light") then (.light | unwrap)
+                else empty end
+            else empty end;
+        (.colors.primary // .colors.dark.primary) | unwrap // empty
+    ' "$file" 2>/dev/null | head -n 1
+}
+
+cmd_accent_from_wall() {
+    local wallpaper_path=""
+    if [ -f "$STATE_FILE" ] && command -v jq >/dev/null 2>&1; then
+        wallpaper_path="$(jq -r '.wallpaper.path // ""' "$STATE_FILE" 2>/dev/null || true)"
+    fi
+    if [ -z "$wallpaper_path" ] || [ ! -f "$wallpaper_path" ]; then
+        printf 'error: no wallpaper set or file missing (run kova-wall set <path> first)\n' >&2
+        return 1
+    fi
+    if ! command -v matugen >/dev/null 2>&1; then
+        printf 'error: matugen not installed\n' >&2
+        return 1
+    fi
+    if ! command -v jq >/dev/null 2>&1; then
+        printf 'error: jq not installed\n' >&2
+        return 1
+    fi
+    require_apply
+
+    printf 'Extracting accent from wallpaper: %s\n' "$(basename "$wallpaper_path")"
+    local tmp primary=""
+    tmp="$(mktemp)"
+    if matugen image "$wallpaper_path" --mode dark --json hex \
+            --prefer saturation --dry-run </dev/null >"$tmp" 2>/dev/null; then
+        primary="$(extract_primary "$tmp")"
+    elif matugen image "$wallpaper_path" --mode dark --json hex \
+            </dev/null >"$tmp" 2>/dev/null; then
+        primary="$(extract_primary "$tmp")"
+    fi
+    rm -f "$tmp"
+
+    # Normalize to #RRGGBB and validate.
+    primary="$(printf '%s' "$primary" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+    case "$primary" in
+        \#*) primary="${primary:0:7}" ;;
+        [0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]*) primary="#${primary:0:6}" ;;
+    esac
+    if ! [[ "$primary" =~ ^#[0-9A-F]{6}$ ]]; then
+        printf 'error: matugen failed to extract a usable accent color\n' >&2
+        return 1
+    fi
+    "$KOVA_APPLY" --set accent_override "$primary" >/dev/null
+    printf 'Accent extracted and applied: %s\n' "$primary"
+}
+
+cmd_clear_accent() {
+    require_apply
+    "$KOVA_APPLY" --set accent_override null >/dev/null
+    printf 'Accent override cleared; preset accent restored\n'
+}
+
+main() {
+    local cmd="${1:-}"
+    shift || true
+    case "$cmd" in
+        list)             cmd_list "$@" ;;
+        set)              cmd_set "$@" ;;
+        current)          cmd_current "$@" ;;
+        accent-from-wall) cmd_accent_from_wall "$@" ;;
+        clear-accent)     cmd_clear_accent "$@" ;;
+        -h|--help|"")     usage; [ -n "$cmd" ] || exit 1 ;;
+        *)                usage; exit 1 ;;
+    esac
+}
+
+main "$@"

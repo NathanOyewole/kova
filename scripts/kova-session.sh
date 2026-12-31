@@ -5,6 +5,166 @@
 
 set -euo pipefail
 
+# ---------------------------------------------------------------------------
+# Session / power subcommands (used by the Quickshell power menu and terminal)
+# ---------------------------------------------------------------------------
+power_usage() {
+    cat <<'EOF' >&2
+Usage: kova-session <command>
+
+Power/session commands:
+  lock        Lock the session via Quickshell ext-session-lock
+  logout      Log out of the active Hyprland/Niri session
+  suspend     Suspend the system (suspend to RAM)
+  reboot      Reboot the system
+  poweroff    Power off the system
+
+Compositor launcher:
+  kova-session [hyprland|niri]
+
+Destructive power actions are confirmed in the Quickshell power menu before
+this command is invoked. From a terminal they execute directly.
+EOF
+}
+
+discover_runtime_dir() {
+    if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+        if [ -d "/run/user/$(id -u)" ]; then
+            XDG_RUNTIME_DIR="/run/user/$(id -u)"
+        else
+            XDG_RUNTIME_DIR="${TMPDIR:-/tmp}"
+        fi
+        export XDG_RUNTIME_DIR
+    fi
+}
+
+is_hypr_socket_live() {
+    local sig="$1"
+    [ -n "$sig" ] || return 1
+    [ -S "$XDG_RUNTIME_DIR/hypr/$sig/.socket.sock" ] \
+        || [ -S "$XDG_RUNTIME_DIR/hypr/$sig/.socket2.sock" ] \
+        || [ -S "/tmp/hypr/$sig/.socket.sock" ] \
+        || [ -S "/tmp/hypr/$sig/.socket2.sock" ]
+}
+
+discover_hypr_signature() {
+    discover_runtime_dir
+    local candidate="${HYPRLAND_INSTANCE_SIGNATURE:-}"
+    if [ -n "$candidate" ] && ! is_hypr_socket_live "$candidate"; then
+        # A stale environment signature must not make hyprctl target the wrong
+        # instance; discover a live socket instead.
+        candidate=""
+    fi
+    if [ -z "$candidate" ]; then
+        local base dir m newest="" newest_m=0
+        for base in "$XDG_RUNTIME_DIR/hypr" "/tmp/hypr"; do
+            [ -d "$base" ] || continue
+            for dir in "$base"/*; do
+                [ -d "$dir" ] || continue
+                [ -S "$dir/.socket.sock" ] || [ -S "$dir/.socket2.sock" ] || continue
+                m="$(stat -c %Y "$dir" 2>/dev/null || echo 0)"
+                if [ "$m" -gt "$newest_m" ]; then
+                    newest_m="$m"
+                    newest="${dir##*/}"
+                fi
+            done
+        done
+        candidate="$newest"
+    fi
+    if [ -n "$candidate" ] && is_hypr_socket_live "$candidate"; then
+        HYPRLAND_INSTANCE_SIGNATURE="$candidate"
+        export HYPRLAND_INSTANCE_SIGNATURE
+        return 0
+    fi
+    unset HYPRLAND_INSTANCE_SIGNATURE
+    return 1
+}
+
+qs_ipc() {
+    command -v qs >/dev/null 2>&1 || return 1
+    qs -p /usr/share/kova/shell ipc call kova "$@" >/dev/null 2>&1
+}
+
+cmd_lock() {
+    if command -v qs >/dev/null 2>&1 \
+        && qs -p /usr/share/kova/shell ipc call kova lock >/dev/null 2>&1; then
+        printf 'Session locked\n'
+        return 0
+    fi
+    if command -v loginctl >/dev/null 2>&1 && [ -n "${XDG_SESSION_ID:-}" ]; then
+        if loginctl lock-session "$XDG_SESSION_ID" >/dev/null 2>&1; then
+            printf 'Session locked (loginctl)\n'
+            return 0
+        fi
+    fi
+    printf 'error: failed to lock session (is the Quickshell shell running?)\n' >&2
+    return 1
+}
+
+cmd_logout() {
+    discover_runtime_dir
+    if command -v hyprctl >/dev/null 2>&1 && discover_hypr_signature; then
+        # Hyprland 0.57 Lua config convention: hl.dsp.exit(); fall back to the
+        # legacy dispatcher name on older builds.
+        if hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1; then
+            printf 'Logout requested (Hyprland)\n'
+            return 0
+        fi
+        if hyprctl dispatch exit >/dev/null 2>&1; then
+            printf 'Logout requested (Hyprland)\n'
+            return 0
+        fi
+    fi
+
+    if command -v niri >/dev/null 2>&1 && { [ -n "${NIRI_SOCKET:-}" ] || pgrep -x niri >/dev/null 2>&1; }; then
+        if niri msg action quit >/dev/null 2>&1; then
+            printf 'Logout requested (Niri)\n'
+            return 0
+        fi
+    fi
+
+    if command -v loginctl >/dev/null 2>&1 && [ -n "${XDG_SESSION_ID:-}" ]; then
+        if loginctl terminate-session "$XDG_SESSION_ID" >/dev/null 2>&1; then
+            printf 'Logout requested (loginctl)\n'
+            return 0
+        fi
+    fi
+
+    qs_ipc notify "LOGOUT" "No active compositor session found" || true
+    printf 'error: could not determine the active compositor session\n' >&2
+    return 1
+}
+
+cmd_power_action() {
+    local action="$1"
+    case "$action" in
+        suspend)  printf 'Suspending system...\n'; systemctl suspend ;;
+        reboot)   printf 'Rebooting system...\n'; systemctl reboot ;;
+        poweroff) printf 'Powering off system...\n'; systemctl poweroff ;;
+    esac
+}
+
+case "${1:-}" in
+    lock|logout|suspend|reboot|poweroff)
+        _power_cmd="$1"
+        shift || true
+        _power_rc=0
+        case "$_power_cmd" in
+            lock)     cmd_lock || _power_rc=$? ;;
+            logout)   cmd_logout || _power_rc=$? ;;
+            suspend)  cmd_power_action suspend || _power_rc=$? ;;
+            reboot)   cmd_power_action reboot || _power_rc=$? ;;
+            poweroff) cmd_power_action poweroff || _power_rc=$? ;;
+        esac
+        exit "$_power_rc"
+        ;;
+    -h|--help)
+        power_usage
+        exit 0
+        ;;
+esac
+
+
 compositor="${1:-hyprland}"
 
 release_plymouth() {

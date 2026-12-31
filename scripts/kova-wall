@@ -1,0 +1,702 @@
+#!/usr/bin/env bash
+# kova-wall — Decoupled local wallpaper library and pack manager.
+# Usage: kova-wall <import|set|random|list|sync|remove|buckets> [args...]
+# termwall remains the Wallhaven preview/downloader; kova-wall indexes local
+# wallpapers and opt-in sparse-fetched packs, selects wallpapers, and delegates
+# state persistence/theme application to kova-apply.
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -x "$SCRIPT_DIR/kova-apply" ]; then
+    KOVA_APPLY="$SCRIPT_DIR/kova-apply"
+else
+    KOVA_APPLY="$(command -v kova-apply || true)"
+fi
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kova"
+STATE_FILE="$CONFIG_DIR/state.json"
+WALLPAPER_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/kova/wallpapers"
+PACKS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/kova/packs"
+TERMWALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/termwall/wallpapers"
+CACHE_DIR="$CONFIG_DIR/cache"
+META_DIR="$WALLPAPER_DIR/.meta"
+META_FILE="$META_DIR/buckets.json"
+mkdir -p "$WALLPAPER_DIR" "$PACKS_DIR" "$CACHE_DIR/thumbs"
+
+usage() {
+    cat <<'EOF' >&2
+Usage: kova-wall <command> [args...]
+
+Commands:
+  import [--from <dir>] [-r|--recursive]
+                              Import downloaded images into the local library
+                              (default source: termwall wallpapers directory)
+  set <path>                  Validate image, update state.json, run kova-apply
+  random [--bucket dark|light|all]
+                              Pick a wallpaper (never uses the network)
+  list [--bucket dark|light|all] [--limit <n>] [--paths]
+                              List wallpapers in the local library and packs
+  sync [--repo <url>] [--branch <name>] [--sparse <dir...>]
+                              Opt-in shallow/blobless sparse fetch of an external
+                              wallpaper pack (e.g. dark/ light/) into
+                              ~/.local/share/kova/packs/<pack-name>. Persists
+                              repo settings in state.json. External packs are
+                              never bundled with KOVA; check their license first.
+  remove <path>               Remove a wallpaper from the local library
+  buckets                     Show bucket counts (dark/light/all)
+
+Environment:
+  KOVA_WALL_BUCKET            Default bucket for random (dark|light|all)
+  KOVA_WALL_ANALYZE=0         Disable ImageMagick brightness analysis
+EOF
+}
+
+require_apply() {
+    if [ -z "${KOVA_APPLY:-}" ] || [ ! -x "$KOVA_APPLY" ]; then
+        printf 'error: kova-apply not found\n' >&2
+        exit 1
+    fi
+}
+
+state_eco_mode() {
+    case "${KOVA_ECO_MODE:-}" in
+        1|true|yes|on) echo true; return ;;
+    esac
+    if [ -n "${KOVA_PROFILE:-}" ] && [ "${KOVA_PROFILE,,}" = "eco" ]; then
+        echo true
+        return
+    fi
+    local profile_file
+    for profile_file in "$CONFIG_DIR/profile" /etc/kova/profile; do
+        if [ -r "$profile_file" ] \
+            && [ "$(head -n 1 "$profile_file" 2>/dev/null | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" = "eco" ]; then
+            echo true
+            return
+        fi
+    done
+    if command -v jq >/dev/null 2>&1 && [ -f "$STATE_FILE" ]; then
+        jq -r 'if .eco_mode == true then "true" else "false" end' "$STATE_FILE" 2>/dev/null \
+            || echo false
+    else
+        echo false
+    fi
+}
+
+# ImageMagick binary (magick on Arch imagemagick, convert on older releases).
+magick_bin() {
+    if command -v magick >/dev/null 2>&1; then
+        command -v magick
+    elif command -v convert >/dev/null 2>&1; then
+        command -v convert
+    fi
+}
+
+image_ext_ok() {
+    case "${1,,}" in
+        *.jpg|*.jpeg|*.png|*.webp|*.gif|*.bmp) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Filename-based bucket hint. Returns empty if no pattern matches.
+bucket_from_name() {
+    local name
+    name="$(basename "$1" | tr '[:upper:]' '[:lower:]')"
+    if [[ "$name" =~ (^|[_.-])(dark|night|moon|shadow|black|midnight)([_.-]|$) ]]; then
+        echo "dark"
+    elif [[ "$name" =~ (^|[_.-])(light|day|sun|white|bright)([_.-]|$) ]]; then
+        echo "light"
+    fi
+}
+
+# Explicit hint (directory name) or filename pattern. Cheap and side-effect
+# free; safe to call for 1000+ pack images.
+bucket_hint() {
+    local file="$1" hint="${2:-}"
+    case "$(printf '%s' "$hint" | tr '[:upper:]' '[:lower:]')" in
+        dark) printf 'dark\n'; return 0 ;;
+        light) printf 'light\n'; return 0 ;;
+    esac
+    local from_name
+    from_name="$(bucket_from_name "$file")"
+    [ -n "$from_name" ] && printf '%s\n' "$from_name"
+}
+
+total_image_count() {
+    if [ "${_KOVA_TOTAL_IMAGES:-}" = "" ]; then
+        _KOVA_TOTAL_IMAGES="$(find "$WALLPAPER_DIR" "$PACKS_DIR" -type f \
+            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+               -o -iname '*.webp' -o -iname '*.gif' \) \
+            -not -path '*/.meta/*' -not -path '*/.git/*' 2>/dev/null | wc -l)"
+    fi
+    printf '%s\n' "$_KOVA_TOTAL_IMAGES"
+}
+
+# Determine bucket for a file. Optional second arg is an explicit hint (e.g.
+# the sparse directory name). Brightness analysis is bounded: skipped in eco
+# mode, when disabled, or when the library already holds many wallpapers.
+detect_bucket() {
+    local file="$1"
+    local hint="${2:-}"
+    local bucket=""
+    bucket="$(bucket_hint "$file" "$hint")"
+    if [ -n "$bucket" ]; then
+        printf '%s\n' "$bucket"
+        return 0
+    fi
+
+    if [ "${KOVA_WALL_ANALYZE:-1}" != "0" ] && [ "$(state_eco_mode)" != "true" ]; then
+        local total
+        total="$(total_image_count)"
+        # Avoid eager Magick analysis of large packs; filename/directory hints
+        # cover sparse pack layouts.
+        if [ "$total" -le 50 ]; then
+            local tool
+            tool="$(magick_bin || true)"
+            if [ -n "$tool" ]; then
+                local mean
+                mean="$("$tool" "$file" -colorspace gray -format "%[fx:mean]" info: 2>/dev/null || echo "")"
+                if [ -n "$mean" ]; then
+                    if awk -v n="$mean" 'BEGIN { exit !(n < 0.35) }'; then
+                        printf 'dark\n'
+                        return 0
+                    elif awk -v n="$mean" 'BEGIN { exit !(n > 0.65) }'; then
+                        printf 'light\n'
+                        return 0
+                    fi
+                fi
+            fi
+        fi
+    fi
+
+    printf 'all\n'
+}
+
+ensure_bucket_meta() {
+    mkdir -p "$META_DIR"
+    if [ ! -f "$META_FILE" ]; then
+        printf '{"dark":[],"light":[],"all":[]}\n' > "$META_FILE"
+    fi
+}
+
+# Add a batch of files to buckets metadata in one jq pass.
+meta_add_batch() {
+    local bucket="$1"
+    shift
+    [ "$#" -gt 0 ] || return 0
+    command -v jq >/dev/null 2>&1 || return 0
+    ensure_bucket_meta
+    local list_tmp meta_tmp
+    list_tmp="$(mktemp "${META_FILE}.list.XXXXXX")"
+    meta_tmp="$(mktemp "${META_FILE}.tmp.XXXXXX")"
+    printf '%s\n' "$@" > "$list_tmp"
+    if jq -Rn --arg bucket "$bucket" --slurpfile meta "$META_FILE" '
+        ($meta[0] // {dark:[],light:[],all:[]}) as $m |
+        ([inputs] | map(select(length > 0))) as $files |
+        $m
+        | .dark  = (($m.dark  // []) | unique)
+        | .light = (($m.light // []) | unique)
+        | .all   = ((($m.all // []) + $files) | unique)
+        | (if $bucket == "dark" or $bucket == "light"
+           then .[$bucket] = ((($m[$bucket] // []) + $files) | unique)
+           else . end)
+    ' < "$list_tmp" > "$meta_tmp"; then
+        mv -f "$meta_tmp" "$META_FILE"
+    else
+        rm -f "$meta_tmp"
+    fi
+    rm -f "$list_tmp"
+}
+
+remove_bucket_meta() {
+    local file="$1"
+    [ -f "$META_FILE" ] || return 0
+    command -v jq >/dev/null 2>&1 || return 0
+    local tmp
+    tmp="$(mktemp "${META_FILE}.tmp.XXXXXX")"
+    if jq --arg file "$file" '
+        .all = ((.all // []) - [$file]) |
+        .dark = ((.dark // []) - [$file]) |
+        .light = ((.light // []) - [$file])
+    ' "$META_FILE" > "$tmp"; then
+        mv -f "$tmp" "$META_FILE"
+    else
+        rm -f "$tmp"
+    fi
+}
+
+list_library_images() {
+    find "$WALLPAPER_DIR" -maxdepth 1 -type f \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+           -o -iname '*.webp' -o -iname '*.gif' \) \
+        -print0 2>/dev/null | sort -z
+}
+
+list_pack_images() {
+    find "$PACKS_DIR" -type f \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+           -o -iname '*.webp' -o -iname '*.gif' \) \
+        -not -path '*/.git/*' -not -path '*/.meta/*' \
+        -print0 2>/dev/null | sort -z
+}
+
+list_all_images() {
+    list_library_images
+    list_pack_images
+}
+
+# Path hint for images inside a pack checkout: first directory below the pack
+# root (usually the sparse directory such as dark/ or light/).
+pack_hint_for() {
+    local file="$1"
+    local rel="${file#"$PACKS_DIR"/}"
+    local rest="${rel#*/}"
+    if [ "$rest" = "$rel" ]; then
+        printf '\n'
+        return 0
+    fi
+    case "$rest" in
+        */*) printf '%s\n' "${rest%%/*}" ;;
+        *)   printf '\n' ;;
+    esac
+}
+
+# List wallpapers matching a bucket. Emits NUL-separated absolute paths.
+list_wallpapers() {
+    local bucket="${1:-all}"
+    local f b hint
+
+    if [ "$bucket" = "all" ]; then
+        list_all_images
+        return 0
+    fi
+
+    local -A seen=()
+    # Container for output ordering; metadata entries first.
+    if [ -f "$META_FILE" ] && command -v jq >/dev/null 2>&1; then
+        while IFS= read -r f; do
+            [ -n "$f" ] && [ -f "$f" ] || continue
+            seen["$f"]=1
+            printf '%s\0' "$f"
+        done < <(jq -r --arg bucket "$bucket" '.[$bucket][]?' "$META_FILE" 2>/dev/null)
+    fi
+
+    while IFS= read -r -d '' f; do
+        [ -n "${seen[$f]:-}" ] && continue
+        hint=""
+        case "$f" in
+            "$PACKS_DIR"/*) hint="$(pack_hint_for "$f")" ;;
+        esac
+        b="$(detect_bucket "$f" "$hint")"
+        if [ "$b" = "$bucket" ]; then
+            seen["$f"]=1
+            printf '%s\0' "$f"
+        fi
+    done < <(list_all_images)
+}
+
+validate_image() {
+    local file="$1"
+    [ -f "$file" ] || { printf 'error: wallpaper not found: %s\n' "$file" >&2; return 1; }
+    [ -r "$file" ] || { printf 'error: wallpaper not readable: %s\n' "$file" >&2; return 1; }
+    image_ext_ok "$file" || { printf 'error: unsupported image type: %s\n' "$file" >&2; return 1; }
+    if command -v magick >/dev/null 2>&1; then
+        magick identify "$file" >/dev/null 2>&1 \
+            || { printf 'error: file is not a decodable image: %s\n' "$file" >&2; return 1; }
+    elif command -v identify >/dev/null 2>&1; then
+        identify "$file" >/dev/null 2>&1 \
+            || { printf 'error: file is not a decodable image: %s\n' "$file" >&2; return 1; }
+    elif command -v file >/dev/null 2>&1; then
+        file --mime-type -b "$file" 2>/dev/null | grep -q '^image/' \
+            || { printf 'error: file is not an image: %s\n' "$file" >&2; return 1; }
+    fi
+}
+
+cmd_import() {
+    local source_dir="$TERMWALL_DIR"
+    local recursive=false
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --from) [ $# -ge 2 ] || { printf 'error: --from requires a directory\n' >&2; return 2; }; source_dir="$2"; shift 2 ;;
+            -r|--recursive) recursive=true; shift ;;
+            -h|--help) usage; return 0 ;;
+            *) printf 'error: unknown import option: %s\n' "$1" >&2; return 2 ;;
+        esac
+    done
+
+    if [ ! -d "$source_dir" ]; then
+        printf 'error: source directory not found: %s\n' "$source_dir" >&2
+        return 1
+    fi
+
+    local -a files=()
+    if [ "$recursive" = "true" ]; then
+        mapfile -d '' -t files < <(find "$source_dir" -type f \
+            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+               -o -iname '*.webp' -o -iname '*.gif' \) -print0 2>/dev/null | sort -z)
+    else
+        mapfile -d '' -t files < <(find "$source_dir" -maxdepth 1 -type f \
+            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+               -o -iname '*.webp' -o -iname '*.gif' \) -print0 2>/dev/null | sort -z)
+    fi
+
+    local -a new_dark=() new_light=() new_all=()
+    local f dest bucket
+    for f in "${files[@]}"; do
+        [ -n "$f" ] || continue
+        dest="$WALLPAPER_DIR/$(basename "$f")"
+        if [ ! -f "$dest" ]; then
+            cp -p "$f" "$dest" || continue
+            bucket="$(detect_bucket "$dest")"
+            case "$bucket" in
+                dark)  new_dark+=("$dest") ;;
+                light) new_light+=("$dest") ;;
+            esac
+            new_all+=("$dest")
+        fi
+    done
+
+    if [ "${#new_dark[@]}" -gt 0 ]; then
+        meta_add_batch dark "${new_dark[@]}"
+    fi
+    if [ "${#new_light[@]}" -gt 0 ]; then
+        meta_add_batch light "${new_light[@]}"
+    fi
+    if [ "${#new_all[@]}" -gt 0 ]; then
+        meta_add_batch all "${new_all[@]}"
+    fi
+
+    printf 'Imported %d new wallpapers from %s\n' "${#new_all[@]}" "$source_dir"
+}
+
+cmd_set() {
+    require_apply
+    local wall="${1:-}"
+    if [ -z "$wall" ]; then
+        printf 'error: wallpaper path required\n' >&2
+        return 1
+    fi
+
+    local candidate
+    if [ -f "$wall" ]; then
+        candidate="$wall"
+    elif [ -f "$WALLPAPER_DIR/$wall" ]; then
+        candidate="$WALLPAPER_DIR/$wall"
+    else
+        printf 'error: wallpaper not found: %s\n' "$wall" >&2
+        return 1
+    fi
+    validate_image "$candidate" || return 1
+    local resolved source="local"
+    resolved="$(readlink -f -- "$candidate")"
+    case "$resolved" in
+        "$(readlink -f -- "$PACKS_DIR")"/*) source="pack" ;;
+    esac
+
+    "$KOVA_APPLY" --set wallpaper.path "$resolved" --set wallpaper.source "$source" >/dev/null
+    printf 'Wallpaper set: %s\n' "$(basename "$resolved")"
+}
+
+cmd_random() {
+    local bucket="${KOVA_WALL_BUCKET:-all}"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --bucket)
+                [ $# -ge 2 ] || { printf 'error: --bucket requires dark|light|all\n' >&2; return 2; }
+                bucket="$2"; shift 2 ;;
+            -h|--help) usage; return 0 ;;
+            *) printf 'error: unknown random option: %s\n' "$1" >&2; return 2 ;;
+        esac
+    done
+    case "$bucket" in
+        dark|light|all) ;;
+        *) printf 'error: invalid bucket: %s\n' "$bucket" >&2; return 2 ;;
+    esac
+
+    local -a wallpapers=()
+    mapfile -d '' -t wallpapers < <(list_wallpapers "$bucket")
+    if [ "${#wallpapers[@]}" -eq 0 ]; then
+        printf 'error: no wallpapers found in bucket: %s\n' "$bucket" >&2
+        return 1
+    fi
+    local idx=$((RANDOM % ${#wallpapers[@]}))
+    cmd_set "${wallpapers[$idx]}"
+}
+
+cmd_list() {
+    local bucket="all"
+    local limit=0
+    local print_paths=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --bucket)
+                [ $# -ge 2 ] || { printf 'error: --bucket requires dark|light|all\n' >&2; return 2; }
+                bucket="$2"; shift 2 ;;
+            --limit)
+                [ $# -ge 2 ] || { printf 'error: --limit requires a number\n' >&2; return 2; }
+                limit="$2"; shift 2 ;;
+            --paths) print_paths=true; shift ;;
+            -h|--help) usage; return 0 ;;
+            *) printf 'error: unknown list option: %s\n' "$1" >&2; return 2 ;;
+        esac
+    done
+    case "$bucket" in
+        dark|light|all) ;;
+        *) printf 'error: invalid bucket: %s\n' "$bucket" >&2; return 2 ;;
+    esac
+    case "$limit" in
+        ''|*[!0-9]*) printf 'error: --limit must be a non-negative integer\n' >&2; return 2 ;;
+    esac
+
+    local -a wallpapers=()
+    mapfile -d '' -t wallpapers < <(list_wallpapers "$bucket")
+    if [ "${#wallpapers[@]}" -eq 0 ]; then
+        return 0
+    fi
+    local shown=0 w
+    for w in "${wallpapers[@]}"; do
+        if [ "$limit" -gt 0 ] && [ "$shown" -ge "$limit" ]; then
+            break
+        fi
+        if [ "$print_paths" = "true" ]; then
+            printf '%s\n' "$w"
+        else
+            printf '%s\n' "$(basename "$w")"
+        fi
+        shown=$((shown + 1))
+    done
+}
+
+pack_name_from_repo() {
+    local url="$1"
+    local trimmed="${url%%\?*}"
+    trimmed="${trimmed%%#*}"
+    while [[ "$trimmed" == */ ]]; do
+        trimmed="${trimmed%/}"
+    done
+    local base
+    base="$(basename "$trimmed" .git)"
+    [ -n "$base" ] || base="kova-pack"
+    printf '%s' "$base" | tr -c 'A-Za-z0-9._-' '_'
+}
+
+cmd_sync() {
+    require_apply
+    local repo_url=""
+    local branch=""
+    local -a sparse_dirs=()
+    local explicit_sparse=false
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --repo)
+                [ $# -ge 2 ] || { printf 'error: --repo requires a URL\n' >&2; return 2; }
+                repo_url="$2"; shift 2 ;;
+            --branch)
+                [ $# -ge 2 ] || { printf 'error: --branch requires a name\n' >&2; return 2; }
+                branch="$2"; shift 2 ;;
+            --sparse)
+                shift
+                explicit_sparse=true
+                while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do
+                    sparse_dirs+=("$1")
+                    shift
+                done
+                [ "${#sparse_dirs[@]}" -gt 0 ] || { printf 'error: --sparse requires at least one directory\n' >&2; return 2; }
+                ;;
+            --sparse=*)
+                explicit_sparse=true
+                local csv="${1#--sparse=}"
+                local old_ifs="$IFS"
+                IFS=','
+                for part in $csv; do
+                    part="${part#"${part%%[![:space:]]*}"}"
+                    part="${part%"${part##*[![:space:]]}"}"
+                    [ -n "$part" ] && sparse_dirs+=("$part")
+                done
+                IFS="$old_ifs"
+                shift
+                [ "${#sparse_dirs[@]}" -gt 0 ] || { printf 'error: --sparse requires at least one directory\n' >&2; return 2; }
+                ;;
+            -h|--help) usage; return 0 ;;
+            *) printf 'error: unknown sync option: %s\n' "$1" >&2; return 2 ;;
+        esac
+    done
+
+    # Fill defaults from state.json (unless explicitly overridden on the CLI).
+    if command -v jq >/dev/null 2>&1 && [ -f "$STATE_FILE" ]; then
+        [ -n "$repo_url" ] || repo_url="$(jq -r '.packs.default_repo // ""' "$STATE_FILE" 2>/dev/null || true)"
+        if [ -z "$branch" ]; then
+            branch="$(jq -r '.packs.branch // "main"' "$STATE_FILE" 2>/dev/null || true)"
+        fi
+        if [ "$explicit_sparse" = "false" ]; then
+            mapfile -t sparse_dirs < <(jq -r '.packs.sparse_dirs[]?' "$STATE_FILE" 2>/dev/null)
+        fi
+    fi
+    [ -n "$branch" ] || branch="main"
+    if [ "${#sparse_dirs[@]}" -eq 0 ]; then
+        sparse_dirs=("dark")
+    fi
+    local dir bad_sparse
+    for dir in "${sparse_dirs[@]}"; do
+        bad_sparse=false
+        if [ -z "$dir" ] || [ "${dir#-}" != "$dir" ] || [ "${dir#/}" != "$dir" ] \
+            || [[ ! "$dir" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            bad_sparse=true
+        fi
+        case "/$dir/" in
+            */../*) bad_sparse=true ;;
+        esac
+        if [ "$bad_sparse" = "true" ]; then
+            printf 'error: invalid sparse directory: %s\n' "$dir" >&2
+            return 2
+        fi
+    done
+
+    if [ -z "$repo_url" ]; then
+        printf 'error: --repo URL required (or set packs.default_repo in state.json)\n' >&2
+        return 1
+    fi
+    if ! command -v git >/dev/null 2>&1; then
+        printf 'error: git not found; install git to sync wallpaper packs\n' >&2
+        return 1
+    fi
+
+    local pack_name pack_path
+    pack_name="$(pack_name_from_repo "$repo_url")"
+    pack_path="$PACKS_DIR/$pack_name"
+    printf 'Syncing pack: %s from %s (branch: %s, sparse: %s)\n' \
+        "$pack_name" "$repo_url" "$branch" "${sparse_dirs[*]}"
+
+    local sparse_supported=false
+    if [ -d "$pack_path/.git" ]; then
+        # Reuse an existing sparse checkout; still fetch shallow+blobless so
+        # only requested blobs are downloaded. Offline failures keep the local
+        # copy intact.
+        if git -C "$pack_path" fetch --depth 1 --filter=blob:none origin "$branch" >/dev/null 2>&1; then
+            git -C "$pack_path" checkout -q -B "$branch" FETCH_HEAD >/dev/null 2>&1 \
+                || git -C "$pack_path" checkout -q "$branch" >/dev/null 2>&1 || true
+        else
+            printf 'warning: offline or fetch failed; using existing local pack copy\n' >&2
+        fi
+    else
+        rm -rf "$pack_path"
+        if git clone --quiet --depth 1 --filter=blob:none --sparse \
+                --branch "$branch" "$repo_url" "$pack_path" >/dev/null 2>&1; then
+            sparse_supported=true
+        elif git clone --quiet --depth 1 --branch "$branch" "$repo_url" "$pack_path" >/dev/null 2>&1; then
+            printf 'note: sparse clone unsupported, used shallow clone\n' >&2
+        else
+            rm -rf "$pack_path"
+            printf 'error: failed to clone pack from %s (offline or repository unavailable)\n' "$repo_url" >&2
+            return 1
+        fi
+    fi
+
+    if [ -d "$pack_path/.git" ]; then
+        if git -C "$pack_path" sparse-checkout list >/dev/null 2>&1; then
+            sparse_supported=true
+        elif git -C "$pack_path" sparse-checkout init --cone >/dev/null 2>&1; then
+            sparse_supported=true
+        fi
+        if [ "$sparse_supported" = "true" ]; then
+            if ! git -C "$pack_path" sparse-checkout set "${sparse_dirs[@]}" >/dev/null 2>&1; then
+                printf 'warning: sparse-checkout update failed; using existing checkout\n' >&2
+            fi
+        fi
+    fi
+
+    # Persist repo settings for Settings "SYNC PACK" and future syncs.
+    local sparse_json
+    sparse_json="$(printf '%s\n' "${sparse_dirs[@]}" | jq -R . | jq -s .)"
+    "$KOVA_APPLY" --set packs.default_repo "$repo_url" \
+        --set packs.branch "$branch" \
+        --set packs.sparse_dirs "$sparse_json" >/dev/null
+
+    # Pack images stay inside ~/.local/share/kova/packs/<pack-name>/; they are
+    # indexed by list/random directly (no eager copy or thumbnail pass over
+    # 1000+ files). Remove stale metadata entries for paths that vanished.
+    local indexed=0
+    local -a pack_files=()
+    local clean
+    for dir in "${sparse_dirs[@]}"; do
+        clean="${dir#./}"
+        clean="${clean%/}"
+        if [ ! -d "$pack_path/$clean" ]; then
+            if [ -d "$pack_path/.git" ]; then
+                printf 'warning: sparse directory missing in pack: %s\n' "$dir" >&2
+            fi
+            continue
+        fi
+        mapfile -d '' -t pack_files < <(find "$pack_path/$clean" -type f \
+            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+               -o -iname '*.webp' -o -iname '*.gif' \) -print0 2>/dev/null)
+        indexed=$((indexed + ${#pack_files[@]}))
+    done
+
+    printf 'Pack %s synced. Indexed %d image(s) from sparse dirs (%s).\n' \
+        "$pack_name" "$indexed" "${sparse_dirs[*]}"
+}
+
+cmd_remove() {
+    local wall="${1:-}"
+    if [ -z "$wall" ]; then
+        printf 'error: wallpaper path required\n' >&2
+        return 1
+    fi
+    local candidate
+    if [ -f "$wall" ]; then
+        candidate="$wall"
+    elif [ -f "$WALLPAPER_DIR/$wall" ]; then
+        candidate="$WALLPAPER_DIR/$wall"
+    else
+        printf 'error: wallpaper not found: %s\n' "$wall" >&2
+        return 1
+    fi
+    local resolved library_root
+    resolved="$(readlink -f -- "$candidate")"
+    library_root="$(readlink -f -- "$WALLPAPER_DIR")"
+    case "$resolved" in
+        "$library_root"/*) ;;
+        *) printf 'error: refusing to delete file outside the KOVA library: %s\n' "$resolved" >&2; return 1 ;;
+    esac
+    rm -f "$resolved"
+    remove_bucket_meta "$resolved"
+    if [ -n "${KOVA_APPLY:-}" ] && [ -x "$KOVA_APPLY" ] && [ -f "$STATE_FILE" ] \
+        && command -v jq >/dev/null 2>&1; then
+        local current
+        current="$(jq -r '.wallpaper.path // ""' "$STATE_FILE" 2>/dev/null || true)"
+        if [ "$current" = "$resolved" ]; then
+            "$KOVA_APPLY" --set wallpaper.path "" >/dev/null || true
+        fi
+    fi
+    printf 'Removed: %s\n' "$(basename "$resolved")"
+}
+
+cmd_buckets() {
+    local -a dark_list=() light_list=() all_list=()
+    mapfile -d '' -t dark_list < <(list_wallpapers dark)
+    mapfile -d '' -t light_list < <(list_wallpapers light)
+    mapfile -d '' -t all_list < <(list_wallpapers all)
+    printf 'dark: %d\nlight: %d\nall: %d\n' \
+        "${#dark_list[@]}" "${#light_list[@]}" "${#all_list[@]}"
+}
+
+main() {
+    local cmd="${1:-}"
+    shift || true
+    case "$cmd" in
+        import)  cmd_import "$@" ;;
+        set)     cmd_set "$@" ;;
+        random)  cmd_random "$@" ;;
+        list)    cmd_list "$@" ;;
+        sync)    cmd_sync "$@" ;;
+        remove)  cmd_remove "$@" ;;
+        buckets) cmd_buckets "$@" ;;
+        -h|--help|"") usage; [ -n "$cmd" ] || exit 1 ;;
+        *)       usage; exit 1 ;;
+    esac
+}
+
+main "$@"

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# kova-pack — Companion wallpaper pack helper (thin kova-wall wrapper).
+# Usage: kova-pack [sync] [--repo <url>] [--branch <name>] [--sparse <dir...>]
+#        kova-pack <list|buckets|random|set|remove|import> [args...]
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -x "$SCRIPT_DIR/kova-wall" ]; then
+    KOVA_WALL="$SCRIPT_DIR/kova-wall"
+else
+    KOVA_WALL="$(command -v kova-wall || true)"
+fi
+
+if [ -z "$KOVA_WALL" ]; then
+    printf 'error: kova-wall not found\n' >&2
+    exit 1
+fi
+
+case "${1:-}" in
+    sync)
+        shift
+        exec "$KOVA_WALL" sync "$@"
+        ;;
+    ""|--repo|--branch|--sparse|--sparse=*)
+        exec "$KOVA_WALL" sync "$@"
+        ;;
+    -h|--help)
+        cat <<'EOF'
+Usage: kova-pack [sync] [--repo <url>] [--branch <name>] [--sparse <dir...>]
+       kova-pack <list|buckets|random|set|remove|import> [args...]
+
+kova-pack is a thin wrapper around `kova-wall sync` for opt-in shallow/blobless
+sparse fetching of external wallpaper packs. External packs are never bundled
+with KOVA; check the pack license before fetching or redistributing.
+EOF
+        ;;
+    *)
+        exec "$KOVA_WALL" "$@"
+        ;;
+esac

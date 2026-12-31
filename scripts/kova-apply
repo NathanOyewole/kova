@@ -1,0 +1,746 @@
+#!/usr/bin/env bash
+# kova-apply — Validate state.json atomically, emit generated snippets, and reload targets.
+# Usage: kova-apply [--dry-run]
+#        kova-apply --set <key> <value> [--set <key> <value> ...]
+#        kova-apply --set-key <key> <value>   (alias for single set)
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+STATE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kova"
+STATE_FILE="$STATE_DIR/state.json"
+CACHE_DIR="$STATE_DIR/cache"            # ~/.config/kova/cache (spec layout)
+THUMBS_DIR="$CACHE_DIR/thumbs"
+LOCK_BG="$CACHE_DIR/lock-bg.png"
+RUNTIME_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/kova"
+THEME_FILE="$RUNTIME_DIR/theme.json"
+KITTY_PALETTE="$RUNTIME_DIR/kitty-palette.conf"
+NIRI_PALETTE="$RUNTIME_DIR/niri-palette.kdl"
+CURRENT_FILE="$RUNTIME_DIR/current-wallpaper"
+SHELL_PATH="/usr/share/kova/shell"
+DEFAULT_WALLPAPER="/usr/share/kova/branding/wallpapers/default-dark/kova-dark.png"
+
+mkdir -p "$STATE_DIR" "$CACHE_DIR" "$THUMBS_DIR" "$RUNTIME_DIR"
+
+# Default state schema (matches the spec).
+DEFAULT_STATE='{
+  "version": 1,
+  "theme": "mono-obsidian",
+  "accent_override": null,
+  "eco_mode": false,
+  "wallpaper": {
+    "path": "",
+    "mode": "fill",
+    "source": "local"
+  },
+  "packs": {
+    "default_repo": "",
+    "branch": "main",
+    "sparse_dirs": ["dark"]
+  },
+  "lock": {
+    "mode": "dimmed-wallpaper",
+    "logo_path": "",
+    "badge_text": "KOVA",
+    "show_clock": true
+  }
+}'
+
+usage() {
+    cat <<'EOF' >&2
+Usage: kova-apply [--dry-run]
+       kova-apply --set <key> <value> [--set <key> <value> ...]
+
+Validates ~/.config/kova/state.json, atomically applies key updates, emits
+theme snippets (Hyprland, Kitty, Niri, Fuzzel, Quickshell tokens), pre-bakes
+the lockscreen background, and reloads running targets.
+
+Mutable keys:
+  theme, accent_override, eco_mode
+  wallpaper.path, wallpaper.mode, wallpaper.source
+  packs.default_repo, packs.branch, packs.sparse_dirs
+  lock.mode, lock.logo_path, lock.badge_text, lock.show_clock
+EOF
+}
+
+# Atomic write: write to a temp file in the destination directory, then mv.
+atomic_write() {
+    local file="$1"
+    local content="$2"
+    local tmp
+    tmp="$(mktemp "${file}.tmp.XXXXXX")"
+    printf '%s\n' "$content" > "$tmp"
+    mv -f "$tmp" "$file"
+}
+
+# JSON schema validation using jq.
+validate_state() {
+    local file="$1"
+    command -v jq >/dev/null 2>&1 || { printf 'error: jq required for validation\n' >&2; return 1; }
+    jq -e '
+        .version == 1 and
+        (.theme | type == "string") and
+        (.accent_override == null or
+         (.accent_override | type == "string" and test("^#[0-9A-Fa-f]{6}$"))) and
+        (.eco_mode | type == "boolean") and
+        (.wallpaper | type == "object") and
+        (.wallpaper.path | type == "string") and
+        (.wallpaper.mode == "fill" or .wallpaper.mode == "center" or
+         .wallpaper.mode == "tile" or .wallpaper.mode == "stretch") and
+        (.wallpaper.source == "local" or .wallpaper.source == "pack") and
+        (.packs | type == "object") and
+        (.packs.default_repo | type == "string") and
+        (.packs.branch | type == "string") and
+        (.packs.sparse_dirs | type == "array") and
+        (.packs.sparse_dirs | map(type == "string") | all) and
+        (.lock | type == "object") and
+        (.lock.mode == "wallpaper" or .lock.mode == "dimmed-wallpaper" or
+         .lock.mode == "solid") and
+        (.lock.logo_path | type == "string") and
+        (.lock.badge_text | type == "string") and
+        (.lock.show_clock | type == "boolean")
+    ' "$file" >/dev/null 2>&1
+}
+
+ensure_state() {
+    if [ ! -f "$STATE_FILE" ]; then
+        atomic_write "$STATE_FILE" "$DEFAULT_STATE"
+        return 0
+    fi
+    if ! validate_state "$STATE_FILE"; then
+        printf 'warning: invalid state.json, backing up and resetting to defaults\n' >&2
+        local backup="$STATE_FILE.bak.$(date +%s)"
+        mv -f "$STATE_FILE" "$backup"
+        atomic_write "$STATE_FILE" "$DEFAULT_STATE"
+    fi
+}
+
+expand_home_path() {
+    local path="${1:-}"
+    case "$path" in
+        "~/"*) printf '%s/%s\n' "${HOME%/}" "${path#\~/}" ;;
+        "~")   printf '%s\n' "${HOME%/}" ;;
+        *)     printf '%s\n' "$path" ;;
+    esac
+}
+
+is_truthy() {
+    case "${1,,}" in
+        1|true|yes|on) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Atomically apply one key=value to state.json with key-aware typing.
+state_set() {
+    local key="$1"
+    local raw="$2"
+    local jsonval=""
+    case "$key" in
+        theme|accent_override|eco_mode|wallpaper.path|wallpaper.mode|wallpaper.source|\
+        packs.default_repo|packs.branch|packs.sparse_dirs|lock.mode|lock.logo_path|\
+        lock.badge_text|lock.show_clock) ;;
+        *)
+            printf 'error: unknown state key: %s\n' "$key" >&2
+            return 1
+            ;;
+    esac
+
+    case "$key" in
+        eco_mode|lock.show_clock)
+            if is_truthy "$raw"; then
+                jsonval=true
+            elif [ -z "$raw" ] || [ "${raw,,}" = "false" ] || [ "${raw,,}" = "0" ] \
+                || [ "${raw,,}" = "no" ] || [ "${raw,,}" = "off" ]; then
+                jsonval=false
+            else
+                printf 'error: %s expects true or false (got: %s)\n' "$key" "$raw" >&2
+                return 1
+            fi
+            ;;
+        accent_override)
+            if [ -z "$raw" ] || [ "$raw" = "null" ]; then
+                jsonval=null
+            elif valid_hex "$raw"; then
+                jsonval="$(printf '%s' "$raw" | jq -Rs .)"
+            else
+                printf 'error: accent_override expects #RRGGBB or null (got: %s)\n' "$raw" >&2
+                return 1
+            fi
+            ;;
+        packs.sparse_dirs)
+            if [ -z "$raw" ]; then
+                jsonval='[]'
+            elif [[ "$raw" == \[* ]]; then
+                jsonval="$(printf '%s' "$raw" | jq -ce \
+                    'if type == "array" and (map(type == "string") | all) then . else error("expected string array") end' 2>/dev/null)" || {
+                    printf 'error: packs.sparse_dirs expects a JSON string array\n' >&2
+                    return 1
+                }
+            else
+                jsonval="$(printf '%s' "$raw" | jq -Rc \
+                    'gsub(",[[:space:]]*"; " ") | gsub("[[:space:]]+"; " ") |
+                     gsub("^[[:space:]]+|[[:space:]]+$"; "") | split(" ") |
+                     map(select(length > 0))')"
+            fi
+            ;;
+        wallpaper.path|lock.logo_path)
+            raw="$(expand_home_path "$raw")"
+            jsonval="$(printf '%s' "$raw" | jq -Rs .)"
+            ;;
+        *)
+            # String keys must stay strings even when the value looks like
+            # a bool, null, array, or object.
+            jsonval="$(printf '%s' "$raw" | jq -Rs .)"
+            ;;
+    esac
+
+    local tmp
+    tmp="$(mktemp "${STATE_FILE}.tmp.XXXXXX")"
+    if ! jq --arg k "$key" --argjson v "$jsonval" \
+            'setpath($k | split("."); $v)' "$STATE_FILE" > "$tmp"; then
+        rm -f "$tmp"
+        printf 'error: failed to update state key %s\n' "$key" >&2
+        return 1
+    fi
+    mv -f "$tmp" "$STATE_FILE"
+}
+
+# ---------- Theme presets ----------
+
+# Each preset is a complete flat Material-style palette. `mono-obsidian` is the
+# canonical KOVA design-token palette; the others are opt-in alternatives.
+preset_value() {
+    local theme="$1" key="$2"
+    case "$theme:$key" in
+        catppuccin-mocha:bg) echo "#1E1E2E" ;;
+        catppuccin-mocha:surfaceLow) echo "#181825" ;;
+        catppuccin-mocha:surfaceHigh) echo "#313244" ;;
+        catppuccin-mocha:text) echo "#CDD6F4" ;;
+        catppuccin-mocha:textSecondary) echo "#A6ADC8" ;;
+        catppuccin-mocha:outline) echo "#6C7086" ;;
+        catppuccin-mocha:outlineVariant) echo "#45475A" ;;
+        catppuccin-mocha:primary) echo "#89B4FA" ;;
+        catppuccin-mocha:secondary) echo "#F5C2E7" ;;
+        catppuccin-mocha:tertiary) echo "#FAB387" ;;
+        catppuccin-mocha:error) echo "#F38BA8" ;;
+
+        tokyonight:bg) echo "#1A1B26" ;;
+        tokyonight:surfaceLow) echo "#16161E" ;;
+        tokyonight:surfaceHigh) echo "#292E42" ;;
+        tokyonight:text) echo "#C0CAF5" ;;
+        tokyonight:textSecondary) echo "#A9B1D6" ;;
+        tokyonight:outline) echo "#565F89" ;;
+        tokyonight:outlineVariant) echo "#3B4261" ;;
+        tokyonight:primary) echo "#7AA2F7" ;;
+        tokyonight:secondary) echo "#BB9AF7" ;;
+        tokyonight:tertiary) echo "#E0AF68" ;;
+        tokyonight:error) echo "#F7768E" ;;
+
+        kanagawa:bg) echo "#1F1F28" ;;
+        kanagawa:surfaceLow) echo "#16161D" ;;
+        kanagawa:surfaceHigh) echo "#2A2A37" ;;
+        kanagawa:text) echo "#DCD7BA" ;;
+        kanagawa:textSecondary) echo "#C8C093" ;;
+        kanagawa:outline) echo "#727169" ;;
+        kanagawa:outlineVariant) echo "#54546D" ;;
+        kanagawa:primary) echo "#7E9CD8" ;;
+        kanagawa:secondary) echo "#957FB8" ;;
+        kanagawa:tertiary) echo "#DCA561" ;;
+        kanagawa:error) echo "#E82424" ;;
+
+        mono-obsidian:bg) echo "#09090B" ;;
+        mono-obsidian:surfaceLow) echo "#111114" ;;
+        mono-obsidian:surfaceHigh) echo "#18181B" ;;
+        mono-obsidian:text) echo "#EDEDED" ;;
+        mono-obsidian:textSecondary) echo "#85858D" ;;
+        mono-obsidian:outline) echo "#52525B" ;;
+        mono-obsidian:outlineVariant) echo "#27272A" ;;
+        mono-obsidian:primary) echo "#A3E635" ;;
+        mono-obsidian:secondary) echo "#85858D" ;;
+        mono-obsidian:tertiary) echo "#F59E0B" ;;
+        mono-obsidian:error) echo "#EF4444" ;;
+
+        purple-grid:bg) echo "#0F0A1F" ;;
+        purple-grid:surfaceLow) echo "#140E2B" ;;
+        purple-grid:surfaceHigh) echo "#1F163D" ;;
+        purple-grid:text) echo "#E9D5FF" ;;
+        purple-grid:textSecondary) echo "#BFA7E3" ;;
+        purple-grid:outline) echo "#7C5CBF" ;;
+        purple-grid:outlineVariant) echo "#3B2A63" ;;
+        purple-grid:primary) echo "#C084FC" ;;
+        purple-grid:secondary) echo "#F472B6" ;;
+        purple-grid:tertiary) echo "#FCD34D" ;;
+        purple-grid:error) echo "#FB7185" ;;
+
+        # Unknown preset falls back to KOVA monochrome defaults.
+        *) preset_value mono-obsidian "$key" ;;
+    esac
+}
+
+valid_hex() {
+    [[ "${1:-}" =~ ^#[0-9A-Fa-f]{6}$ ]]
+}
+
+normalize_theme() {
+    case "${1:-}" in
+        catppuccin-mocha|tokyonight|kanagawa|mono-obsidian|purple-grid)
+            printf '%s\n' "$1" ;;
+        *)
+            printf 'mono-obsidian\n' ;;
+    esac
+}
+
+# Eco mode is active when state.json requests it, KOVA_ECO_MODE is truthy,
+# KOVA_PROFILE (or the persisted profile file) is eco.
+eco_effective() {
+    local state_eco="$1"
+    [ "$state_eco" = "true" ] && return 0
+    is_truthy "${KOVA_ECO_MODE:-}" && return 0
+    if [ -n "${KOVA_PROFILE:-}" ] && [ "${KOVA_PROFILE,,}" = "eco" ]; then
+        return 0
+    fi
+    local profile_file value
+    for profile_file in "$STATE_DIR/profile" /etc/kova/profile; do
+        if [ -r "$profile_file" ]; then
+            value="$(head -n 1 "$profile_file" 2>/dev/null | tr -d '[:space:]')"
+            [ "${value,,}" = "eco" ] && return 0
+        fi
+    done
+    return 1
+}
+
+# Blend two hex colors: pct% of fg over bg.
+hex_blend() {
+    local fg="${1#\#}" bg="${2#\#}" pct="$3"
+    local fr=$((16#${fg:0:2})) fgg=$((16#${fg:2:2})) fb=$((16#${fg:4:2}))
+    local br=$((16#${bg:0:2})) bgg=$((16#${bg:2:2})) bb=$((16#${bg:4:2}))
+    local r=$(( (fr * pct + br * (100 - pct)) / 100 ))
+    local g=$(( (fgg * pct + bgg * (100 - pct)) / 100 ))
+    local b=$(( (fb * pct + bb * (100 - pct)) / 100 ))
+    printf '#%02X%02X%02X' "$r" "$g" "$b"
+}
+
+# Resolve a palette key (handles accent_override on primary).
+palette_get() {
+    local theme="$1" key="$2" override="$3"
+    local value
+    value="$(preset_value "$theme" "$key")"
+    if [ "$key" = "primary" ] && valid_hex "$override"; then
+        printf '%s\n' "$override"
+    else
+        printf '%s\n' "$value"
+    fi
+}
+
+# Emit the full flat color JSON object into $1 (file path).
+palette_emit_colors() {
+    local theme="$1" override="$2"
+    local bg surfaceLow surfaceHigh text textSecondary outline outlineVariant
+    local primary secondary tertiary error
+    local primaryContainer secondaryContainer tertiaryContainer surfaceVariant
+
+    bg="$(palette_get "$theme" bg "$override")"
+    surfaceLow="$(palette_get "$theme" surfaceLow "$override")"
+    surfaceHigh="$(palette_get "$theme" surfaceHigh "$override")"
+    text="$(palette_get "$theme" text "$override")"
+    textSecondary="$(palette_get "$theme" textSecondary "$override")"
+    outline="$(palette_get "$theme" outline "$override")"
+    outlineVariant="$(palette_get "$theme" outlineVariant "$override")"
+    primary="$(palette_get "$theme" primary "$override")"
+    secondary="$(palette_get "$theme" secondary "$override")"
+    tertiary="$(palette_get "$theme" tertiary "$override")"
+    error="$(palette_get "$theme" error "$override")"
+
+    primaryContainer="$(hex_blend "$primary" "$bg" 30)"
+    secondaryContainer="$(hex_blend "$secondary" "$bg" 25)"
+    tertiaryContainer="$(hex_blend "$tertiary" "$bg" 25)"
+    surfaceVariant="$outlineVariant"
+
+    jq -n \
+        --arg background "$bg" \
+        --arg surfaceLow "$surfaceLow" \
+        --arg surfaceHigh "$surfaceHigh" \
+        --arg surface "$surfaceLow" \
+        --arg onBackground "$text" \
+        --arg onSurface "$text" \
+        --arg onSurfaceVariant "$textSecondary" \
+        --arg outline "$outline" \
+        --arg outlineVariant "$outlineVariant" \
+        --arg primary "$primary" \
+        --arg secondary "$secondary" \
+        --arg tertiary "$tertiary" \
+        --arg error "$error" \
+        --arg primaryContainer "$primaryContainer" \
+        --arg secondaryContainer "$secondaryContainer" \
+        --arg tertiaryContainer "$tertiaryContainer" \
+        --arg surfaceVariant "$surfaceVariant" \
+        '{
+          background: $background,
+          surface_container_low: $surfaceLow,
+          surface: $surface,
+          surface_container: $surfaceLow,
+          surface_container_high: $surfaceHigh,
+          surface_container_highest: $surfaceHigh,
+          surface_bright: $surfaceHigh,
+          surface_container_lowest: $background,
+          surface_variant: $surfaceVariant,
+          on_background: $onBackground,
+          on_surface: $onSurface,
+          on_surface_variant: $onSurfaceVariant,
+          on_primary: $background,
+          on_secondary: $background,
+          on_tertiary: $background,
+          on_primary_container: $onBackground,
+          on_tertiary_container: $onBackground,
+          on_error: $background,
+          outline: $outline,
+          outline_variant: $outlineVariant,
+          primary: $primary,
+          secondary: $secondary,
+          tertiary: $tertiary,
+          error: $error,
+          primary_container: $primaryContainer,
+          secondary_container: $secondaryContainer,
+          tertiary_container: $tertiaryContainer,
+          inverse_primary: $primary,
+          inverse_surface: $onBackground,
+          scrim: $background,
+          shadow: $background,
+          source_color: $primary
+        }'
+}
+
+# Generate the canonical theme.json consumed by Quickshell's Tokens.applyTheme.
+generate_theme_json() {
+    local state_file="$1"
+    local theme accent_override colors
+    theme="$(normalize_theme "$(jq -r '.theme' "$state_file")")"
+    accent_override="$(jq -r '.accent_override // ""' "$state_file")"
+    colors="$(palette_emit_colors "$theme" "$accent_override")"
+
+    local doc
+    doc="$(jq -n \
+        --arg preset "$theme" \
+        --arg accent "$accent_override" \
+        --argjson colors "$colors" \
+        '{ source: "kova-preset", preset: $preset,
+           accent_override: (if $accent == "" then null else $accent end),
+           colors: $colors }')"
+    atomic_write "$THEME_FILE" "$doc"
+    atomic_write "$CACHE_DIR/qs-theme.json" "$doc"
+}
+
+# Generate Hyprland border color snippet.
+generate_hyprland_colors() {
+    local state_file="$1"
+    local theme accent_override primary outline_variant active inactive out
+    theme="$(normalize_theme "$(jq -r '.theme' "$state_file")")"
+    accent_override="$(jq -r '.accent_override // ""' "$state_file")"
+    primary="$(palette_get "$theme" primary "$accent_override")"
+    outline_variant="$(palette_get "$theme" outlineVariant "$accent_override")"
+    active="${primary#\#}"
+    inactive="${outline_variant#\#}"
+    out="$CACHE_DIR/hyprland-colors.conf"
+    atomic_write "$out" "# KOVA dynamic colors — generated by kova-apply
+general {
+    col.active_border = rgb(${active})
+    col.inactive_border = rgb(${inactive})
+}"
+}
+
+# Generate Kitty palette include (consumed by compositor/kitty.conf).
+generate_kitty_palette() {
+    local state_file="$1"
+    local theme accent_override bg text outline outlineVariant
+    local primary secondary tertiary error primaryContainer secondaryContainer
+    theme="$(normalize_theme "$(jq -r '.theme' "$state_file")")"
+    accent_override="$(jq -r '.accent_override // ""' "$state_file")"
+    bg="$(palette_get "$theme" bg "$accent_override")"
+    text="$(palette_get "$theme" text "$accent_override")"
+    outline="$(palette_get "$theme" outline "$accent_override")"
+    outlineVariant="$(palette_get "$theme" outlineVariant "$accent_override")"
+    primary="$(palette_get "$theme" primary "$accent_override")"
+    secondary="$(palette_get "$theme" secondary "$accent_override")"
+    tertiary="$(palette_get "$theme" tertiary "$accent_override")"
+    error="$(palette_get "$theme" error "$accent_override")"
+    primaryContainer="$(hex_blend "$primary" "$bg" 30)"
+    secondaryContainer="$(hex_blend "$secondary" "$bg" 25)"
+
+    atomic_write "$KITTY_PALETTE" "# KOVA dynamic palette — generated by kova-apply (preset: $theme)
+foreground $text
+background $bg
+cursor $primary
+cursor_text_color $bg
+selection_background $outlineVariant
+selection_foreground $text
+
+color0  $bg
+color1  $error
+color2  $primary
+color3  $tertiary
+color4  $secondary
+color5  $primaryContainer
+color6  $secondaryContainer
+color7  $text
+color8  $outline
+color9  $error
+color10 $primary
+color11 $tertiary
+color12 $secondary
+color13 $primaryContainer
+color14 $secondaryContainer
+color15 $text"
+    # Mirror in cache for diagnostics/consumers that look under ~/.config/kova/cache.
+    atomic_write "$CACHE_DIR/kitty-palette.conf" "$(cat "$KITTY_PALETTE")"
+}
+
+# Generate Niri palette include (consumed by compositor/niri.kdl).
+generate_niri_palette() {
+    local state_file="$1"
+    local theme accent_override primary outline_variant
+    theme="$(normalize_theme "$(jq -r '.theme' "$state_file")")"
+    accent_override="$(jq -r '.accent_override // ""' "$state_file")"
+    primary="$(palette_get "$theme" primary "$accent_override")"
+    outline_variant="$(palette_get "$theme" outlineVariant "$accent_override")"
+
+    atomic_write "$NIRI_PALETTE" "// KOVA dynamic palette — generated by kova-apply (preset: $theme)
+layout {
+    focus-ring {
+        active-color \"$primary\"
+        inactive-color \"$outline_variant\"
+    }
+    border {
+        active-color \"$primary\"
+        inactive-color \"$outline_variant\"
+    }
+}"
+    atomic_write "$CACHE_DIR/niri-palette.kdl" "$(cat "$NIRI_PALETTE")"
+}
+
+# Generate Fuzzel colors snippet.
+generate_fuzzel_theme() {
+    local state_file="$1"
+    local theme accent_override bg text primary outlineVariant
+    theme="$(normalize_theme "$(jq -r '.theme' "$state_file")")"
+    accent_override="$(jq -r '.accent_override // ""' "$state_file")"
+    bg="$(palette_get "$theme" bg "$accent_override")"
+    text="$(palette_get "$theme" text "$accent_override")"
+    primary="$(palette_get "$theme" primary "$accent_override")"
+    outlineVariant="$(palette_get "$theme" outlineVariant "$accent_override")"
+
+    atomic_write "$CACHE_DIR/fuzzel.ini" "[colors]
+background=$bg
+text=$text
+match=$primary
+selection-background=$primary
+selection-text=$bg
+border=$outlineVariant"
+}
+
+# Pre-bake lockscreen background (dimmed, optionally blurred, wallpaper) at
+# ~/.config/kova/cache/lock-bg.png. Eco/profile modes skip blur entirely.
+prebake_lock_bg() {
+    local state_file="$1"
+    local wallpaper_path lock_mode state_eco
+    wallpaper_path="$(expand_home_path "$(jq -r '.wallpaper.path // ""' "$state_file")")"
+    lock_mode="$(jq -r '.lock.mode // "dimmed-wallpaper"' "$state_file")"
+    state_eco="$(jq -r 'if .eco_mode == true then "true" else "false" end' "$state_file")"
+    if [ -z "$wallpaper_path" ] || [ ! -r "$wallpaper_path" ] || [ ! -f "$wallpaper_path" ]; then
+        wallpaper_path="$DEFAULT_WALLPAPER"
+    fi
+
+    if [ "$lock_mode" != "dimmed-wallpaper" ] || [ -z "$wallpaper_path" ] || [ ! -r "$wallpaper_path" ] || [ ! -f "$wallpaper_path" ]; then
+        rm -f "$LOCK_BG"
+        return 0
+    fi
+
+    local tool=""
+    if command -v magick >/dev/null 2>&1; then
+        tool="magick"
+    elif command -v convert >/dev/null 2>&1; then
+        tool="convert"
+    fi
+    if [ -z "$tool" ]; then
+        rm -f "$LOCK_BG"
+        printf 'warning: imagemagick not found, lockscreen will use raw wallpaper fallback\n' >&2
+        return 0
+    fi
+
+    local tmp="$LOCK_BG.tmp.$$"
+    local ok=false
+    if eco_effective "$state_eco"; then
+        # Eco: deterministic resize + dim, no blur shader cost.
+        if "$tool" "$wallpaper_path" -resize '1280x800^' -gravity center -extent 1280x800 \
+                -fill black -colorize 55 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+            ok=true
+        fi
+    else
+        if "$tool" "$wallpaper_path" -resize '1600x1000^' -gravity center -extent 1600x1000 \
+                -blur 0x24 -fill black -colorize 55 "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+            ok=true
+        fi
+    fi
+    if [ "$ok" = "true" ]; then
+        mv -f "$tmp" "$LOCK_BG"
+    else
+        rm -f "$tmp" "$LOCK_BG"
+        printf 'warning: lockscreen background pre-bake failed; raw wallpaper fallback will be used\n' >&2
+    fi
+}
+
+# Keep the legacy ~/.local/state/kova/current-wallpaper in sync for
+# kova-wallpaper/BrandBackdrop consumers.
+sync_current_wallpaper() {
+    local state_file="$1"
+    local path
+    path="$(expand_home_path "$(jq -r '.wallpaper.path // ""' "$state_file")")"
+    if [ -n "$path" ]; then
+        atomic_write "$CURRENT_FILE" "$path"
+    else
+        rm -f "$CURRENT_FILE"
+    fi
+}
+
+# Discover the active Hyprland instance signature, requiring a live socket.
+find_hypr_signature() {
+    local runtime="$1"
+    local env_sig="${HYPRLAND_INSTANCE_SIGNATURE:-}"
+    if [ -n "$env_sig" ] && is_hypr_socket_live "$env_sig" "$runtime"; then
+        printf '%s\n' "$env_sig"
+        return 0
+    fi
+    local base dir m newest="" newest_m=0
+    for base in "$runtime/hypr" "/tmp/hypr"; do
+        [ -d "$base" ] || continue
+        for dir in "$base"/*; do
+            [ -d "$dir" ] || continue
+            [ -S "$dir/.socket.sock" ] || [ -S "$dir/.socket2.sock" ] || continue
+            m="$(stat -c %Y "$dir" 2>/dev/null || echo 0)"
+            if [ "$m" -gt "$newest_m" ]; then
+                newest_m="$m"
+                newest="${dir##*/}"
+            fi
+        done
+    done
+    [ -n "$newest" ] || return 1
+    printf '%s\n' "$newest"
+}
+
+is_hypr_socket_live() {
+    local sig="$1" runtime="$2"
+    [ -n "$sig" ] || return 1
+    [ -S "$runtime/hypr/$sig/.socket.sock" ] \
+        || [ -S "$runtime/hypr/$sig/.socket2.sock" ] \
+        || [ -S "/tmp/hypr/$sig/.socket.sock" ] \
+        || [ -S "/tmp/hypr/$sig/.socket2.sock" ]
+}
+
+# Reload running targets without killing the compositor session.
+reload_targets() {
+    local state_file="$1"
+    local theme accent_override primary outline_variant active inactive
+    theme="$(normalize_theme "$(jq -r '.theme' "$state_file")")"
+    accent_override="$(jq -r '.accent_override // ""' "$state_file")"
+    primary="$(palette_get "$theme" primary "$accent_override")"
+    outline_variant="$(palette_get "$theme" outlineVariant "$accent_override")"
+    active="${primary#\#}"
+    inactive="${outline_variant#\#}"
+
+    # Hyprland live border colors (only when a live instance socket exists).
+    if command -v hyprctl >/dev/null 2>&1; then
+        local runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+        local sig
+        sig="$(find_hypr_signature "$runtime" || true)"
+        if [ -n "$sig" ]; then
+            HYPRLAND_INSTANCE_SIGNATURE="$sig" XDG_RUNTIME_DIR="$runtime" \
+                hyprctl keyword general:col.active_border "rgb(${active})" >/dev/null 2>&1 || true
+            HYPRLAND_INSTANCE_SIGNATURE="$sig" XDG_RUNTIME_DIR="$runtime" \
+                hyprctl keyword general:col.inactive_border "rgb(${inactive})" >/dev/null 2>&1 || true
+        fi
+    fi
+
+    # Reload Kitty palettes via SIGUSR1.
+    if command -v pgrep >/dev/null 2>&1 && command -v pkill >/dev/null 2>&1; then
+        if pgrep -x kitty >/dev/null 2>&1; then
+            pkill -USR1 -x kitty >/dev/null 2>&1 || true
+        fi
+    fi
+
+    # Refresh Quickshell state + palette without restarting the shell.
+    if command -v qs >/dev/null 2>&1; then
+        qs -p "$SHELL_PATH" ipc call kova refreshState >/dev/null 2>&1 \
+            || qs -p "$SHELL_PATH" ipc call kova updateWallpaper \
+                "$(jq -r '.wallpaper.path // ""' "$state_file")" >/dev/null 2>&1 \
+            || true
+    fi
+}
+
+main() {
+    local dry_run=false
+    local -a set_keys=() set_vals=()
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --dry-run) dry_run=true; shift ;;
+            --set|--set-key)
+                [ $# -ge 3 ] || { printf 'error: %s requires <key> <value>\n' "$1" >&2; exit 2; }
+                set_keys+=("$2")
+                set_vals+=("$3")
+                shift 3
+                ;;
+            -h|--help) usage; exit 0 ;;
+            *) printf 'error: unknown argument: %s\n' "$1" >&2; usage; exit 2 ;;
+        esac
+    done
+
+    ensure_state
+
+    if [ "${#set_keys[@]}" -gt 0 ]; then
+        local rollback
+        rollback="$(mktemp "${STATE_FILE}.rollback.XXXXXX")"
+        cp -p "$STATE_FILE" "$rollback"
+        local i
+        for i in "${!set_keys[@]}"; do
+            if ! state_set "${set_keys[$i]}" "${set_vals[$i]}"; then
+                cp -p "$rollback" "$STATE_FILE"
+                rm -f "$rollback"
+                return 1
+            fi
+        done
+        if ! validate_state "$STATE_FILE"; then
+            cp -p "$rollback" "$STATE_FILE"
+            rm -f "$rollback"
+            printf 'error: state.json validation failed; changes rolled back\n' >&2
+            return 1
+        fi
+        if [ "$dry_run" = "true" ]; then
+            # Dry-run validates the proposed state but keeps the original file.
+            cp -p "$rollback" "$STATE_FILE"
+        fi
+        rm -f "$rollback"
+    fi
+
+    if ! validate_state "$STATE_FILE"; then
+        printf 'error: state.json validation failed\n' >&2
+        return 1
+    fi
+
+    if [ "$dry_run" = "true" ]; then
+        printf 'dry-run: validation passed, would generate snippets and reload targets\n'
+        return 0
+    fi
+
+    generate_theme_json "$STATE_FILE"
+    generate_hyprland_colors "$STATE_FILE"
+    generate_kitty_palette "$STATE_FILE"
+    generate_niri_palette "$STATE_FILE"
+    generate_fuzzel_theme "$STATE_FILE"
+    prebake_lock_bg "$STATE_FILE"
+    sync_current_wallpaper "$STATE_FILE"
+    reload_targets "$STATE_FILE"
+
+    printf 'kova-apply: state applied successfully\n'
+}
+
+main "$@"

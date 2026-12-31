@@ -231,11 +231,23 @@ wallpaper_set() {
 
 cmd_set() {
     local wall="${1:-}"
+    # Prefer the decoupled KOVA state/wallpaper engine so state.json,
+    # current-wallpaper, and generated theme snippets stay in sync.
+    if command -v kova-wall >/dev/null 2>&1 && [ -n "$wall" ]; then
+        kova-wall set "$wall"
+        return $?
+    fi
     wallpaper_set "$wall"
     printf 'Wallpaper set: %s\n' "$(basename "$(resolve_wallpaper "$wall")")"
 }
 
 cmd_next() {
+    # Prefer the decoupled KOVA wallpaper library/pack engine when available;
+    # fall back to the legacy TermWall download directory below.
+    if command -v kova-wall >/dev/null 2>&1 && kova-wall random; then
+        return 0
+    fi
+
     local -a wallpapers=()
     mapfile -d '' -t wallpapers < <(list_local_wallpapers)
 
@@ -274,6 +286,10 @@ cmd_next() {
 }
 
 cmd_random() {
+    if command -v kova-wall >/dev/null 2>&1 && kova-wall random; then
+        return 0
+    fi
+
     local -a wallpapers=()
     mapfile -d '' -t wallpapers < <(list_local_wallpapers)
 
@@ -334,6 +350,14 @@ main() {
         next)   cmd_next ;;
         random) cmd_random ;;
         sync)   cmd_sync "${1:-}" ;;
+        browse)
+            # ALT+W opens the TermWall Wallhaven/local browser in kitty.
+            if command -v termwall >/dev/null 2>&1; then
+                exec termwall browse
+            fi
+            printf 'error: termwall not installed\n' >&2
+            exit 1
+            ;;
         *)      usage; exit 1 ;;
     esac
 }
