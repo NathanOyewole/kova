@@ -1,0 +1,50 @@
+#!/usr/bin/env sh
+# .husky/pre-push — Validate pushed tags against allowlist
+# Allowed tag patterns:
+#   ^v[0-9]+\.[0-9]+\.[0-9]+$           (stable: v1.2.3)
+#   ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ (release candidate: v1.2.3-rc.1)
+#   ^main-latest$                        (rolling)
+# Blocked: *-stable, *-test.*, *-alpha.*, *-beta.*, *-rc without .N, etc.
+
+set -eu
+
+# Read stdin for refs being pushed
+while read local_ref local_sha remote_ref remote_sha; do
+  # Extract tag name from refs/tags/...
+  if [ "${remote_ref#refs/tags/}" != "$remote_ref" ]; then
+    tag="${remote_ref#refs/tags/}"
+    echo "[husky] Checking pushed tag: $tag"
+
+    # Allowlist patterns
+    allowed=0
+    if printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+      allowed=1
+    elif printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$'; then
+      allowed=1
+    elif [ "$tag" = "main-latest" ]; then
+      allowed=1
+    fi
+
+    if [ "$allowed" -eq 0 ]; then
+      echo "[husky] ERROR: Tag '$tag' is not allowed."
+      echo ""
+      echo "Allowed tag patterns:"
+      echo "  vX.Y.Z                  (stable release)"
+      echo "  vX.Y.Z-rc.N             (release candidate, N = number)"
+      echo "  main-latest             (rolling build)"
+      echo ""
+      echo "Blocked patterns (examples):"
+      echo "  *-stable                (redundant suffix)"
+      echo "  *-test.*                (test suffixes)"
+      echo "  *-alpha.*, *-beta.*     (non-standard prerelease)"
+      echo "  vX.Y.Z-rc               (missing .N)"
+      echo ""
+      echo "To delete a remote tag locally:"
+      echo "  git tag -d <tag>"
+      echo "  git push origin :refs/tags/<tag>"
+      exit 1
+    fi
+  fi
+done
+
+exit 0

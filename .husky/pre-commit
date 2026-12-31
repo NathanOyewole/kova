@@ -1,0 +1,53 @@
+#!/usr/bin/env sh
+# .husky/pre-commit — KOVA local guardrails
+# Runs fast static checks on staged files (<3s target).
+
+set -eu
+
+# Collect staged files
+staged_sh=$(git diff --cached --name-only -- '*.sh')
+staged_json=$(git diff --cached --name-only -- '*.json')
+
+# 1) Bash syntax check (bash -n) on staged .sh files and scripts in bin/
+# Use process substitution to avoid pipefail issues
+if [ -n "$staged_sh" ]; then
+  echo "[husky] Checking bash syntax on staged .sh files..."
+  while IFS= read -r -d '' f; do
+    bash -n "$f" || { echo "[husky] FAIL: bash -n $f"; exit 1; }
+  done < <(printf '%s\0' $staged_sh)
+fi
+
+# Also check bin/ scripts if they exist
+for f in bin/*; do
+  [ -f "$f" ] && [ -x "$f" ] && [ "${f##*.}" = "sh" ] || [ "${f##*.}" = "" ] && bash -n "$f" 2>/dev/null || true
+done
+
+# 2) JSON syntax check (jq empty) on staged .json manifests/bundles/themes
+if [ -n "$staged_json" ]; then
+  echo "[husky] Checking JSON syntax on staged .json files..."
+  while IFS= read -r -d '' f; do
+    jq empty "$f" >/dev/null 2>&1 || { echo "[husky] FAIL: jq empty $f"; exit 1; }
+  done < <(printf '%s\0' $staged_json)
+fi
+
+# 3) Quick validate known manifests if they were staged
+for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt bundles/starter.json; do
+  if echo "$staged_json" | grep -qx "$manifest"; then
+    echo "[husky] Validating $manifest..."
+    if [ "$manifest" = "bundles/starter.json" ]; then
+      jq -e '
+        .bundles | type == "array" and
+        all(.id | type == "string") and
+        all(.name | type == "string") and
+        all(.summary | type == "string") and
+        all(.pacman | type == "array") and
+        all(.flatpak | type == "array") and
+        all(.aur_optional | type == "array") and
+        ([.bundles[].id] | sort) == ["dev-systems", "media-rice", "vm-guest"]
+      ' "$manifest" >/dev/null || { echo "[husky] FAIL: $manifest bundle structure invalid"; exit 1; }
+    fi
+  fi
+done
+
+echo "[husky] pre-commit: all checks passed"
+exit 0

@@ -1,0 +1,32 @@
+#!/usr/bin/env sh
+# .husky/commit-msg — Enforce Conventional Commits
+# Pattern: ^(feat|fix|chore|docs|style|refactor|perf|test|ci|build)(\([a-z0-9_-]+\))?!?: .+
+
+set -eu
+
+commit_msg_file="$1"
+commit_msg=$(cat "$commit_msg_file")
+
+# Conventional Commits regex (with optional scope and breaking change marker)
+# feat: ... / fix(scope): ... / chore!: ...
+pattern='^(feat|fix|chore|docs|style|refactor|perf|test|ci|build)(\([a-z0-9_-]+\))?!?: .+'
+
+if ! printf '%s\n' "$commit_msg" | grep -Eq "$pattern"; then
+  echo "[husky] ERROR: Commit message does not follow Conventional Commits format."
+  echo ""
+  echo "Expected format: <type>(<scope>): <description>"
+  echo "Types: feat, fix, chore, docs, style, refactor, perf, test, ci, build"
+  echo "Optional scope in parentheses, optional ! for breaking changes"
+  echo ""
+  echo "Examples:"
+  echo "  feat(ui): add new Waybar config"
+  echo "  fix(update): rolling build false positive"
+  echo "  chore(deps): bump husky to v9"
+  echo "  fix!(api): breaking change to kova-apply"
+  echo ""
+  echo "Your message:"
+  echo "  $commit_msg"
+  exit 1
+fi
+
+exit 0

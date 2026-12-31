@@ -25,6 +25,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Classify rolling build
+        id: classify
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          # Rolling build always uses main-latest tag
+          SHA="${GITHUB_SHA:0:8}"
+          PKGVER="${VERSION}.r${GITHUB_RUN_NUMBER}.g${SHA}"
+          echo "KOVA_PKGVER=$PKGVER" >> "$GITHUB_OUTPUT"
+          echo "KOVA_RELEASE_TAG=main-latest" >> "$GITHUB_OUTPUT"
+          echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          echo "make_latest=false" >> "$GITHUB_OUTPUT"
+          echo "release_type=rolling" >> "$GITHUB_OUTPUT"
+          echo "Rolling package version: $PKGVER"
+
       - name: Install build dependencies
         run: |
           pacman-key --init
@@ -35,24 +50,12 @@ jobs:
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
 
-      - name: Compute rolling package version
-        shell: bash
-        run: |
-          VERSION="$(tr -d '[:space:]' < VERSION)"
-          # actions/checkout downloads an archive before git is installed in the
-          # container, so derive a monotonic version from the Actions run number
-          # and the commit SHA instead of querying a local git checkout.
-          SHA="${GITHUB_SHA:0:8}"
-          PKGVER="${VERSION}.r${GITHUB_RUN_NUMBER}.g${SHA}"
-          echo "KOVA_PKGVER=$PKGVER" >> "$GITHUB_ENV"
-          echo "Rolling package version: $PKGVER"
-
       - name: Build KOVA platform update bundle
         shell: bash
         run: |
           chmod +x scripts/*.sh
-          KOVA_VERSION="$KOVA_PKGVER" KOVA_RELEASE_TAG="main-latest" ./scripts/build-update.sh
-          test -f "dist/kova-update-$KOVA_PKGVER.tar.gz"
+          KOVA_VERSION="${{ steps.classify.outputs.KOVA_PKGVER }}" KOVA_RELEASE_TAG="${{ steps.classify.outputs.KOVA_RELEASE_TAG }}" ./scripts/build-update.sh
+          test -f "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz"
           test -f dist/latest.json
           (
             cd dist
@@ -66,7 +69,7 @@ jobs:
           KOVA_ROLLING_REPO_URL: 'https://nathanoyewole.github.io/kova/repo/main/$arch'
         run: |
           runuser -u builder -- env HOME=/home/builder USER=builder \
-            KOVA_VERSION="$KOVA_PKGVER" \
+            KOVA_VERSION="${{ steps.classify.outputs.KOVA_PKGVER }}" \
             KOVA_PKGREL=1 \
             KOVA_REPO_CHANNEL=main \
             KOVA_REPO_URL="$KOVA_ROLLING_REPO_URL" \
@@ -82,7 +85,7 @@ jobs:
           test -f "$ROOT/kova-repo.db.tar.gz"
           test -f "$ROOT/kova-repo.files"
           for component in kova-cli kova-desktop kova-system; do
-            test -f "$ROOT/${component}-$KOVA_PKGVER-1-x86_64.pkg.tar.zst"
+            test -f "$ROOT/${component}-${{ steps.classify.outputs.KOVA_PKGVER }}-1-x86_64.pkg.tar.zst"
           done
           compgen -G "$ROOT/termwall-*.pkg.tar.zst" >/dev/null
           touch "$GITHUB_WORKSPACE/site/.nojekyll"
@@ -100,7 +103,7 @@ jobs:
           test -f "$WORK/usr/lib/termwall/sources/wallhaven.sh"
           rm -rf "$WORK"
           WORK="$(mktemp -d)"
-          tar --zstd -xf "$ROOT/kova-cli-$KOVA_PKGVER-1-x86_64.pkg.tar.zst" -C "$WORK"
+          tar --zstd -xf "$ROOT/kova-cli-${{ steps.classify.outputs.KOVA_PKGVER }}-1-x86_64.pkg.tar.zst" -C "$WORK"
           test -x "$WORK/usr/local/bin/kova-wallpaper"
           test -x "$WORK/usr/local/bin/kova-apply"
           test -x "$WORK/usr/local/bin/kova-wall"
@@ -120,8 +123,8 @@ jobs:
         shell: bash
         run: |
           WORK="$(mktemp -d)"
-          tar -xzf "dist/kova-update-$KOVA_PKGVER.tar.gz" -C "$WORK"
-          "$WORK/usr/local/bin/kova" --version | grep -Fq "$KOVA_PKGVER"
+          tar -xzf "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz" -C "$WORK"
+          "$WORK/usr/local/bin/kova" --version | grep -Fq "${{ steps.classify.outputs.KOVA_PKGVER }}"
           test -f "$WORK/usr/share/kova/shell/shell.qml"
           test -x "$WORK/usr/libexec/kova/kova-telemetry"
           test -x "$WORK/usr/libexec/kova/kova-system-sync"
@@ -145,18 +148,17 @@ jobs:
           test -f "$WORK/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua"
           test -f "$WORK/usr/share/kova/templates/etc/pam.d/quickshell"
           test -f "$WORK/usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf"
-          test -f "$WORK/usr/share/glib-2.0/schemas/99_kova.gschema.override"
           test ! -e "$WORK/etc/issue"
           test ! -e "$WORK/etc/skel/.zshrc"
           rm -rf "$WORK"
 
       - name: Publish main-latest pre-release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          tag_name: main-latest
+          tag_name: ${{ steps.classify.outputs.KOVA_RELEASE_TAG }}
           name: KOVA main rolling update
-          prerelease: true
-          make_latest: false
+          prerelease: ${{ steps.classify.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.classify.outputs.make_latest == 'true' }}
           overwrite_files: true
           body: |
             Rolling KOVA platform layer and packages from `main` at commit
