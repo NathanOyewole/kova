@@ -10,14 +10,18 @@ PanelWindow {
     id: drawer
 
     // Centered floating card — max height with internal scroll, click-outside backdrop to close
+    // PanelWindow anchoring: use screen-edge booleans and margins, never horizontalCenter/parent.width math
     anchors {
-        horizontalCenter: parent.horizontalCenter
         top: true
         bottom: true
+        left: parent.left
+        right: parent.right
     }
     margins {
         top: 54
         bottom: 10
+        left: 10
+        right: 10
     }
 
     color: "transparent"

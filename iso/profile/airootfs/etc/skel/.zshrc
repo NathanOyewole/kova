@@ -16,6 +16,7 @@ alias ll='ls -lh --color=auto'
 alias la='ls -lah --color=auto'
 alias ..='cd ..'
 alias ...='cd ../..'
+alias qmllint='/usr/lib/qt6/bin/qmllint'
 alias kova-up='kova update'
 alias kova-apps='kova report'
 

@@ -21,7 +21,9 @@ QtObject {
     property string netUp: "--"
     property string uptime: "--"
 
-    // Optional Git state for a repository at $HOME (requires git)
+    // Network state (populated by Quickshell.Networking; safe fallbacks for headless)
+    readonly property bool wiredConnected: Networking.wiredConnected
+    readonly property bool wifiHardware: Networking.wifiHardwareEnabled
     property string gitState: "waiting"
     property string gitRepo: ""
     property string gitBranch: ""
