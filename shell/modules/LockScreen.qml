@@ -254,6 +254,14 @@ WlSessionLock {
                         font.bold: true
                         font.letterSpacing: 0.5
                     }
+
+                    Text {
+                        text: KovaState.telemetryReady ? "ONLINE" : "TELEMETRY WAITING"
+                        color: KovaState.telemetryReady ? Tokens.statusWarn : Tokens.liveTextMuted
+                        font.family: Tokens.fontMono
+                        font.pixelSize: Tokens.textXs
+                        font.letterSpacing: 0.5
+                    }
                 }
 
                 Item {
