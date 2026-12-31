@@ -61,8 +61,16 @@ package_kova-cli() {
         "$pkgdir/usr/local/bin/kova-theme"
     install -Dm755 "$_source_dir/scripts/kova-pack" \
         "$pkgdir/usr/local/bin/kova-pack"
+    install -Dm755 "$_source_dir/scripts/kova-pkg" \
+        "$pkgdir/usr/local/bin/kova-pkg"
+    install -Dm755 "$_source_dir/scripts/kova-welcome-check" \
+        "$pkgdir/usr/local/bin/kova-welcome-check"
+    install -Dm755 "$_source_dir/scripts/kova-hello" \
+        "$pkgdir/usr/local/bin/kova-hello"
     install -Dm755 "$_source_dir/scripts/kova-doctor" \
         "$pkgdir/usr/local/bin/kova-doctor"
+    install -Dm644 "$_source_dir/bundles/starter.json" \
+        "$pkgdir/usr/share/kova/bundles/starter.json"
     install -Dm755 \
         "$_source_dir/kova-config-validator/target/release/kova-config-validator" \
         "$pkgdir/usr/libexec/kova/kova-config-validator"
@@ -82,13 +90,14 @@ package_kova-cli() {
 
 package_kova-desktop() {
     pkgdesc="KOVA Linux desktop layer (Quickshell, compositor configs, branding, session defaults)"
-    depends=('kova-cli' 'termwall' 'matugen' 'bash' 'pam' 'gtk3' 'gtk4' 'dconf' 'qt6ct'
+    depends=('kova-cli' 'termwall' 'matugen' 'fastfetch' 'bash' 'pam' 'gtk3' 'gtk4' 'dconf' 'qt6ct'
              'adwaita-icon-theme' 'papirus-icon-theme' 'gnome-themes-extra'
              'gsettings-desktop-schemas')
     backup=(
         'etc/skel/.config/hypr/hyprland.lua'
         'etc/skel/.config/niri/config.kdl'
         'etc/skel/.config/kitty/kitty.conf'
+        'etc/skel/.config/fastfetch/config.jsonc'
         'etc/skel/.config/gtk-3.0/settings.ini'
         'etc/skel/.config/gtk-4.0/settings.ini'
         'etc/gtk-3.0/settings.ini'
@@ -130,6 +139,9 @@ package_kova-desktop() {
     install -Dm644 \
         "$_source_dir/iso/profile/airootfs/usr/share/applications/kova-install.desktop" \
         "$pkgdir/usr/share/applications/kova-install.desktop"
+    install -Dm644 \
+        "$_source_dir/iso/profile/airootfs/usr/share/applications/kova-welcome.desktop" \
+        "$pkgdir/usr/share/applications/kova-welcome.desktop"
 
     # Package-owned desktop defaults, /etc configuration files, templates,
     # PAM service, Pango/Qt/dconf defaults, and the radio-init unit.

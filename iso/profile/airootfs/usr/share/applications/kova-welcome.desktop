@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=KOVA Welcome
+Comment=Get started with KOVA, install bundles, and run diagnostics
+Exec=kova-hello
+Icon=kova
+Terminal=false
+Categories=System;Settings;

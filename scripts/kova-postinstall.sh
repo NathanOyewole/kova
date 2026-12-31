@@ -44,6 +44,9 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/local/bin/kova-wall"
     copy_item "usr/local/bin/kova-theme"
     copy_item "usr/local/bin/kova-pack"
+    copy_item "usr/local/bin/kova-pkg"
+    copy_item "usr/local/bin/kova-welcome-check"
+    copy_item "usr/local/bin/kova-hello"
     copy_item "usr/local/bin/kova-doctor"
     copy_item "usr/local/bin/start-hyprland"
     copy_item "usr/local/bin/kova-install"
@@ -65,6 +68,7 @@ if [ "$TARGET" != "/" ]; then
     copy_item "usr/share/wayland-sessions/kova-hyprland.desktop"
     copy_item "usr/share/wayland-sessions/kova-niri.desktop"
     copy_item "usr/share/applications/kova-install.desktop"
+    copy_item "usr/share/applications/kova-welcome.desktop"
     copy_item "usr/share/icons/hicolor/scalable/apps/kova.svg"
 fi
 
@@ -173,7 +177,12 @@ for required in \
     usr/local/bin/kova-wall \
     usr/local/bin/kova-theme \
     usr/local/bin/kova-pack \
+    usr/local/bin/kova-pkg \
+    usr/local/bin/kova-welcome-check \
+    usr/local/bin/kova-hello \
     usr/local/bin/kova-doctor \
+    usr/share/kova/bundles/starter.json \
+    usr/share/applications/kova-welcome.desktop \
     usr/local/bin/start-hyprland \
     usr/local/bin/kova-screenshot \
     usr/local/bin/kova-install-helium \
@@ -185,6 +194,7 @@ for required in \
     usr/share/kova/templates/etc/os-release \
     usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua \
     usr/share/kova/templates/etc/skel/.config/niri/config.kdl \
+    usr/share/kova/templates/etc/skel/.config/fastfetch/config.jsonc \
     etc/pacman.d/kova-repo.conf \
     etc/gtk-3.0/settings.ini \
     etc/gtk-4.0/settings.ini \
@@ -208,7 +218,8 @@ for required in \
     usr/share/plymouth/themes/kova/progress.png \
     etc/plymouth/plymouthd.conf \
     etc/xdg/mimeapps.list \
-    etc/skel/.zshrc; do
+    etc/skel/.zshrc \
+    etc/skel/.config/fastfetch/config.jsonc; do
     [ -e "$TARGET/$required" ] || {
         echo "kova-postinstall: missing $required after copy" >&2
         exit 1

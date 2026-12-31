@@ -41,6 +41,7 @@ copy_template "skel/.zshrc" "$ETC_SRC/skel/.zshrc"
 copy_template "skel/.config/hypr/hyprland.lua" "$REPO_ROOT/compositor/hyprland.lua"
 copy_template "skel/.config/niri/config.kdl" "$REPO_ROOT/compositor/niri.kdl"
 copy_template "skel/.config/kitty/kitty.conf" "$REPO_ROOT/compositor/kitty.conf"
+copy_template "skel/.config/fastfetch/config.jsonc" "$ETC_SRC/skel/.config/fastfetch/config.jsonc"
 copy_template "skel/.config/gtk-3.0/settings.ini" "$ETC_SRC/skel/.config/gtk-3.0/settings.ini"
 copy_template "skel/.config/gtk-4.0/settings.ini" "$ETC_SRC/skel/.config/gtk-4.0/settings.ini"
 copy_template "gtk-3.0/settings.ini" "$ETC_SRC/gtk-3.0/settings.ini"
@@ -69,6 +70,7 @@ if [ "$MODE" = "--with-etc" ]; then
         skel/.config/hypr/hyprland.lua \
         skel/.config/niri/config.kdl \
         skel/.config/kitty/kitty.conf \
+        skel/.config/fastfetch/config.jsonc \
         skel/.config/gtk-3.0/settings.ini \
         skel/.config/gtk-4.0/settings.ini \
         gtk-3.0/settings.ini \

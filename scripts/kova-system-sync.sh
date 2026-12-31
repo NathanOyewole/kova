@@ -125,6 +125,7 @@ for managed in \
     "skel/.config/hypr/hyprland.lua" \
     "skel/.config/niri/config.kdl" \
     "skel/.config/kitty/kitty.conf" \
+    "skel/.config/fastfetch/config.jsonc" \
     "skel/.config/gtk-3.0/settings.ini" \
     "skel/.config/gtk-4.0/settings.ini" \
     "gtk-3.0/settings.ini" \

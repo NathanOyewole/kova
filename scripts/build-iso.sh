@@ -125,7 +125,11 @@ install -Dm755 "$REPO_DIR/scripts/kova-apply" "$AIROOT/usr/local/bin/kova-apply"
 install -Dm755 "$REPO_DIR/scripts/kova-wall" "$AIROOT/usr/local/bin/kova-wall"
 install -Dm755 "$REPO_DIR/scripts/kova-theme" "$AIROOT/usr/local/bin/kova-theme"
 install -Dm755 "$REPO_DIR/scripts/kova-pack" "$AIROOT/usr/local/bin/kova-pack"
+install -Dm755 "$REPO_DIR/scripts/kova-pkg" "$AIROOT/usr/local/bin/kova-pkg"
+install -Dm755 "$REPO_DIR/scripts/kova-welcome-check" "$AIROOT/usr/local/bin/kova-welcome-check"
+install -Dm755 "$REPO_DIR/scripts/kova-hello" "$AIROOT/usr/local/bin/kova-hello"
 install -Dm755 "$REPO_DIR/scripts/kova-doctor" "$AIROOT/usr/local/bin/kova-doctor"
+install -Dm644 "$REPO_DIR/bundles/starter.json" "$AIROOT/usr/share/kova/bundles/starter.json"
 install -Dm755 "$REPO_DIR/scripts/start-hyprland" "$AIROOT/usr/local/bin/start-hyprland"
 install -Dm755 "$REPO_DIR/scripts/kova-postinstall.sh" "$AIROOT/usr/local/bin/kova-postinstall"
 install -Dm755 "$REPO_DIR/scripts/kova-install.sh" "$AIROOT/usr/local/bin/kova-install"
@@ -135,6 +139,8 @@ install -Dm755 "$REPO_DIR/scripts/kova-system-sync.sh" "$AIROOT/usr/libexec/kova
 install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$AIROOT/etc/xdg/mimeapps.list"
 install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/xdg/mimeapps.list" "$AIROOT/usr/share/kova/etc/mimeapps.list"
 install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.zshrc" "$AIROOT/etc/skel/.zshrc"
+install -Dm644 "$REPO_DIR/iso/profile/airootfs/etc/skel/.config/fastfetch/config.jsonc" \
+    "$AIROOT/etc/skel/.config/fastfetch/config.jsonc"
 
 # Install the pinned Helium browser into the live image so it is the default
 # browser out of the box. Set KOVA_SKIP_HELIUM=1 for offline local builds.
