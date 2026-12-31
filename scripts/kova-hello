@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+# kova-hello — Open the KOVA welcome hub, or fall back to a small TUI when
+# Quickshell IPC is unavailable (for example from a plain TTY).
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+    cat <<'EOF' >&2
+Usage: kova-hello [--tui]
+
+Opens the Welcome section in the running KOVA Quickshell settings drawer via
+IPC (`qs -p /usr/share/kova/shell ipc call kova openWelcome`).
+
+With --tui, or when Quickshell is not reachable, a minimal plain-text menu is
+shown for bundles, quick theme/wallpaper actions, diagnostics, and welcome
+dismissal.
+EOF
+}
+
+FORCE_TUI=false
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --tui) FORCE_TUI=true; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *)
+            printf 'error: unknown argument: %s\n' "$1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+if [ "$(id -u)" -eq 0 ]; then
+    printf 'kova-hello: refusing to run as root; run this as your desktop user.\n' >&2
+    exit 1
+fi
+
+if [ "$FORCE_TUI" != "true" ] && command -v qs >/dev/null 2>&1; then
+    if qs -p /usr/share/kova/shell ipc call kova openWelcome >/dev/null 2>&1; then
+        exit 0
+    fi
+fi
+
+current_version() {
+    local file value=""
+    if [ -r /usr/share/kova/version ]; then
+        file=/usr/share/kova/version
+    elif [ -r "$SCRIPT_DIR/../VERSION" ]; then
+        file="$SCRIPT_DIR/../VERSION"
+    fi
+    if [ -n "$file" ]; then
+        value="$(tr -d '[:space:]' < "$file")"
+    fi
+    [ -n "$value" ] || value="dev"
+    printf '%s\n' "$value"
+}
+
+print_cheatsheet() {
+    cat <<EOF
+KOVA // WELCOME (v$(current_version))
+
+Starter bundles:
+  kova-pkg list
+  kova-pkg preview <bundle-id>
+  kova-pkg install --dry-run <bundle-id>
+  kova-pkg install <bundle-id>
+
+Quick rice:
+  kova-theme list
+  kova-theme set <preset>
+  kova-wall random
+  kova-apply --set eco_mode true
+  kova-doctor
+
+Keybinds:
+  SUPER+Space Drawer · SUPER+D Launcher · SUPER+Enter Terminal
+  SUPER+, Settings · SUPER+Esc Lock · ALT+W TermWall · ALT+Shift+W Next Wall
+EOF
+}
+
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+    print_cheatsheet
+    printf '\nOpen the graphical welcome hub from a KOVA desktop session with: kova-hello\n'
+    exit 0
+fi
+
+# Opening the fallback hub counts as actually showing welcome.
+if command -v kova-welcome-check >/dev/null 2>&1; then
+    kova-welcome-check --mark-shown >/dev/null 2>&1 || true
+fi
+
+tui_preview() {
+    local id
+    printf 'Bundle id to preview: '
+    if ! read -r id; then
+        printf '\n'
+        return 0
+    fi
+    if [[ ! "$id" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+        printf 'error: invalid bundle id\n'
+        return 0
+    fi
+    if command -v kova-pkg >/dev/null 2>&1; then
+        kova-pkg preview "$id" || true
+    else
+        printf 'error: kova-pkg not found\n'
+    fi
+}
+
+tui_install() {
+    local raw
+    printf 'Bundle ids to install (space-separated): '
+    if ! read -r raw; then
+        printf '\n'
+        return 0
+    fi
+    local -a raw_ids=() ids=()
+    IFS=$' \t' read -r -a raw_ids <<< "$raw"
+    local id
+    for id in "${raw_ids[@]}"; do
+        if [[ ! "$id" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+            printf 'error: invalid bundle id: %s\n' "$id"
+            return 0
+        fi
+        ids+=("$id")
+    done
+    if [ "${#ids[@]}" -eq 0 ]; then
+        printf 'No bundle ids entered.\n'
+        return 0
+    fi
+    if command -v kova-pkg >/dev/null 2>&1; then
+        kova-pkg install "${ids[@]}" || true
+    else
+        printf 'error: kova-pkg not found\n'
+    fi
+}
+
+tui_theme() {
+    local preset
+    if command -v kova-theme >/dev/null 2>&1; then
+        kova-theme list || true
+    fi
+    printf 'Theme preset id: '
+    if ! read -r preset; then
+        printf '\n'
+        return 0
+    fi
+    if [[ ! "$preset" =~ ^[a-z0-9-]+$ ]]; then
+        printf 'error: invalid theme preset\n'
+        return 0
+    fi
+    if command -v kova-theme >/dev/null 2>&1; then
+        kova-theme set "$preset" || true
+    else
+        printf 'error: kova-theme not found\n'
+    fi
+}
+
+tui_doctor() {
+    if command -v kova-doctor >/dev/null 2>&1; then
+        kova-doctor || true
+    elif command -v kova >/dev/null 2>&1; then
+        kova doctor || true
+    else
+        printf 'error: kova-doctor not found\n'
+    fi
+}
+
+while true; do
+    printf '\n\033[1mKOVA // WELCOME HUB\033[0m  (v%s)\n' "$(current_version)"
+    printf '  1) List starter bundles\n'
+    printf '  2) Preview a bundle\n'
+    printf '  3) Install bundles\n'
+    printf '  4) Pick a theme preset\n'
+    printf '  5) Next wallpaper\n'
+    printf '  6) Run doctor\n'
+    printf '  7) Mark setup complete\n'
+    printf "  8) Don't show again\n"
+    printf '  0) Exit\n'
+    printf 'Select: '
+    if ! read -r choice; then
+        printf '\n'
+        break
+    fi
+    case "$choice" in
+        1)
+            if command -v kova-pkg >/dev/null 2>&1; then
+                kova-pkg list || true
+            else
+                printf 'error: kova-pkg not found\n'
+            fi
+            ;;
+        2) tui_preview ;;
+        3) tui_install ;;
+        4) tui_theme ;;
+        5)
+            if command -v kova-wall >/dev/null 2>&1; then
+                kova-wall random || true
+            else
+                printf 'error: kova-wall not found\n'
+            fi
+            ;;
+        6) tui_doctor ;;
+        7)
+            if command -v kova-welcome-check >/dev/null 2>&1; then
+                kova-welcome-check --complete || true
+                printf 'Setup marked complete. Welcome nudges suppressed.\n'
+            else
+                printf 'error: kova-welcome-check not found\n'
+            fi
+            ;;
+        8)
+            if command -v kova-welcome-check >/dev/null 2>&1; then
+                kova-welcome-check --dismiss || true
+                printf 'Welcome nudges disabled permanently.\n'
+            else
+                printf 'error: kova-welcome-check not found\n'
+            fi
+            ;;
+        0|q|Q)
+            break
+            ;;
+        "")
+            ;;
+        *)
+            printf 'Unknown option: %s\n' "$choice"
+            ;;
+    esac
+done

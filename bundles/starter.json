@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "bundles": [
+    {
+      "id": "dev-systems",
+      "name": "Dev & Systems",
+      "summary": "Rust, Go, Git tools, and terminal helpers",
+      "pacman": [
+        "rust",
+        "go",
+        "git",
+        "ripgrep"
+      ],
+      "flatpak": [],
+      "aur_optional": []
+    },
+    {
+      "id": "media-rice",
+      "name": "Media & Rice",
+      "summary": "Playback, capture, and optional Spotify (AUR)",
+      "pacman": [
+        "mpv",
+        "yt-dlp",
+        "ffmpegthumbnailer"
+      ],
+      "flatpak": [],
+      "aur_optional": [
+        "spotify"
+      ]
+    },
+    {
+      "id": "vm-guest",
+      "name": "VM & Diagnostics",
+      "summary": "Guest utilities and system health checks",
+      "pacman": [
+        "qemu-guest-agent"
+      ],
+      "flatpak": [],
+      "aur_optional": []
+    }
+  ]
+}

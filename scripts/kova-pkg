@@ -1,0 +1,432 @@
+#!/usr/bin/env bash
+# kova-pkg — Curated bundle planner/installer for KOVA.
+# Validates bundle manifests, previews exact package lists, and keeps the
+# privilege boundary explicit: pacman via pkexec, Flatpak --user, AUR opt-in.
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+USER_BUNDLE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kova/bundles"
+
+resolve_system_bundle_dir() {
+    if [ -n "${KOVA_BUNDLE_DIR:-}" ]; then
+        printf '%s\n' "$KOVA_BUNDLE_DIR"
+    elif [ -d /usr/share/kova/bundles ]; then
+        printf '%s\n' /usr/share/kova/bundles
+    elif [ -d "$SCRIPT_DIR/../bundles" ]; then
+        printf '%s\n' "$(cd "$SCRIPT_DIR/.." && pwd)/bundles"
+    else
+        printf '%s\n' /usr/share/kova/bundles
+    fi
+}
+
+SYSTEM_BUNDLE_DIR="$(resolve_system_bundle_dir)"
+
+BUNDLE_IDS=()
+BUNDLE_RECORDS=()
+
+usage() {
+    cat <<'EOF' >&2
+Usage: kova-pkg <command> [args...]
+
+Commands:
+  list [--json]              List bundles from system + user manifests
+  preview <bundle-id>        Show exact pacman/flatpak/AUR package lists
+  install [--dry-run] [--with-aur] <bundle-id...>
+                             Install selected bundles (safe plan with --dry-run)
+  doctor [args...]           Delegate to kova-doctor when available
+
+Manifests:
+  System: /usr/share/kova/bundles/*.json
+  User:   ~/.config/kova/bundles/*.json (same bundle id replaces system entry)
+
+Behavior:
+  - Pacman packages use: pkexec /usr/bin/pacman -S --needed --noconfirm --
+  - Flatpak packages use --user and are skipped cleanly when unavailable.
+  - AUR packages are skipped unless --with-aur is passed from a terminal.
+  - --dry-run never escalates privileges, runs package managers, or uses the network.
+EOF
+}
+
+require_jq() {
+    if ! command -v jq >/dev/null 2>&1; then
+        printf 'error: jq is required to read KOVA bundle manifests\n' >&2
+        return 1
+    fi
+}
+
+have_cmd() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+flatpak_available() {
+    if have_cmd flatpak; then
+        printf 'true\n'
+    else
+        printf 'false\n'
+    fi
+}
+
+aur_helper() {
+    if have_cmd paru; then
+        printf 'paru\n'
+    elif have_cmd yay; then
+        printf 'yay\n'
+    else
+        printf '\n'
+    fi
+}
+
+load_bundles() {
+    require_jq
+    BUNDLE_IDS=()
+    BUNDLE_RECORDS=()
+    local file idx count bundle id i found
+    local -a manifests=()
+    if [ -d "$SYSTEM_BUNDLE_DIR" ]; then
+        while IFS= read -r file; do
+            [ -n "$file" ] && manifests+=("$file")
+        done < <(find "$SYSTEM_BUNDLE_DIR" -maxdepth 1 -type f -name '*.json' -print 2>/dev/null | LC_ALL=C sort)
+    fi
+    if [ -d "$USER_BUNDLE_DIR" ]; then
+        while IFS= read -r file; do
+            [ -n "$file" ] && manifests+=("$file")
+        done < <(find "$USER_BUNDLE_DIR" -maxdepth 1 -type f -name '*.json' -print 2>/dev/null | LC_ALL=C sort)
+    fi
+
+    for file in "${manifests[@]}"; do
+        if ! jq -e '.version == 1 and (.bundles | type == "array")' "$file" >/dev/null 2>&1; then
+            printf 'warning: skipping invalid bundle manifest: %s\n' "$file" >&2
+            continue
+        fi
+        count="$(jq -r '.bundles | length' "$file" 2>/dev/null || echo 0)"
+        for ((idx = 0; idx < count; idx++)); do
+            bundle="$(jq -c ".bundles[$idx] | .flatpak = (.flatpak // []) | .aur_optional = (.aur_optional // []) | .pacman = (.pacman // [])" "$file" 2>/dev/null || true)"
+            [ -n "$bundle" ] || continue
+            if ! printf '%s' "$bundle" | jq -e '
+                def pkgname: type == "string" and test("^[A-Za-z0-9@_+][A-Za-z0-9@._+-]*$");
+                def flatpakid: type == "string" and test("^[A-Za-z0-9][A-Za-z0-9._-]*$");
+                type == "object" and
+                (.id | type == "string" and test("^[a-z0-9][a-z0-9._-]*$")) and
+                (.name | type == "string" and length > 0) and
+                ((has("summary") | not) or (.summary | type == "string")) and
+                (.pacman | type == "array" and all(pkgname)) and
+                (.flatpak | type == "array" and all(flatpakid)) and
+                (.aur_optional | type == "array" and all(pkgname))
+            ' >/dev/null 2>&1; then
+                printf 'warning: skipping invalid bundle in %s\n' "$file" >&2
+                continue
+            fi
+            id="$(printf '%s' "$bundle" | jq -r '.id')"
+            found=-1
+            for ((i = 0; i < ${#BUNDLE_IDS[@]}; i++)); do
+                if [ "${BUNDLE_IDS[$i]}" = "$id" ]; then
+                    found="$i"
+                    break
+                fi
+            done
+            if [ "$found" -ge 0 ]; then
+                BUNDLE_RECORDS[$found]="$bundle"
+            else
+                BUNDLE_IDS+=("$id")
+                BUNDLE_RECORDS+=("$bundle")
+            fi
+        done
+    done
+}
+
+find_bundle() {
+    local id="$1" i
+    for ((i = 0; i < ${#BUNDLE_IDS[@]}; i++)); do
+        if [ "${BUNDLE_IDS[$i]}" = "$id" ]; then
+            printf '%s' "${BUNDLE_RECORDS[$i]}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+cmd_list() {
+    local json=false arg
+    for arg in "$@"; do
+        case "$arg" in
+            --json) json=true ;;
+            -h|--help) usage; return 0 ;;
+            *)
+                printf 'error: unknown list argument: %s\n' "$arg" >&2
+                return 2
+                ;;
+        esac
+    done
+    load_bundles
+
+    if [ "$json" = "true" ]; then
+        local bundles_json='[]' fp_json='false' helper
+        if [ "${#BUNDLE_RECORDS[@]}" -gt 0 ]; then
+            bundles_json="$(printf '%s\n' "${BUNDLE_RECORDS[@]}" | jq -sc '.')"
+        fi
+        [ "$(flatpak_available)" = "true" ] && fp_json='true'
+        helper="$(aur_helper)"
+        jq -cn --argjson bundles "$bundles_json" --argjson flatpak "$fp_json" \
+            --arg aur "$helper" \
+            '{bundles: $bundles, backends: {flatpak: $flatpak, aur_helper: $aur}}'
+        return 0
+    fi
+
+    if [ "${#BUNDLE_RECORDS[@]}" -eq 0 ]; then
+        printf 'No bundles available.\n'
+        return 0
+    fi
+    printf '%-16s %-18s %-7s %-7s %-4s %s\n' "BUNDLE" "NAME" "PACMAN" "FLATPAK" "AUR" "SUMMARY"
+    local record id name summary pc fc ac
+    for record in "${BUNDLE_RECORDS[@]}"; do
+        IFS=$'\t' read -r id name summary pc fc ac < <(
+            printf '%s' "$record" | jq -r '[.id, .name, (.summary // ""), (.pacman | length), (.flatpak | length), (.aur_optional | length)] | @tsv'
+        )
+        printf '%-16s %-18s %-7s %-7s %-4s %s\n' "$id" "$name" "$pc" "$fc" "$ac" "$summary"
+    done
+}
+
+cmd_preview() {
+    if [ "$#" -ne 1 ]; then
+        printf 'error: preview requires exactly one bundle id\n' >&2
+        return 2
+    fi
+    local id="$1" record fp helper
+    case "$id" in
+        -h|--help) usage; return 0 ;;
+    esac
+    load_bundles
+    if ! record="$(find_bundle "$id")"; then
+        printf 'error: unknown bundle: %s\n' "$id" >&2
+        return 1
+    fi
+    fp="$(flatpak_available)"
+    helper="$(aur_helper)"
+    printf '%s' "$record" | jq -r \
+        --arg fp "$fp" --arg aur "$helper" '
+        "Bundle: \(.name) (\(.id))",
+        "Summary: \(.summary // "")",
+        "pacman: \(if (.pacman | length) > 0 then (.pacman | join(" ")) else "(none)" end)",
+        "flatpak: \(if (.flatpak | length) > 0 then (.flatpak | join(" ")) else "(none)" end)",
+        "aur_optional: \(if (.aur_optional | length) > 0 then (.aur_optional | join(" ")) else "(none)" end)",
+        "backends: flatpak=\(if $fp == "true" then "available" else "unavailable" end) aur_helper=\(if ($aur | length) > 0 then $aur else "none" end)"
+    '
+}
+
+polkit_agent_running() {
+    pgrep -f 'polkit.*agent' >/dev/null 2>&1 \
+        || pgrep -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1 \
+        || pgrep -f 'hyprpolkitagent' >/dev/null 2>&1
+}
+
+cmd_install() {
+    local dry_run=false with_aur=false
+    local -a ids=()
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --dry-run) dry_run=true; shift ;;
+            --with-aur) with_aur=true; shift ;;
+            -h|--help) usage; return 0 ;;
+            --)
+                shift
+                while [ "$#" -gt 0 ]; do
+                    ids+=("$1")
+                    shift
+                done
+                break
+                ;;
+            -*)
+                printf 'error: unknown install option: %s\n' "$1" >&2
+                return 2
+                ;;
+            *)
+                ids+=("$1")
+                shift
+                ;;
+        esac
+    done
+
+    if [ "${#ids[@]}" -eq 0 ]; then
+        printf 'error: install requires at least one bundle id\n' >&2
+        return 2
+    fi
+
+    load_bundles
+    local id record value
+    local -a pacman_pkgs=() flatpak_ids=() aur_pkgs=()
+    local -A seen_pacman=() seen_flatpak=() seen_aur=()
+
+    for id in "${ids[@]}"; do
+        if ! record="$(find_bundle "$id")"; then
+            printf 'error: unknown bundle: %s\n' "$id" >&2
+            return 1
+        fi
+        while IFS= read -r value; do
+            [ -n "$value" ] || continue
+            if [ -z "${seen_pacman[$value]+x}" ]; then
+                seen_pacman[$value]=1
+                pacman_pkgs+=("$value")
+            fi
+        done < <(printf '%s' "$record" | jq -r '.pacman[]')
+        while IFS= read -r value; do
+            [ -n "$value" ] || continue
+            if [ -z "${seen_flatpak[$value]+x}" ]; then
+                seen_flatpak[$value]=1
+                flatpak_ids+=("$value")
+            fi
+        done < <(printf '%s' "$record" | jq -r '.flatpak[]')
+        while IFS= read -r value; do
+            [ -n "$value" ] || continue
+            if [ -z "${seen_aur[$value]+x}" ]; then
+                seen_aur[$value]=1
+                aur_pkgs+=("$value")
+            fi
+        done < <(printf '%s' "$record" | jq -r '.aur_optional[]')
+    done
+
+    local helper
+    helper="$(aur_helper)"
+
+    if [ "$dry_run" = "true" ]; then
+        printf '[dry-run] bundles: %s\n' "${ids[*]}"
+        if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
+            if [ "$(id -u)" -eq 0 ]; then
+                printf '[dry-run] pacman: /usr/bin/pacman -S --needed --noconfirm -- %s\n' "${pacman_pkgs[*]}"
+            else
+                printf '[dry-run] pacman: pkexec /usr/bin/pacman -S --needed --noconfirm -- %s\n' "${pacman_pkgs[*]}"
+            fi
+        else
+            printf '[dry-run] pacman: (none)\n'
+        fi
+        if [ "${#flatpak_ids[@]}" -gt 0 ]; then
+            if [ "$(flatpak_available)" = "true" ]; then
+                printf '[dry-run] flatpak: flatpak install --user --assumeyes %s\n' "${flatpak_ids[*]}"
+            else
+                printf '[dry-run] flatpak: skipped (flatpak not installed): %s\n' "${flatpak_ids[*]}"
+            fi
+        else
+            printf '[dry-run] flatpak: (none)\n'
+        fi
+        if [ "${#aur_pkgs[@]}" -gt 0 ]; then
+            if [ "$with_aur" != "true" ]; then
+                printf '[dry-run] aur_optional: skipped (requires --with-aur from a terminal): %s\n' "${aur_pkgs[*]}"
+            elif [ "$(id -u)" -eq 0 ]; then
+                printf '[dry-run] aur_optional: skipped (AUR helpers must not run as root): %s\n' "${aur_pkgs[*]}"
+            elif [ -z "$helper" ]; then
+                printf '[dry-run] aur_optional: skipped (paru/yay not found): %s\n' "${aur_pkgs[*]}"
+            else
+                printf '[dry-run] aur_optional: %s -S --needed -- %s\n' "$helper" "${aur_pkgs[*]}"
+            fi
+        else
+            printf '[dry-run] aur_optional: (none)\n'
+        fi
+        return 0
+    fi
+
+    if [ "${#pacman_pkgs[@]}" -eq 0 ] && [ "${#flatpak_ids[@]}" -eq 0 ] \
+        && [ "${#aur_pkgs[@]}" -eq 0 ]; then
+        printf '[kova-pkg] Nothing to install.\n'
+        return 0
+    fi
+
+    if [ "${#pacman_pkgs[@]}" -gt 0 ]; then
+        local pacman_bin="/usr/bin/pacman"
+        if [ ! -x "$pacman_bin" ]; then
+            pacman_bin="$(command -v pacman || true)"
+        fi
+        if [ -z "$pacman_bin" ]; then
+            printf 'error: pacman not found\n' >&2
+            return 1
+        fi
+        printf '[kova-pkg] Installing pacman packages: %s\n' "${pacman_pkgs[*]}"
+        if [ "$(id -u)" -eq 0 ]; then
+            if ! "$pacman_bin" -S --needed --noconfirm -- "${pacman_pkgs[@]}"; then
+                printf 'error: pacman install failed (check network or run: sudo kova update)\n' >&2
+                return 1
+            fi
+        else
+            if ! have_cmd pkexec; then
+                printf 'error: pkexec not found; install packages with: sudo pacman -S --needed -- %s\n' "${pacman_pkgs[*]}" >&2
+                return 1
+            fi
+            if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && ! polkit_agent_running; then
+                printf 'error: no polkit authentication agent detected; start hyprpolkitagent or run: sudo pacman -S --needed -- %s\n' "${pacman_pkgs[*]}" >&2
+                return 1
+            fi
+            if ! pkexec "$pacman_bin" -S --needed --noconfirm -- "${pacman_pkgs[@]}"; then
+                printf 'error: pacman install failed (check network or run: sudo kova update)\n' >&2
+                return 1
+            fi
+        fi
+    fi
+
+    if [ "${#flatpak_ids[@]}" -gt 0 ]; then
+        if ! have_cmd flatpak; then
+            printf '[kova-pkg] Skipping flatpak packages (flatpak not installed): %s\n' "${flatpak_ids[*]}"
+        elif [ -z "$(flatpak remotes --columns=name 2>/dev/null || true)" ]; then
+            printf '[kova-pkg] Skipping flatpak packages (no remotes configured): %s\n' "${flatpak_ids[*]}"
+        else
+            printf '[kova-pkg] Installing flatpak packages (user): %s\n' "${flatpak_ids[*]}"
+            if ! flatpak install --user --assumeyes "${flatpak_ids[@]}"; then
+                printf 'error: flatpak install failed\n' >&2
+                return 1
+            fi
+        fi
+    fi
+
+    if [ "${#aur_pkgs[@]}" -gt 0 ]; then
+        if [ "$with_aur" != "true" ]; then
+            printf '[kova-pkg] Skipping optional AUR packages (rerun with --with-aur from a terminal): %s\n' "${aur_pkgs[*]}"
+        elif [ "$(id -u)" -eq 0 ]; then
+            printf 'error: AUR helpers must not run as root; rerun as a regular user\n' >&2
+            return 1
+        elif [ -z "$helper" ]; then
+            printf '[kova-pkg] Skipping optional AUR packages (paru/yay not found): %s\n' "${aur_pkgs[*]}"
+        else
+            printf '[kova-pkg] Installing optional AUR packages (%s): %s\n' "$helper" "${aur_pkgs[*]}"
+            if ! "$helper" -S --needed -- "${aur_pkgs[@]}"; then
+                printf 'error: AUR helper install failed\n' >&2
+                return 1
+            fi
+        fi
+    fi
+}
+
+cmd_doctor() {
+    if have_cmd kova-doctor; then
+        exec kova-doctor "$@"
+    fi
+    if have_cmd kova; then
+        exec kova doctor "$@"
+    fi
+    printf 'error: kova-doctor not found\n' >&2
+    return 1
+}
+
+case "${1:-}" in
+    ""|-h|--help)
+        usage
+        exit 0
+        ;;
+    list)
+        shift
+        cmd_list "$@"
+        ;;
+    preview)
+        shift
+        cmd_preview "$@"
+        ;;
+    install)
+        shift
+        cmd_install "$@"
+        ;;
+    doctor)
+        shift
+        cmd_doctor "$@"
+        ;;
+    *)
+        printf 'error: unknown command: %s\n' "$1" >&2
+        usage
+        exit 2
+        ;;
+esac

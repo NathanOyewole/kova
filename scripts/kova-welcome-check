@@ -1,0 +1,274 @@
+#!/usr/bin/env bash
+# kova-welcome-check — Quiet gate for the KOVA welcome hub.
+# Runtime state lives in ~/.local/state/kova/welcome.state.json so opening or
+# dismissing welcome never touches ~/.config/kova/state.json or kova-apply.
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/kova"
+STATE_FILE="$STATE_DIR/welcome.state.json"
+
+usage() {
+    cat <<'EOF' >&2
+Usage: kova-welcome-check [options]
+
+Print SHOW or HIDE based on first-run, version, and cooldown rules.
+
+Options:
+  --json          Print single-line JSON: {"show":bool,"reason":str,"version":str}
+  --force         Bypass cooldown/version/first-run gating (still respects disabled/dismissed/completed)
+  --mark-shown    Record that the welcome hub was actually opened
+  --dismiss       Suppress welcome nudges permanently (dismissed_permanently=true)
+  --complete      Mark welcome/setup as completed (suppresses nudges)
+  --now <epoch>   Override current Unix time (or set KOVA_NOW)
+  -h, --help      Show this help
+
+State file: ~/.local/state/kova/welcome.state.json (created on first mutation)
+EOF
+}
+
+require_jq() {
+    if ! command -v jq >/dev/null 2>&1; then
+        printf 'error: jq is required for kova-welcome-check\n' >&2
+        exit 1
+    fi
+}
+
+resolve_version_file() {
+    if [ -n "${KOVA_VERSION_FILE:-}" ]; then
+        printf '%s\n' "$KOVA_VERSION_FILE"
+    elif [ -r /usr/share/kova/version ]; then
+        printf '%s\n' /usr/share/kova/version
+    elif [ -r "$SCRIPT_DIR/../VERSION" ]; then
+        printf '%s\n' "$SCRIPT_DIR/../VERSION"
+    else
+        printf '\n'
+    fi
+}
+
+current_version() {
+    local file value=""
+    file="$(resolve_version_file)"
+    if [ -n "$file" ] && [ -r "$file" ]; then
+        value="$(tr -d '[:space:]' < "$file")"
+    fi
+    [ -n "$value" ] || value="0.0.0"
+    printf '%s\n' "$value"
+}
+
+atomic_write() {
+    local file="$1" content="$2" tmp
+    mkdir -p "$(dirname "$file")"
+    tmp="$(mktemp "${file}.tmp.XXXXXX")"
+    printf '%s\n' "$content" > "$tmp"
+    mv -f "$tmp" "$file"
+}
+
+normalize_state() {
+    local file="$1" version="$2"
+    jq -c --arg ver "$version" '
+        {
+          enabled: (if (.enabled | type) == "boolean" then .enabled else true end),
+          mode: (if (.mode | type) == "string" and (.mode | length) > 0 then .mode else "milestone" end),
+          version: (if (.version | type) == "string" and (.version | length) > 0 then .version else $ver end),
+          last_seen_version: (if (.last_seen_version | type) == "string" then .last_seen_version else "" end),
+          last_shown_at: (if (.last_shown_at | type) == "number" and .last_shown_at >= 0 then (.last_shown_at | floor) else 0 end),
+          cooldown_days: (if (.cooldown_days | type) == "number" and .cooldown_days >= 0 then (.cooldown_days | floor) else 21 end),
+          dismissed_permanently: (if (.dismissed_permanently | type) == "boolean" then .dismissed_permanently else false end),
+          completed: (if (.completed | type) == "boolean" then .completed else false end),
+          shown_count: (if (.shown_count | type) == "number" and .shown_count >= 0 then (.shown_count | floor) else 0 end)
+        }
+    ' "$file"
+}
+
+default_state() {
+    local version="$1"
+    jq -cn --arg ver "$version" '{
+      enabled: true,
+      mode: "milestone",
+      version: $ver,
+      last_seen_version: "",
+      last_shown_at: 0,
+      cooldown_days: 21,
+      dismissed_permanently: false,
+      completed: false,
+      shown_count: 0
+    }'
+}
+
+load_state() {
+    local version="$1"
+    if [ ! -f "$STATE_FILE" ]; then
+        STATE_JSON="$(default_state "$version")"
+        return 0
+    fi
+    if ! command -v jq >/dev/null 2>&1 \
+        || ! jq -e 'type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
+        printf 'warning: invalid welcome state; backing up and using defaults\n' >&2
+        local backup="$STATE_FILE.bak.$(date +%s)"
+        mv -f "$STATE_FILE" "$backup" 2>/dev/null || true
+        STATE_JSON="$(default_state "$version")"
+        return 0
+    fi
+    STATE_JSON="$(normalize_state "$STATE_FILE" "$version")"
+}
+
+major_minor() {
+    local value="${1#v}"
+    if [[ "$value" =~ ^([0-9]+)\.([0-9]+) ]]; then
+        printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+        return 0
+    fi
+    return 1
+}
+
+is_newer_major_minor() {
+    local current="$1" previous="$2"
+    [ -n "$previous" ] || return 0
+    local cmaj cmin pmaj pmin
+    read -r cmaj cmin < <(major_minor "$current") || return 1
+    if ! read -r pmaj pmin < <(major_minor "$previous"); then
+        return 0
+    fi
+    if [ "$cmaj" -gt "$pmaj" ]; then
+        return 0
+    fi
+    if [ "$cmaj" -eq "$pmaj" ] && [ "$cmin" -gt "$pmin" ]; then
+        return 0
+    fi
+    return 1
+}
+
+require_jq
+
+ACTION="check"
+JSON_OUTPUT=false
+FORCE=false
+NOW_ARG=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --json) JSON_OUTPUT=true; shift ;;
+        --force) FORCE=true; shift ;;
+        --mark-shown)
+            [ "$ACTION" = "check" ] || { printf 'error: conflicting action flags\n' >&2; exit 2; }
+            ACTION="mark-shown"
+            shift
+            ;;
+        --dismiss)
+            [ "$ACTION" = "check" ] || { printf 'error: conflicting action flags\n' >&2; exit 2; }
+            ACTION="dismiss"
+            shift
+            ;;
+        --complete)
+            [ "$ACTION" = "check" ] || { printf 'error: conflicting action flags\n' >&2; exit 2; }
+            ACTION="complete"
+            shift
+            ;;
+        --now)
+            [ "$#" -ge 2 ] || { printf 'error: --now requires an epoch timestamp\n' >&2; exit 2; }
+            NOW_ARG="$2"
+            shift 2
+            ;;
+        --now=*)
+            NOW_ARG="${1#--now=}"
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            printf 'error: unknown argument: %s\n' "$1" >&2
+            usage
+            exit 2
+            ;;
+    esac
+done
+
+if [ -n "$NOW_ARG" ]; then
+    if [[ ! "$NOW_ARG" =~ ^[0-9]+$ ]]; then
+        printf 'error: --now expects a non-negative integer epoch\n' >&2
+        exit 2
+    fi
+    NOW="$NOW_ARG"
+elif [ -n "${KOVA_NOW:-}" ]; then
+    if [[ ! "$KOVA_NOW" =~ ^[0-9]+$ ]]; then
+        printf 'warning: ignoring invalid KOVA_NOW value\n' >&2
+        NOW="$(date +%s)"
+    else
+        NOW="$KOVA_NOW"
+    fi
+else
+    NOW="$(date +%s)"
+fi
+
+CURRENT_VERSION="$(current_version)"
+STATE_JSON=""
+load_state "$CURRENT_VERSION"
+
+case "$ACTION" in
+    mark-shown)
+        new_state="$(printf '%s' "$STATE_JSON" | jq -c \
+            --arg ver "$CURRENT_VERSION" --argjson now "$NOW" '
+            .version = $ver
+            | .last_seen_version = $ver
+            | .last_shown_at = $now
+            | .shown_count = (.shown_count + 1)
+        ')"
+        atomic_write "$STATE_FILE" "$new_state"
+        exit 0
+        ;;
+    dismiss)
+        new_state="$(printf '%s' "$STATE_JSON" | jq -c '.dismissed_permanently = true')"
+        atomic_write "$STATE_FILE" "$new_state"
+        exit 0
+        ;;
+    complete)
+        new_state="$(printf '%s' "$STATE_JSON" | jq -c '.completed = true')"
+        atomic_write "$STATE_FILE" "$new_state"
+        exit 0
+        ;;
+esac
+
+enabled="$(printf '%s' "$STATE_JSON" | jq -r '.enabled')"
+dismissed="$(printf '%s' "$STATE_JSON" | jq -r '.dismissed_permanently')"
+completed="$(printf '%s' "$STATE_JSON" | jq -r '.completed')"
+shown_count="$(printf '%s' "$STATE_JSON" | jq -r '.shown_count')"
+last_shown_at="$(printf '%s' "$STATE_JSON" | jq -r '.last_shown_at')"
+cooldown_days="$(printf '%s' "$STATE_JSON" | jq -r '.cooldown_days')"
+last_seen_version="$(printf '%s' "$STATE_JSON" | jq -r '.last_seen_version')"
+
+SHOW=false
+REASON="cooldown-active"
+
+if [ "$enabled" != "true" ]; then
+    REASON="disabled"
+elif [ "$dismissed" = "true" ]; then
+    REASON="dismissed"
+elif [ "$completed" = "true" ]; then
+    REASON="completed"
+elif [ "$FORCE" = "true" ]; then
+    SHOW=true
+    REASON="forced"
+elif [ "$shown_count" -eq 0 ]; then
+    SHOW=true
+    REASON="first-run"
+elif is_newer_major_minor "$CURRENT_VERSION" "$last_seen_version"; then
+    SHOW=true
+    REASON="version"
+elif [ $((NOW - last_shown_at)) -ge $((cooldown_days * 86400)) ]; then
+    SHOW=true
+    REASON="cooldown"
+fi
+
+if [ "$JSON_OUTPUT" = "true" ]; then
+    show_json=false
+    [ "$SHOW" = "true" ] && show_json=true
+    jq -cn --argjson show "$show_json" --arg reason "$REASON" --arg version "$CURRENT_VERSION" \
+        '{show: $show, reason: $reason, version: $version}'
+elif [ "$SHOW" = "true" ]; then
+    printf 'SHOW\n'
+else
+    printf 'HIDE\n'
+fi
