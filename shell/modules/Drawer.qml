@@ -20,11 +20,6 @@ PanelWindow {
         bottom: 10
     }
 
-    // Max 90% of screen height, min 300px, centered card
-    width: Math.min(420, parent.width * 0.85)
-    maximumHeight: parent.height * 0.9
-    minimumHeight: 300
-
     color: "transparent"
     visible: KovaState.drawerOpen
     BackgroundEffect.blurRegion: drawerBlur
@@ -49,7 +44,7 @@ PanelWindow {
         contentWidth: width
         contentHeight: widgetStack.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
-        clip: false
+        clip: true
         opacity: KovaState.drawerOpen ? 1 : 0
 
         Behavior on opacity {
