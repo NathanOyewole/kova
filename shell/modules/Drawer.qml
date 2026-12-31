@@ -9,13 +9,12 @@ import "../components"
 PanelWindow {
     id: drawer
 
-    // Centered floating card — max height with internal scroll, click-outside backdrop to close
-    // PanelWindow anchoring: use screen-edge booleans and margins, never horizontalCenter/parent.width math
+    // Full-screen overlay anchor; center the card inside Flickable
     anchors {
         top: true
         bottom: true
-        left: parent.left
-        right: parent.right
+        left: true
+        right: true
     }
     margins {
         top: 54
@@ -33,12 +32,17 @@ PanelWindow {
 
     Region {
         id: drawerBlur
-        regions: [headerCard.blurRegion, clockCard.blurRegion, workspaceCard.blurRegion, quickCard.blurRegion, connectivityCard.blurRegion, telemetryCard.blurRegion, gitCard.blurRegion, mediaCard.blurRegion]
+        regions: [
+            headerCard.blurRegion, clockCard.blurRegion, workspaceCard.blurRegion,
+            quickCard.blurRegion, connectivityCard.blurRegion, telemetryCard.blurRegion,
+            gitCard.blurRegion, mediaCard.blurRegion
+        ]
     }
 
     // Backdrop click to close
     MouseArea {
         anchors.fill: parent
+        z: -1
         onClicked: KovaState.drawerOpen = false
     }
 
@@ -60,7 +64,8 @@ PanelWindow {
 
         ColumnLayout {
             id: widgetStack
-            width: parent.width
+            width: Math.min(parent.width, 460)
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: 10
 
             KovaPanel {
@@ -101,11 +106,8 @@ PanelWindow {
                         }
                     }
 
-                    Item {
-                        Layout.fillWidth: true
-                    }
+                    Item { Layout.fillWidth: true }
 
-                    // Single close button (×) — removed duplicate LOCK button
                     Rectangle {
                         Layout.preferredWidth: 28
                         Layout.preferredHeight: 28
@@ -140,43 +142,25 @@ PanelWindow {
                 }
             }
 
-            ClockCalendar {
-                id: clockCard
-                Layout.fillWidth: true
-            }
-
-            WorkspaceNavigator {
-                id: workspaceCard
-                Layout.fillWidth: true
-            }
-
-            QuickActions {
-                id: quickCard
-                Layout.fillWidth: true
-            }
+            ClockCalendar { id: clockCard; Layout.fillWidth: true }
+            WorkspaceNavigator { id: workspaceCard; Layout.fillWidth: true }
+            QuickActions { id: quickCard; Layout.fillWidth: true }
 
             Connectivity {
                 id: connectivityCard
                 Layout.fillWidth: true
-                visible: !KovaState.wiredConnected || KovaState.wifiHardware // hide when only wired connected
+                visible: !KovaState.wiredConnected || KovaState.wifiHardware
             }
 
-            Telemetry {
-                id: telemetryCard
-                Layout.fillWidth: true
-            }
+            Telemetry { id: telemetryCard; Layout.fillWidth: true }
 
-            // GitWidget: only show when git is available and repo exists
             GitWidget {
                 id: gitCard
                 Layout.fillWidth: true
                 visible: KovaState.telemetryReady && KovaState.gitState === "ready"
             }
 
-            Media {
-                id: mediaCard
-                Layout.fillWidth: true
-            }
+            Media { id: mediaCard; Layout.fillWidth: true }
         }
     }
 }

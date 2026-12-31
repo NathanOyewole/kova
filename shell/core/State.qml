@@ -7,6 +7,7 @@ QtObject {
     property bool locked: false
     property bool launcherOpen: false
     property bool settingsOpen: false
+    property string settingsTab: "appearance"
     property bool powerMenuOpen: false
 
     // System telemetry (populated by kova-telemetry; neutral until first sample)
