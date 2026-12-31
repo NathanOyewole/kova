@@ -1710,8 +1710,10 @@ int checkKovaUpdate() {
   std::cout << WHITE << "AVAILABLE : " << RESET << manifest.version;
   if (!manifest.tag.empty())
     std::cout << MUTED << "  (" << manifest.tag << ")" << RESET;
-  std::cout << "\n";
-  if (rolling) {
+  if (cmp == 0) {
+    std::cout << LIME << BOLD << "STATUS    : " << RESET << WHITE
+              << "up to date" << RESET << "\n";
+  } else if (rolling) {
     std::cout << LIME << BOLD << "STATUS    : " << RESET << LIME
               << "update available" << RESET << MUTED << "  (rolling build)"
               << RESET << "\n";
