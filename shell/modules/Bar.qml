@@ -17,8 +17,12 @@ PanelWindow {
     exclusiveZone: 52
     color: "transparent"
 
+    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.namespace: "kova-bar"
+
     // Three floating island panels — anchored to screen edges with 10px margins
     Row {
+        id: barRow
         anchors {
             fill: parent
             topMargin: 6
@@ -31,15 +35,14 @@ PanelWindow {
         Rectangle {
             id: leftIsland
             height: 34
+            implicitWidth: leftRow.implicitWidth + 20
             radius: 14
             color: Tokens.controlFill
             border.width: Tokens.borderWidth
             border.color: Tokens.cardBorder
 
-            // Dynamic width: let RowLayout compute implicitWidth from content
-            Layout.minimumWidth: brandRow.implicitWidth + launcherButton.implicitWidth + wsPills.implicitWidth + Tokens.spaceMd * 4 + Tokens.spaceSm * 2
-
             RowLayout {
+                id: leftRow
                 anchors {
                     fill: parent
                     leftMargin: 10
@@ -188,40 +191,26 @@ PanelWindow {
         // CENTER ISLAND: Precision Clock
         Rectangle {
             id: centerIsland
-            implicitWidth: clockRow.implicitWidth + Tokens.spaceMd * 2
+            implicitWidth: clockText.implicitWidth + Tokens.spaceMd * 2 + 16
             height: 34
             radius: 14
             color: Tokens.controlFill
             border.width: Tokens.borderWidth
             border.color: Tokens.cardBorder
 
-            RowLayout {
-                anchors {
-                    fill: parent
-                    leftMargin: 8
-                    rightMargin: 8
-                }
-                spacing: Tokens.spaceSm
-
-                // Clock (center)
-                Row {
-                    id: clockRow
-                    anchors.centerIn: parent
-                    spacing: Tokens.spaceSm
-                    Text {
-                        id: clockText
-                        color: Tokens.liveTextPrimary
-                        font.family: Tokens.fontMono
-                        font.pixelSize: Tokens.textSm
-                        font.weight: Font.Medium
-                        text: Qt.formatTime(new Date(), "HH:mm:ss")
-                        Timer {
-                            interval: 1000
-                            running: true
-                            repeat: true
-                            onTriggered: clockText.text = Qt.formatTime(new Date(), "HH:mm:ss")
-                        }
-                    }
+            Text {
+                id: clockText
+                anchors.centerIn: parent
+                color: Tokens.liveTextPrimary
+                font.family: Tokens.fontMono
+                font.pixelSize: Tokens.textSm
+                font.weight: Font.Medium
+                text: Qt.formatTime(new Date(), "HH:mm:ss")
+                Timer {
+                    interval: 1000
+                    running: true
+                    repeat: true
+                    onTriggered: clockText.text = Qt.formatTime(new Date(), "HH:mm:ss")
                 }
             }
         }
