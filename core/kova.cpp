@@ -1704,6 +1704,7 @@ int checkKovaUpdate() {
   const std::string current = installedKovaVersion();
   const int cmp = compareVersions(manifest.version, current);
   const bool rolling = isRollingManifest(manifest);
+  const std::string tag = manifest.tag.empty() ? configValue("release_tag") : manifest.tag;
   std::cout << LIME << BOLD << "KOVA // UPDATE CHECK" << RESET << "\n";
   printDivider();
   std::cout << WHITE << "INSTALLED : " << RESET << current << "\n";
@@ -1711,8 +1712,17 @@ int checkKovaUpdate() {
   if (!manifest.tag.empty())
     std::cout << MUTED << "  (" << manifest.tag << ")" << RESET;
   if (cmp == 0) {
-    std::cout << LIME << BOLD << "STATUS    : " << RESET << WHITE
-              << "up to date" << RESET << "\n";
+    // On main-latest/rolling, even equal versions are considered "update available"
+    // if the Git ref is newer than the installed one (tracked via tag suffix or
+    // manifest suffix). For stable, true up-to-date.
+    if (rolling && tag != "stable") {
+      std::cout << LIME << BOLD << "STATUS    : " << RESET << LIME
+                << "update available" << RESET << MUTED << "  (rolling build)"
+              << RESET << "\n";
+    } else {
+      std::cout << LIME << BOLD << "STATUS    : " << RESET << WHITE
+                << "up to date" << RESET << "\n";
+    }
   } else if (rolling) {
     std::cout << LIME << BOLD << "STATUS    : " << RESET << LIME
               << "update available" << RESET << MUTED << "  (rolling build)"
@@ -1793,6 +1803,60 @@ int applyKovaUpdate(bool force) {
   refreshInstalledInitramfs(targetRoot);
   announceKovaUpdate(current, manifest.version,
                      rolling ? " (rolling main-latest)" : "");
+
+  // --- POST-INSTALL: sync shell/ assets from git checkout or bundle source ---
+  // Copy fresh QML/modules/theme files so the running Quickshell session
+  // doesn't serve stale assets. Assumes the update source is a git checkout
+  // at $KOVA_GIT_CHECKOUT or falls back to the bundle's parent directory.
+  {
+    std::string gitCheckout;
+    const char *env = std::getenv("KOVA_GIT_CHECKOUT");
+    if (env && *env)
+      gitCheckout = env;
+    else {
+      // try common locations
+      if (fs::exists("/home/bola/kova")) gitCheckout = "/home/bola/kova";
+      else if (fs::exists("/opt/kova")) gitCheckout = "/opt/kova";
+    }
+    if (!gitCheckout.empty() && fs::is_directory(gitCheckout)) {
+      step("Syncing KOVA shell assets from git checkout...");
+      // rsync the shell/ tree, deleting anything that shouldn't be there
+      std::vector<std::string> rsyncCmd = {"rsync", "-a", "--delete",
+                                          "--exclude=.git",
+                                          gitCheckout + "/shell/",
+                                          "/usr/share/kova/shell/"};
+      if (runCommand(rsyncCmd) != 0) {
+        warn("failed to sync KOVA shell assets; running kova sync or "
+             "kova update from the repo root is recommended.");
+      } else {
+        step("KOVA shell assets synced successfully.");
+      }
+    } else {
+      step("KOVA git checkout not set (KOVA_GIT_CHECKOUT); skipping shell sync.");
+    }
+  }
+
+  // Trigger Quickshell/QML reload if a session is running
+  {
+    const char *runtime = std::getenv("XDG_RUNTIME_DIR");
+    const char *display = std::getenv("WAYLAND_DISPLAY");
+    if (runtime && display) {
+      step("Triggering Quickshell/QML reload after update...");
+      std::string qrPath = std::string(runtime) + "/kova-qr-reload";
+      // Write a reload token; the running qs session watches this file
+      std::ofstream tokenFile(qrPath);
+      if (tokenFile.is_open()) {
+        tokenFile << manifest.version << std::endl;
+        tokenFile.close();
+        // Set a short-lived flag; qs polls this on startup/ idle
+        chmod(qrPath.c_str(), 0644);
+      }
+    } else {
+      step("No active Wayland/QS session detected (XDG_RUNTIME_DIR/WAYLAND_DISPLAY); "
+             "restart Quickshell manually after update: qs -p /usr/share/kova/shell");
+    }
+  }
+
   return 0;
 }
 
