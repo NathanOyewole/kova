@@ -133,6 +133,76 @@ Override with `kova profile set eco|balanced|performance` (stored in
 `~/.config/kova/profile`), `kova profile set auto` to clear the override, or the
 `KOVA_PROFILE` environment variable for a single session.
 
+### Theme, wallpaper, lock, and session controls
+
+KOVA keeps user-facing desktop state in `~/.config/kova/state.json` (schema
+version 1) with `theme`, `accent_override`, `eco_mode`, `wallpaper`, `packs`,
+and `lock` sections. `kova-apply` validates and updates that file key by key,
+generates the runtime palette/theme snippets under `~/.local/state/kova/`
+(mirrored to `~/.config/kova/cache/`), pre-bakes the lock background when
+needed, and asks a running Quickshell/Kitty/Hyprland session to reload.
+
+- **`kova-apply [--dry-run] [--set key=value ...]`** — initialise, validate, and
+  apply state changes. String keys stay strings (`true`/`false`/`null` are not
+  coerced), booleans are `eco_mode` and `lock.show_clock`, `accent_override` is
+  `null` or `#RRGGBB`, and `packs.sparse_dirs` accepts a JSON array or a comma/
+  whitespace list. Invalid values are rejected before anything is written.
+  `~/.config/kova/lock-logo.png` can be copied manually or pointed to with
+  `lock.logo_path`; `~/` paths are expanded to an absolute path.
+- **`kova-wall <import|set|random|list|remove|buckets|sync>`** — manages the
+  local library at `~/.local/share/kova/wallpapers/` (imported copies, not
+  links), bucket metadata, and selection. `list` supports `--bucket`,
+  `--limit`, and `--paths`. `sync --repo <url> [--branch <name>] [--sparse
+  dark light]` performs an opt-in shallow/blobless sparse fetch of an external
+  wallpaper pack into `~/.local/share/kova/packs/<pack-name>/`; selected pack
+  images are referenced in place rather than copied. Re-running sync with a
+  pack already present works offline (it keeps the local copy and warns) and
+  external packs are never bundled with the image — check their license first.
+  `--sparse` directories are indexed using directory-name hints so large packs
+  are not eagerly thumbnailed or re-analysed.
+- **`kova-theme <list|set|current|accent-from-wall|clear-accent>`** — named
+  presets are `mono-obsidian` (default), `catppuccin-mocha`, `tokyonight`,
+  `kanagawa`, and `purple-grid`. `set` clears any accent override; accent
+  extraction from the current wallpaper via `matugen` is explicit and opt-in
+  so wallpaper changes never force an unpredictable palette on software
+  renderers. Unknown preset names fall back to `mono-obsidian`.
+- **`kova-session <lock|logout|suspend|reboot|poweroff>`** — powers the
+  Quickshell overlay session menu. `lock` calls
+  `qs -p /usr/share/kova/shell ipc call kova lock` and falls back to
+  `loginctl lock-session`; `logout` dispatches Hyprland's `hl.dsp.exit()`
+  against the live instance signature (discovered from
+  `XDG_RUNTIME_DIR`/`/tmp` sockets when the environment variable is stale)
+  and falls back to Niri/loginctl. The same script still launches
+  `kova-session hyprland|niri` with the crash guard.
+- **`kova-doctor [--json]`** — checks the session environment, Quickshell IPC,
+  `state.json` schema, lock branding/background assets, generated caches,
+  wallpaper sync, portal/polkit agents, stray test processes, and required CLI
+  primitives. Human-readable output is grouped by pass/warn/fail; `--json`
+  emits a machine-readable report with an exit code reflecting failures.
+- **`kova-pack`** is a thin wrapper around `kova-wall sync` (and forwards the
+  other `kova-wall` subcommands). **`kova-wallpaper`** remains as a
+  termwall-adjacent compatibility wrapper (`browse`, `set`, `next`, `random`,
+  `sync on|off|toggle`); `set`/`next`/`random` delegate to the state-aware
+  `kova-wall` engine. `Alt+W` opens the TermWall browser; `Alt+Shift+W` cycles
+  local wallpapers.
+- **Lock screen branding** — `lock.mode` selects `solid`, `wallpaper`, or
+  `dimmed-wallpaper` (default). `dimmed-wallpaper` uses the pre-baked
+  `~/.config/kova/cache/lock-bg.png` (1600x1000 with blur in normal mode;
+  1280x800 resize-only in eco mode, with no runtime blur shaders); if the file
+  is missing or fails to load the shell falls back to the wallpaper plus dim
+  overlay, then to the solid brand backdrop. `lock.logo_path` (default
+  `~/.config/kova/lock-logo.png`) is shown when decodable; a missing or corrupt
+  logo falls back to `lock.badge_text` without affecting PAM or session-lock
+  state. `lock.show_clock` toggles the clock/date.
+- **Settings and power menu** — `Super+Comma` (or the bar `SYS` button) opens
+  the settings drawer, which edits theme presets, accent extraction, wallpaper
+  library selection, pack sync, lock mode/logo/badge/clock, and eco mode
+  through fixed-argv `Process` calls (no shell interpolation). Clicking the bar
+  power button (`⏻`) opens an overlay session menu with confirmation for
+  logout, suspend, reboot, and poweroff; `Escape` or clicking outside cancels.
+  In eco mode the drawer skips wallpaper thumbnails and lock rendering avoids
+  blur work.
+
 ### Default desktop apps and keybinds
 
 - **Helium** is the default HTTP/HTTPS browser (`helium 0.23.4.1`, pinned and
@@ -151,10 +221,12 @@ Override with `kova profile set eco|balanced|performance` (stored in
   `Super+Shift+V` clipboard history, `Print` region screenshot, and `Super+1..5`
   workspaces. Wallpaper controls: `Alt+W` opens the TermWall terminal wallpaper
   browser in a floating centered window, and `Alt+Shift+W` cycles to the next
-  local wallpaper. `kova-wallpaper set|next|random|sync` applies wallpapers and
-  regenerates adaptive Quickshell, Kitty, Hyprland, and Niri palettes via
-  matugen (`~/.local/state/kova/theme.json`); adaptive palette sync can be
-  toggled from Settings.
+  local wallpaper. `kova-wall` / `kova-wallpaper` apply wallpapers and refresh
+  adaptive Quickshell, Kitty, Hyprland, and Niri palettes
+  (`~/.local/state/kova/theme.json`); `kova-theme` manages named presets and
+  opt-in accent extraction; adaptive palette sync can be toggled from Settings.
+  The bar power button opens the session menu (lock, logout, suspend, reboot,
+  poweroff with confirmation).
 - Dark desktop defaults apply to GTK3 (Adwaita-dark + Papirus-Dark), GTK4
   (Adwaita with prefer-dark) and Qt 6 apps (Qt6CT Fusion + KOVA dark palette via
   `QT_QPA_PLATFORMTHEME=qt6ct` and `GTK_THEME=Adwaita-dark`). The lock screen
@@ -163,7 +235,9 @@ Override with `kova profile set eco|balanced|performance` (stored in
 
 KOVA ships a native Arch package repository (`[kova-repo]`) with split
 packages: `kova-cli` owns the `kova` CLI, installer/session/update helpers,
-telemetry core, config validator, scanner, system helpers, and repo config;
+theme/wallpaper/lock primitives (`kova-apply`, `kova-wall`, `kova-theme`,
+`kova-pack`, `kova-doctor`, `kova-wallpaper`, `kova-session`), telemetry core,
+config validator, scanner, system helpers, and repo config;
 `kova-desktop` owns the Quickshell shell, compositor defaults, branding,
 PAM/GTK/Qt/dconf defaults, and versioned templates; `kova-system` is a
 dependency metapackage that installs both. `termwall` is packaged as a

@@ -46,11 +46,37 @@ checking graceful "no hardware" fallbacks.
 - [ ] Launcher opens (`Super+D`), searches apps, scrolls long result sets,
   navigates with PageUp/PageDown, hides Xfce-only helper entries, and launches
   kitty/Helium.
-- [ ] Settings panel opens and shows version, profile, and update channel.
+- [ ] Settings panel opens and shows version, profile, and update channel,
+  theme preset selector, wallpaper library, lock branding controls, pack sync,
+  and eco-mode toggle.
 - [ ] `Alt+W` opens TermWall in floating centered kitty; `Alt+Shift+W` cycles
-  wallpapers; `kova-wallpaper set <path>` updates the backdrop and regenerates
-  Quickshell/Kitty/Hyprland/Niri palettes from `~/.local/state/kova/theme.json`;
-  Settings toggles adaptive wallpaper palette sync.
+  local wallpapers; `kova-wall set|random|list --paths|buckets` updates
+  `~/.config/kova/state.json` and `~/.local/state/kova/current-wallpaper` and
+  regenerates Quickshell/Kitty/Hyprland/Niri palettes from `theme.json`;
+  `kova-theme set tokyonight` and `kova-theme accent-from-wall` apply named
+  presets and explicit accent extraction; Settings toggles adaptive wallpaper
+  palette sync.
+- [ ] Bar power button opens the overlay session menu; `Escape`/outside click
+  cancels, logout/reboot/poweroff ask for confirmation, lock locks the session,
+  and the menu is fully visible at 1280x800 (no clipping inside the bar).
+- [ ] Lock screen modes work: solid, wallpaper, dimmed-wallpaper (pre-baked
+  `~/.config/kova/cache/lock-bg.png`), and show-clock toggle. A missing or
+  corrupt logo path falls back to badge text without blocking PAM; the clock
+  does not render when disabled.
+- [ ] Lock background is 1600x1000 in normal mode and 1280x800 resize-only in
+  eco mode (`kova-apply --set eco_mode true` or `KOVA_PROFILE=eco`); eco mode
+  skips library thumbnails and runtime blur.
+- [ ] Wallpaper packs: `kova-pack sync --repo <local test repo> --sparse dark`
+  performs a shallow/blobless sparse checkout under
+  `~/.local/share/kova/packs/<name>/` with only requested directories; moving
+  the repo away and re-running sync keeps the existing local copy and warns;
+  unknown/new offline repos fail gracefully.
+- [ ] CLI primitives work in a clean temp HOME: `kova-apply` initialises schema
+  v1 `state.json`, rejects invalid booleans/accent values, expands `~/` logo
+  paths, and writes the lock background; `kova-wallpaper browse` opens TermWall;
+  `kova-wallpaper set` syncs state; `kova-doctor --json` emits valid JSON;
+  `kova-session lock|logout|suspend|reboot|poweroff` dispatches through
+  Quickshell/Hyprland/systemctl with fallbacks.
 - [ ] Screenshot (`Print`) saves to `~/Pictures/Screenshots` and shows a toast.
 - [ ] Lock screen (`Super+L`) locks and unlocks with the live password (`kova`)
   through the dedicated `quickshell` PAM service and aborts cleanly on IPC unlock.
@@ -117,7 +143,11 @@ checking graceful "no hardware" fallbacks.
 - [ ] `kova profile set eco|balanced|performance` persists and applies on next login.
 - [ ] `kova channel stable|main-latest` persists update channel selection.
 - [ ] `kova doctor --fix` reports/fixes common config issues; `kova report` and
-  `kova logs` return useful diagnostics.
+  `kova logs` return useful diagnostics; `kova-doctor` and `kova-doctor --json`
+  report state, lock assets, IPC, and optional dependency availability.
+- [ ] `~/.config/kova/state.json` survives reboot with theme, accent override,
+  wallpaper path, pack settings, lock branding, and eco mode; theme/wallpaper
+  selection and lock background are restored by the shell on login.
 - [ ] Helium is the default HTTP/HTTPS handler; Firefox is not preinstalled.
 - [ ] Screenshot, clipboard, lock, launcher, settings work after reboot.
 - [ ] ZRAM is active and sized according to RAM profile.

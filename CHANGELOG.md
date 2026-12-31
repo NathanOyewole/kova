@@ -48,8 +48,40 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
 - **Rolling update ergonomics**: `kova update` now detects the `main-latest`
   rolling tag and applies it without requiring `--force`; `kova check-update`
   reports the rolling build as available instead of "up to date".
+- **Decoupled theme/wallpaper/pack engine**: Added `kova-apply` (schema v1
+  `~/.config/kova/state.json` validation, key-aware updates, palette/cache
+  generation, lock background pre-bake, live reloads), `kova-wall`
+  (`import`/`set`/`random`/`list`/`remove`/`buckets`/`sync` with opt-in
+  shallow/blobless sparse external pack fetch and offline fallback),
+  `kova-theme` (named presets `mono-obsidian`, `catppuccin-mocha`,
+  `tokyonight`, `kanagawa`, `purple-grid` plus explicit `matugen` accent
+  extraction), `kova-pack` wrapper, and `kova-doctor [--json]` runtime health
+  checks. `kova-wallpaper` remains a compatibility wrapper and delegates
+  `set`/`next`/`random` to the state-aware engine; `Alt+Shift+W` cycles local
+  wallpapers and `Alt+W` opens the TermWall browser.
+- **Session/power overlay menu**: Bar power control opens an overlay
+  `PanelWindow` with confirmation for logout, suspend, reboot, and poweroff
+  plus `Escape`/outside-click cancel. Merged `kova-session` power subcommands
+  (`lock`, `logout`, `suspend`, `reboot`, `poweroff`) with the compositor
+  launcher; `logout` dispatches `hl.dsp.exit()` against the live Hyprland
+  socket with Niri/loginctl fallbacks, and `lock` uses Quickshell IPC with
+  `loginctl` fallback.
+- **Lock screen branding**: State-driven `lock.mode` (`solid`, `wallpaper`,
+  `dimmed-wallpaper`), pre-baked `~/.config/kova/cache/lock-bg.png` (1600x1000
+  blurred normal, 1280x800 resize-only eco), `lock.logo_path` with
+  `~/.config/kova/lock-logo.png` default, `lock.badge_text`, and
+  `lock.show_clock`. Missing/corrupt logos and backgrounds fall back safely
+  without blocking PAM or session unlock. Added `imagemagick` to live/installed
+  manifests and split package dependencies.
+- **Live settings drawer wiring**: `Super+Comma` settings now edits theme
+  presets, accent extraction, wallpaper library, pack sync, lock
+  mode/logo/badge/clock, and eco mode through fixed-argv `Process` calls, with
+  eco mode skipping wallpaper thumbnail generation.
 - **Developer guard**: Added truthfulness assertions to `scripts/check.sh`
-  to prevent fabricated telemetry or inaccurate documentation regressions.
+  to prevent fabricated telemetry or inaccurate documentation regressions,
+  plus deterministic temp-HOME tests for state schema, theme/wallpaper/pack
+  primitives, lock pre-bake, session/power dispatch mocks, QML wiring, and
+  staging assertions for all new helpers.
 
 ### Changed
 
@@ -69,7 +101,14 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
   `kova channel main-latest` followed by `kova update --kova-only`; stable
   installs use `[kova-repo]` through `pacman -Syu`.
 - README aligned with actual Git watcher behavior, `git` requirement, the
-  ISO-driven/rolling update paths, and the pacman repository workflow.
+  ISO-driven/rolling update paths, the pacman repository workflow, and the new
+  theme/wallpaper/lock/session CLI primitives and state layout.
+- `scripts/build-iso.sh`, `scripts/build-update.sh`, `packaging/PKGBUILD`, and
+  `scripts/kova-postinstall.sh` now stage/install the new CLI primitives;
+  release/rolling workflows smoke-test them in bundles and packages.
+- Hyprland Lua config comments and hyprctl-based helpers follow the
+  `hl.dsp.*` dispatcher convention and forward the active
+  `HYPRLAND_INSTANCE_SIGNATURE`.
 
 ## [1.0.0] - 2026-12-27
 
