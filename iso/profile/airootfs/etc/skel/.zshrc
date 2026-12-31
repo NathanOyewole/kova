@@ -19,7 +19,8 @@ alias ...='cd ../..'
 alias kova-up='kova update'
 alias kova-apps='kova report'
 
-# Fastfetch (if available)
-if command -v fastfetch >/dev/null 2>&1; then
-    fastfetch --logo none 2>/dev/null || true
+# Fastfetch on login shells (reads the editable KOVA config at
+# ~/.config/fastfetch/config.jsonc, seeded from the KOVA template).
+if [[ -o login ]] && command -v fastfetch >/dev/null 2>&1; then
+    fastfetch 2>/dev/null || true
 fi
