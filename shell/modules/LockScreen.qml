@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pam
@@ -17,7 +18,7 @@ WlSessionLock {
     property Timer authWatchdog: null
 
     property PamContext pam: PamContext {
-        id: pam
+        id: pamContext
         config: "quickshell"
 
         onCompleted: result => {

@@ -775,13 +775,13 @@ PanelWindow {
             }
 
             Text {
+                id: packsInfoText
                 Layout.fillWidth: true
                 visible: !(KovaState.eco || KovaState.ecoMode) && settings.libraryPaths.length > 0
                 text: "Packs are fetched shallow + blobless into ~/.local/share/kova/packs. Check the pack license before use."
                 color: Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
-                wrapMode: Text.WordWrap
             }
         }
 

@@ -5,6 +5,8 @@ import "modules"
 import "core"
 import "theme"
 
+pragma ComponentBehavior: Bound
+
 ShellRoot {
     // Desktop backdrop on the Wayland background layer.
     Background {}

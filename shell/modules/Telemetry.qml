@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+pragma ComponentBehavior: Bound
 import "../theme"
 import "../core"
 import "../components"
