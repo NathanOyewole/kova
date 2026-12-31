@@ -65,7 +65,7 @@ WlSessionLock {
 
                 if (lockSurface) {
                     lockSurface.errorMsg = errMsg
-                    lockSurface.shakeAnim.restart()
+                    lockSurface.shakeAnim()
                 }
 
                 // Debounce: restart PAM for next attempt after brief delay
@@ -86,7 +86,7 @@ WlSessionLock {
             if (lockSurface) {
                 lockSurface.clearPassField()
                 lockSurface.errorMsg = "AUTH ERROR: " + error
-                lockSurface.shakeAnim.restart()
+                lockSurface.shakeAnim()
             }
 
             // Attempt recovery: restart PAM if still locked
@@ -107,6 +107,29 @@ WlSessionLock {
             }
         }
     }
+
+    readonly property string homeDir: Quickshell.env("HOME") || "/tmp"
+    readonly property string lockBgFile: homeDir + "/.config/kova/cache/lock-bg.png"
+    readonly property string expandedLogoPath: {
+        var p = KovaState.lockLogoPath
+        if (p.indexOf("~/") === 0)
+            p = homeDir + p.substring(1)
+        else if (p === "~")
+            p = homeDir
+        return p
+    }
+    readonly property string configuredLogoPath: expandedLogoPath.length > 0
+                                                  ? expandedLogoPath
+                                                  : homeDir + "/.config/kova/lock-logo.png"
+    readonly property string logoSource: {
+        if (configuredLogoPath.length === 0)
+            return ""
+        return configuredLogoPath.indexOf("file://") === 0
+               ? configuredLogoPath
+               : "file://" + configuredLogoPath
+    }
+    readonly property bool logoReady: configuredLogoPath.length > 0
+                                       && lockLogoImg.status === Image.Ready
 
     onLockedChanged: {
         if (locked) {
@@ -147,7 +170,7 @@ WlSessionLock {
             authWatchdog.stop()
             authWatchdog = null
         }
-        authWatchdog = Qt.createQmlObject('import QtQuick; Timer { interval: 5000; running: true; repeat: false; onTriggered: { if (sessionLock.authenticating) { sessionLock.authenticating = false; if (lockSurface) { lockSurface.errorMsg = "AUTH TIMEOUT — TRY AGAIN"; lockSurface.shakeAnim.restart(); } if (pam && pam.active) pam.abort(); Qt.callLater(() => { if (sessionLock.locked && pam && !pam.active) pam.start(); }) } } }', sessionLock)
+        authWatchdog = Qt.createQmlObject('import QtQuick; Timer { interval: 5000; running: true; repeat: false; onTriggered: { if (sessionLock.authenticating) { sessionLock.authenticating = false; if (lockSurface) { lockSurface.errorMsg = "AUTH TIMEOUT — TRY AGAIN"; lockSurface.shakeAnim(); } if (pam && pam.active) pam.abort(); Qt.callLater(() => { if (sessionLock.locked && pam && !pam.active) pam.start(); }) } } }', sessionLock)
     }
 
     WlSessionLockSurface {
@@ -176,14 +199,46 @@ WlSessionLock {
         }
 
         function shakeAnim() {
-            return shakeAnimInternal
+            shakeAnimInternal.restart()
         }
 
         Rectangle {
             anchors.fill: parent
             color: Tokens.liveBgBase
 
-            BrandBackdrop {}
+            // Lock background modes:
+            //  solid             -> token solid color only
+            //  wallpaper         -> selected wallpaper (fallback gradient)
+            //  dimmed-wallpaper  -> pre-baked ~/.config/kova/cache/lock-bg.png,
+            //                       falling back to wallpaper + dim overlay
+            BrandBackdrop {
+                visible: KovaState.lockMode === "wallpaper"
+            }
+
+            BrandBackdrop {
+                visible: KovaState.lockMode === "dimmed-wallpaper"
+                         && lockBgImg.status !== Image.Ready
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                visible: KovaState.lockMode === "dimmed-wallpaper"
+                         && lockBgImg.status !== Image.Ready
+                color: "#8C000000"
+            }
+
+            Image {
+                id: lockBgImg
+                anchors.fill: parent
+                visible: KovaState.lockMode === "dimmed-wallpaper"
+                         && status === Image.Ready
+                source: KovaState.lockMode === "dimmed-wallpaper"
+                        ? "file://" + sessionLock.lockBgFile + "?v=" + KovaState.lockBgRevision
+                        : ""
+                asynchronous: true
+                cache: false
+                fillMode: Image.PreserveAspectCrop
+            }
 
             // Top status strip
             RowLayout {
@@ -231,8 +286,50 @@ WlSessionLock {
                 anchors.centerIn: parent
                 spacing: Tokens.spaceMd
 
+                // Branding logo/badge — missing or corrupt image falls back to
+                // badge text without touching PAM/session-lock state.
+                Item {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: sessionLock.logoReady || KovaState.lockBadgeText !== ""
+                    implicitWidth: sessionLock.logoReady ? 120 : Math.max(60, KovaState.lockBadgeText.length * 22)
+                    implicitHeight: sessionLock.logoReady ? 120 : 60
+
+                    Image {
+                        id: lockLogoImg
+                        anchors.centerIn: parent
+                        source: sessionLock.logoSource
+                        visible: sessionLock.logoReady
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectFit
+                        sourceSize.width: 120
+                        sourceSize.height: 120
+                        onStatusChanged: {
+                            if (status === Image.Error) {
+                                // Badge fallback stays visible via !logoReady;
+                                // never block PAM/session-lock auth.
+                                console.warn("lock logo failed to load:", sessionLock.configuredLogoPath)
+                            }
+                        }
+                    }
+
+                    Text {
+                        id: lockBadgeTextEl
+                        anchors.centerIn: parent
+                        visible: !sessionLock.logoReady && KovaState.lockBadgeText !== ""
+                        text: KovaState.lockBadgeText
+                        color: Tokens.liveAccent
+                        font.family: Tokens.fontMono
+                        font.pixelSize: 36
+                        font.bold: true
+                        font.letterSpacing: 1.2
+                    }
+                }
+
+                Item { Layout.preferredHeight: Tokens.spaceSm }
+
                 Text {
                     Layout.alignment: Qt.AlignHCenter
+                    visible: KovaState.lockShowClock
                     text: Qt.formatTime(lockSurface.now, "HH:mm")
                     color: Tokens.liveTextPrimary
                     font.family: Tokens.fontSans
@@ -243,6 +340,7 @@ WlSessionLock {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
+                    visible: KovaState.lockShowClock
                     text: Qt.formatDate(lockSurface.now, "dddd / MMMM dd, yyyy").toUpperCase()
                     color: Tokens.liveTextSecondary
                     font.family: Tokens.fontMono

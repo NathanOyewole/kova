@@ -139,7 +139,7 @@ PanelWindow {
         // RIGHT ISLAND: SYS + telemetry
         Rectangle {
             id: rightIsland
-            implicitWidth: batteryRow.implicitWidth + updateDot.implicitWidth + settingsButton.implicitWidth + memRow.implicitWidth + cpuRow.implicitWidth + Tokens.spaceMd * 6 + Tokens.spaceSm * 4
+            implicitWidth: rightLayout.implicitWidth + 16
             height: 34
             radius: 14
             color: Tokens.controlFill
@@ -147,17 +147,18 @@ PanelWindow {
             border.color: Tokens.cardBorder
 
             RowLayout {
+                id: rightLayout
                 anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
                 spacing: Tokens.spaceSm
 
                 // Battery (only if present)
-                Row { id: batteryRow; spacing: 4; anchors.verticalCenter: parent.verticalCenter; visible: KovaState.battery > 0
+                Row { id: batteryRow; spacing: 4; visible: KovaState.battery > 0
                     Text { text: KovaState.battery <= 15 ? "!" : "▮"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveAccent; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                     Text { text: KovaState.battery + "%"; color: KovaState.battery <= 15 ? Tokens.statusCrit : Tokens.liveTextSecondary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs }
                 }
 
                 // Update indicator dot — ONLY green dot for ACTIVE/ALERT state
-                Rectangle { id: updateDot; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; visible: KovaState.updateAvailable; color: Tokens.liveAccent }
+                Rectangle { id: updateDot; Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3; visible: KovaState.updateAvailable; color: Tokens.liveAccent }
 
                 // Settings button ("SYS") — NO green dot by default
                 Rectangle {
@@ -174,8 +175,34 @@ PanelWindow {
                     MouseArea { id: settingsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { KovaState.drawerOpen = false; KovaState.launcherOpen = false; KovaState.settingsOpen = !KovaState.settingsOpen } }
                 }
 
+                // Power / Session menu trigger (overlay surface lives in PowerMenu.qml)
+                Rectangle {
+                    id: powerButton
+                    Layout.preferredWidth: 30
+                    Layout.preferredHeight: 24
+                    radius: 10
+                    color: powerArea.containsMouse || KovaState.powerMenuOpen ? Tokens.controlHover : "transparent"
+                    border.width: Tokens.borderWidth
+                    border.color: KovaState.powerMenuOpen ? Tokens.liveAccentGlow : "transparent"
+                    Behavior on color { ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic } }
+                    Text { anchors.centerIn: parent; text: "⏻"; color: KovaState.powerMenuOpen ? Tokens.liveAccent : Tokens.liveTextMuted; font.family: Tokens.fontMono; font.pixelSize: 11; font.bold: true }
+                    MouseArea {
+                        id: powerArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            KovaState.drawerOpen = false
+                            KovaState.launcherOpen = false
+                            KovaState.settingsOpen = false
+                            KovaState.powerMenuOpen = !KovaState.powerMenuOpen
+                        }
+                    }
+                }
+
                 // Memory bar + text — constrained width, elided
-                Row { id: memRow; spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                Row { id: memRow; spacing: 4
                     Layout.maximumWidth: 120
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 12; radius: 2; color: Tokens.sliderTrack
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(2, parent.height * (KovaState.telemetryReady && KovaState.memTotal > 0 ? Math.min(1, KovaState.memUsed / KovaState.memTotal) : 0)); radius: 2; color: KovaState.telemetryReady && (KovaState.memUsed / Math.max(1, KovaState.memTotal)) > 0.8 ? Tokens.statusWarn : Tokens.liveAccent }
@@ -189,7 +216,7 @@ PanelWindow {
                 }
 
                 // CPU bar + text — constrained width
-                Row { id: cpuRow; spacing: 4; anchors.verticalCenter: parent.verticalCenter
+                Row { id: cpuRow; spacing: 4
                     Layout.maximumWidth: 100
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 4; height: 12; radius: 2; color: Tokens.sliderTrack
                         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Math.max(2, parent.height * (KovaState.telemetryReady ? Math.min(1, KovaState.cpuUsage / 100) : 0)); radius: 2; color: Tokens.liveAccent }

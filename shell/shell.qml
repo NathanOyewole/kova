@@ -20,6 +20,7 @@ ShellRoot {
     Osd {}
     Launcher {}
     Settings {}
+    PowerMenu {}
 
     // Live C++ Telemetry Streamer
     Process {
@@ -63,6 +64,13 @@ ShellRoot {
                 }
             }
         }
+    }
+
+    // Apply persisted KOVA state (theme, wallpaper, lock pre-bake) on startup.
+    Process {
+        id: initialApplyProc
+        command: ["kova-apply"]
+        running: true
     }
 
     // Lightweight update check (silent when offline or unauthenticated).
@@ -159,10 +167,63 @@ ShellRoot {
             KovaState.notify(title, detail)
         }
 
+        function ping(): void {
+        }
+
+        function refreshState(): void {
+            stateFile.reload()
+            currentWallpaperFile.reload()
+            themeFile.reload()
+            KovaState.lockBgRevision += 1
+            KovaState.stateRevision += 1
+        }
+
         // Wallpaper/Theme IPC — called by kova-wallpaper for live palette updates
         function updateWallpaper(wallpaperPath: string): void {
             KovaState.wallpaperPath = wallpaperPath
             themeFile.reload()
+        }
+    }
+
+    // Persistent state.json (schema v1) — source of truth for theme, wallpaper,
+    // lock branding, packs, and eco mode. kova-apply writes changes atomically.
+    FileView {
+        id: stateFile
+        path: Quickshell.env("HOME") + "/.config/kova/state.json"
+        watchChanges: true
+        preload: true
+
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const data = JSON.parse(text())
+                if (data.version !== 1)
+                    return
+                KovaState.theme = String(data.theme || "mono-obsidian")
+                KovaState.accentOverride = data.accent_override ? String(data.accent_override) : ""
+                KovaState.ecoMode = Boolean(data.eco_mode)
+                const wall = data.wallpaper || {}
+                KovaState.wallpaperPath = String(wall.path || "")
+                KovaState.wallpaperMode = String(wall.mode || "fill")
+                KovaState.wallpaperSource = String(wall.source || "local")
+                const lock = data.lock || {}
+                KovaState.lockMode = String(lock.mode || "dimmed-wallpaper")
+                KovaState.lockLogoPath = String(lock.logo_path || "")
+                KovaState.lockBadgeText = String(lock.badge_text || "KOVA")
+                KovaState.lockShowClock = lock.show_clock !== false
+                const packs = data.packs || {}
+                KovaState.packsDefaultRepo = String(packs.default_repo || "")
+                KovaState.packsBranch = String(packs.branch || "main")
+                KovaState.packsSparseDirs = Array.isArray(packs.sparse_dirs) ? packs.sparse_dirs : ["dark"]
+                KovaState.stateRevision += 1
+                KovaState.lockBgRevision += 1
+                themeFile.reload()
+            } catch (e) {
+                console.warn("state.json parse error", e)
+            }
+        }
+        onLoadFailed: {
+            // No state yet; defaults remain active until kova-apply initializes it.
         }
     }
 

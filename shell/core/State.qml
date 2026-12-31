@@ -7,6 +7,7 @@ QtObject {
   property bool locked: false
   property bool launcherOpen: false
   property bool settingsOpen: false
+  property bool powerMenuOpen: false
 
   // System telemetry (populated by kova-telemetry; neutral until first sample)
   property bool telemetryReady: false
@@ -36,7 +37,23 @@ QtObject {
 
   // Wallpaper and adaptive palette sync
   property string wallpaperPath: ""
+  property string wallpaperMode: "fill"
+  property string wallpaperSource: "local"
   property bool wallpaperSync: true
+
+  // Persistent KOVA state (~/.config/kova/state.json, schema v1)
+  property string theme: "mono-obsidian"
+  property string accentOverride: ""
+  property bool ecoMode: false
+  property string lockMode: "dimmed-wallpaper"
+  property string lockLogoPath: ""
+  property string lockBadgeText: "KOVA"
+  property bool lockShowClock: true
+  property string packsDefaultRepo: ""
+  property string packsBranch: "main"
+  property var packsSparseDirs: ["dark"]
+  property int lockBgRevision: 0
+  property int stateRevision: 0
 
   // Adaptive hardware profile
   property string profile: "balanced"
