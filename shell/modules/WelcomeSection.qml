@@ -21,91 +21,90 @@ ColumnLayout {
     property bool catalogAvailable: false
 
     signal themeRequested(string preset)
-    signal nextWallpaperRequested()
+    signal nextWallpaperRequested
     signal ecoRequested(bool checked)
-    signal jumpToThemeLockRequested()
-    signal jumpToWallpapersRequested()
-    signal doctorRequested()
-    signal welcomeCleared()
+    signal jumpToThemeLockRequested
+    signal jumpToWallpapersRequested
+    signal doctorRequested
+    signal welcomeCleared
 
     spacing: Tokens.spaceSm
 
     function isSelected(id) {
-        return selectedIds.indexOf(id) >= 0
+        return selectedIds.indexOf(id) >= 0;
     }
 
     function setSelected(id, enabled) {
-        const next = []
+        const next = [];
         for (let i = 0; i < selectedIds.length; i++) {
             if (selectedIds[i] !== id)
-                next.push(selectedIds[i])
+                next.push(selectedIds[i]);
         }
         if (enabled)
-            next.push(id)
-        selectedIds = next
+            next.push(id);
+        selectedIds = next;
     }
 
     function appendOutput(line) {
-        const text = String(line)
+        const text = String(line);
         if (text.length === 0)
-            return
-        previewText = previewText.length > 0 ? previewText + "\n" + text : text
+            return;
+        previewText = previewText.length > 0 ? previewText + "\n" + text : text;
     }
 
     function refreshBundles() {
         if (listProc.running)
-            return
-        loadingBundles = true
-        listProc.running = true
+            return;
+        loadingBundles = true;
+        listProc.running = true;
     }
 
     function previewBundle(id) {
         if (previewProc.running)
-            return
-        previewText = ""
-        statusText = ""
-        previewProc.command = ["kova-pkg", "preview", id]
-        previewProc.running = true
+            return;
+        previewText = "";
+        statusText = "";
+        previewProc.command = ["kova-pkg", "preview", id];
+        previewProc.running = true;
     }
 
     function dryRunSelected() {
         if (dryRunProc.running || selectedIds.length === 0)
-            return
-        previewText = ""
-        statusText = "Dry run plan (no privilege escalation or network access)"
-        const args = ["kova-pkg", "install", "--dry-run"]
+            return;
+        previewText = "";
+        statusText = "Dry run plan (no privilege escalation or network access)";
+        const args = ["kova-pkg", "install", "--dry-run"];
         for (let i = 0; i < selectedIds.length; i++)
-            args.push(selectedIds[i])
-        dryRunProc.command = args
-        dryRunProc.running = true
+            args.push(selectedIds[i]);
+        dryRunProc.command = args;
+        dryRunProc.running = true;
     }
 
     function installSelected() {
         if (installProc.running || selectedIds.length === 0)
-            return
-        const args = ["kitty", "-c", "/usr/share/kova/compositor/kitty.conf",
-                      "-e", "kova-pkg", "install"]
+            return;
+        const args = ["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "kova-pkg", "install"];
         for (let i = 0; i < selectedIds.length; i++)
-            args.push(selectedIds[i])
-        installProc.command = args
-        installProc.running = true
-        statusText = "Opened installer terminal for: " + selectedIds.join(", ")
+            args.push(selectedIds[i]);
+        installProc.command = args;
+        installProc.running = true;
+        statusText = "Opened installer terminal for: " + selectedIds.join(", ");
     }
 
     function completeWelcome() {
         if (actionProc.running)
-            return
-        statusText = "Marking setup complete..."
-        actionProc.command = ["kova-welcome-check", "--complete"]
-        actionProc.running = true
+            return;
+        statusText = "Marking setup complete...";
+        actionProc.command = ["kova-welcome-check", "--complete"];
+        actionProc.running = true;
     }
 
     function dismissWelcome() {
         if (actionProc.running)
-            return
-        statusText = "Saving welcome preference..."
-        actionProc.command = ["kova-welcome-check", "--dismiss"]
-        actionProc.running = true
+            return;
+        statusText = "Saving welcome preference...";
+        actionProc.command = ["kova-welcome-check", "--dismiss"];
+        actionProc.running = true;
     }
 
     Component.onCompleted: refreshBundles()
@@ -115,7 +114,7 @@ ColumnLayout {
         function onStateRevisionChanged() {
             // User bundle manifests may have changed; refresh the catalog when open.
             if (!listProc.running)
-                welcome.refreshBundles()
+                welcome.refreshBundles();
         }
     }
 
@@ -124,16 +123,16 @@ ColumnLayout {
         command: ["kova-pkg", "list", "--json"]
         stdout: SplitParser {
             onRead: data => {
-                const line = String(data).trim()
+                const line = String(data).trim();
                 if (line.length === 0)
-                    return
+                    return;
                 try {
-                    const payload = JSON.parse(line)
-                    welcome.bundles = Array.isArray(payload.bundles) ? payload.bundles : []
-                    welcome.catalogAvailable = true
+                    const payload = JSON.parse(line);
+                    welcome.bundles = Array.isArray(payload.bundles) ? payload.bundles : [];
+                    welcome.catalogAvailable = true;
                 } catch (e) {
-                    welcome.bundles = []
-                    welcome.catalogAvailable = false
+                    welcome.bundles = [];
+                    welcome.catalogAvailable = false;
                 }
             }
         }
@@ -142,21 +141,29 @@ ColumnLayout {
 
     Process {
         id: previewProc
-        stdout: SplitParser { onRead: data => welcome.appendOutput(data) }
-        stderr: SplitParser { onRead: data => welcome.appendOutput(data) }
+        stdout: SplitParser {
+            onRead: data => welcome.appendOutput(data)
+        }
+        stderr: SplitParser {
+            onRead: data => welcome.appendOutput(data)
+        }
         onExited: {
             if (welcome.previewText.length === 0)
-                welcome.previewText = "Preview unavailable."
+                welcome.previewText = "Preview unavailable.";
         }
     }
 
     Process {
         id: dryRunProc
-        stdout: SplitParser { onRead: data => welcome.appendOutput(data) }
-        stderr: SplitParser { onRead: data => welcome.appendOutput(data) }
+        stdout: SplitParser {
+            onRead: data => welcome.appendOutput(data)
+        }
+        stderr: SplitParser {
+            onRead: data => welcome.appendOutput(data)
+        }
         onExited: {
             if (welcome.previewText.length === 0)
-                welcome.previewText = "Dry run produced no output."
+                welcome.previewText = "Dry run produced no output.";
         }
     }
 
@@ -168,8 +175,8 @@ ColumnLayout {
     Process {
         id: actionProc
         onExited: {
-            welcome.statusText = "Welcome preference saved."
-            welcome.welcomeCleared()
+            welcome.statusText = "Welcome preference saved.";
+            welcome.welcomeCleared();
         }
     }
 
@@ -254,9 +261,7 @@ ColumnLayout {
                     }
 
                     Text {
-                        text: "pacman " + ((modelData.pacman || []).length) +
-                              "  ·  flatpak " + ((modelData.flatpak || []).length) +
-                              "  ·  aur " + ((modelData.aur_optional || []).length)
+                        text: "pacman " + ((modelData.pacman || []).length) + "  ·  flatpak " + ((modelData.flatpak || []).length) + "  ·  aur " + ((modelData.aur_optional || []).length)
                         color: Tokens.liveTextMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: 9
@@ -350,7 +355,11 @@ ColumnLayout {
         wrapMode: Text.WordWrap
     }
 
-    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Tokens.borderWidth
+        color: Tokens.cardBorder
+    }
 
     // --- 60-second rice ------------------------------------------------
     Text {
@@ -406,9 +415,11 @@ ColumnLayout {
         }
     }
 
-
-
-    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Tokens.borderWidth
+        color: Tokens.cardBorder
+    }
 
     // --- Know your machine ---------------------------------------------
     Text {
@@ -422,8 +433,7 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
-        text: "SUPER+Space Drawer  ·  SUPER+D Launcher  ·  SUPER+Enter Terminal\n" +
-              "SUPER+, Settings  ·  SUPER+Esc Lock  ·  ALT+W TermWall  ·  ALT+Shift+W Next Wall"
+        text: "SUPER+Space Drawer  ·  SUPER+D Launcher  ·  SUPER+Enter Terminal\n" + "SUPER+, Settings  ·  SUPER+Esc Lock  ·  ALT+W TermWall  ·  ALT+Shift+W Next Wall"
         color: Tokens.liveTextSecondary
         font.family: Tokens.fontMono
         font.pixelSize: 9

@@ -26,21 +26,21 @@ KovaPanel {
     // ---------------------------------------------------------------- Wi-Fi
 
     readonly property var wifiDevice: {
-        const devs = Networking.devices.values
+        const devs = Networking.devices.values;
         for (let i = 0; i < devs.length; i++) {
             if (devs[i].type === DeviceType.Wifi)
-                return devs[i]
+                return devs[i];
         }
-        return null
+        return null;
     }
 
     readonly property var wiredDevice: {
-        const devs = Networking.devices.values
+        const devs = Networking.devices.values;
         for (let i = 0; i < devs.length; i++) {
             if (devs[i].type === DeviceType.Wired)
-                return devs[i]
+                return devs[i];
         }
-        return null
+        return null;
     }
 
     readonly property bool nmAvailable: Networking.backend !== NetworkBackendType.None
@@ -50,44 +50,44 @@ KovaPanel {
 
     readonly property string connectedSsid: {
         if (!wifiDevice)
-            return ""
-        const nets = wifiDevice.networks.values
+            return "";
+        const nets = wifiDevice.networks.values;
         for (let i = 0; i < nets.length; i++) {
             if (nets[i].connected)
-                return nets[i].name
+                return nets[i].name;
         }
-        return ""
+        return "";
     }
 
     readonly property string wifiStatus: {
         if (!nmAvailable)
-            return "NETWORKMANAGER OFFLINE"
+            return "NETWORKMANAGER OFFLINE";
         if (!wifiHardware)
-            return wiredConnected ? "ETHERNET CONNECTED" : "NO WI-FI HARDWARE"
+            return wiredConnected ? "ETHERNET CONNECTED" : "NO WI-FI HARDWARE";
         if (!wifiOn)
-            return "WI-FI RADIO OFF"
+            return "WI-FI RADIO OFF";
         if (connectedSsid.length > 0)
-            return "CONNECTED: " + connectedSsid
+            return "CONNECTED: " + connectedSsid;
         if (wiredConnected)
-            return "ETHERNET CONNECTED"
-        return "SCANNING FOR NETWORKS"
+            return "ETHERNET CONNECTED";
+        return "SCANNING FOR NETWORKS";
     }
 
     readonly property var wifiNetworks: {
         if (!wifiDevice)
-            return []
-        const src = wifiDevice.networks.values
-        const out = []
+            return [];
+        const src = wifiDevice.networks.values;
+        const out = [];
         for (let i = 0; i < src.length; i++)
-            out.push(src[i])
-        out.sort(function(a, b) {
+            out.push(src[i]);
+        out.sort(function (a, b) {
             if (a.connected !== b.connected)
-                return a.connected ? -1 : 1
+                return a.connected ? -1 : 1;
             if (a.known !== b.known)
-                return a.known ? -1 : 1
-            return signalPct(b.signalStrength) - signalPct(a.signalStrength)
-        })
-        return out
+                return a.known ? -1 : 1;
+            return signalPct(b.signalStrength) - signalPct(a.signalStrength);
+        });
+        return out;
     }
 
     // ------------------------------------------------------------- Bluetooth
@@ -99,289 +99,295 @@ KovaPanel {
 
     readonly property string btStatus: {
         if (!btAvailable)
-            return "NO BLUETOOTH ADAPTER"
+            return "NO BLUETOOTH ADAPTER";
         if (btBlocked)
-            return "BLOCKED BY RFKILL"
+            return "BLOCKED BY RFKILL";
         if (!btOn)
-            return "ADAPTER OFF"
+            return "ADAPTER OFF";
         if (btAdapter.discovering)
-            return "SCANNING"
-        return "READY TO PAIR"
+            return "SCANNING";
+        return "READY TO PAIR";
     }
 
     readonly property var btDevices: {
-        const src = Bluetooth.devices.values
-        const out = []
+        const src = Bluetooth.devices.values;
+        const out = [];
         for (let i = 0; i < src.length; i++) {
-            const dev = src[i]
-            if (dev.connected || dev.paired || (dev.name && dev.name.length > 0)
-                    || (dev.address && dev.address.length > 0))
-                out.push(dev)
+            const dev = src[i];
+            if (dev.connected || dev.paired || (dev.name && dev.name.length > 0) || (dev.address && dev.address.length > 0))
+                out.push(dev);
         }
-        out.sort(function(a, b) {
+        out.sort(function (a, b) {
             if (a.connected !== b.connected)
-                return a.connected ? -1 : 1
+                return a.connected ? -1 : 1;
             if (a.paired !== b.paired)
-                return a.paired ? -1 : 1
-            return deviceLabel(a).localeCompare(deviceLabel(b))
-        })
-        return out.slice(0, 10)
+                return a.paired ? -1 : 1;
+            return deviceLabel(a).localeCompare(deviceLabel(b));
+        });
+        return out.slice(0, 10);
     }
 
     // ---------------------------------------------------------------- Helpers
 
     function signalPct(value) {
-        const n = Number(value || 0)
+        const n = Number(value || 0);
         if (n <= 1)
-            return Math.max(0, Math.min(100, n * 100))
-        return Math.max(0, Math.min(100, n))
+            return Math.max(0, Math.min(100, n * 100));
+        return Math.max(0, Math.min(100, n));
     }
 
     function signalLabel(value) {
-        const p = signalPct(value)
+        const p = signalPct(value);
         if (p >= 75)
-            return "▂▄▆█"
+            return "▂▄▆█";
         if (p >= 50)
-            return "▂▄▆"
+            return "▂▄▆";
         if (p >= 25)
-            return "▂▄"
-        return "▂"
+            return "▂▄";
+        return "▂";
     }
 
     function isOpen(security) {
-        return security === WifiSecurityType.Open || security === WifiSecurityType.Owe
+        return security === WifiSecurityType.Open || security === WifiSecurityType.Owe;
     }
 
     function needsPsk(security) {
-        return security === WifiSecurityType.WpaPsk
-                || security === WifiSecurityType.Wpa2Psk
-                || security === WifiSecurityType.Sae
+        return security === WifiSecurityType.WpaPsk || security === WifiSecurityType.Wpa2Psk || security === WifiSecurityType.Sae;
     }
 
     function securityLabel(security) {
         if (isOpen(security))
-            return "OPEN"
+            return "OPEN";
         if (security === WifiSecurityType.Wpa2Psk)
-            return "WPA2"
+            return "WPA2";
         if (security === WifiSecurityType.Sae || security === WifiSecurityType.Wpa3SuiteB192)
-            return "WPA3"
+            return "WPA3";
         if (security === WifiSecurityType.WpaPsk)
-            return "WPA"
+            return "WPA";
         if (security === WifiSecurityType.Wpa2Eap || security === WifiSecurityType.WpaEap)
-            return "ENTERPRISE"
+            return "ENTERPRISE";
         if (security === WifiSecurityType.StaticWep || security === WifiSecurityType.DynamicWep)
-            return "WEP"
-        return "SECURED"
+            return "WEP";
+        return "SECURED";
     }
 
     function failureLabel(reason) {
         if (reason === ConnectionFailReason.NoSecrets)
-            return "AUTH FAILED — CHECK PASSWORD"
+            return "AUTH FAILED — CHECK PASSWORD";
         if (reason === ConnectionFailReason.WifiAuthTimeout)
-            return "AUTHENTICATION TIMED OUT"
+            return "AUTHENTICATION TIMED OUT";
         if (reason === ConnectionFailReason.WifiNetworkLost)
-            return "NETWORK LOST"
+            return "NETWORK LOST";
         if (reason === ConnectionFailReason.WifiClientFailed)
-            return "CONNECTION FAILED"
+            return "CONNECTION FAILED";
         if (reason === ConnectionFailReason.WifiClientDisconnected)
-            return "DISCONNECTED"
-        return "CONNECTION FAILED"
+            return "DISCONNECTED";
+        return "CONNECTION FAILED";
     }
 
     function deviceLabel(dev) {
         if (!dev)
-            return "Unknown device"
+            return "Unknown device";
         if (dev.name && dev.name.length > 0)
-            return dev.name
+            return dev.name;
         if (dev.deviceName && dev.deviceName.length > 0)
-            return dev.deviceName
-        return dev.address || "Unknown device"
+            return dev.deviceName;
+        return dev.address || "Unknown device";
     }
 
     function deviceStatus(dev) {
         if (!dev)
-            return ""
+            return "";
         if (dev.connected)
-            return "CONNECTED"
+            return "CONNECTED";
         if (dev.pairing)
-            return "PAIRING…"
+            return "PAIRING…";
         if (dev.state === BluetoothDeviceState.Connecting)
-            return "CONNECTING…"
+            return "CONNECTING…";
         if (dev.paired)
-            return "PAIRED"
-        return "PAIR"
+            return "PAIRED";
+        return "PAIR";
     }
 
     function setWifiRadio(on) {
         if (Networking.backend === NetworkBackendType.None)
-            return
-        Networking.wifiEnabled = on
-        root.wifiMessage = ""
+            return;
+        Networking.wifiEnabled = on;
+        root.wifiMessage = "";
         if (on) {
-            root.wifiMessage = "ENABLING WI-FI…"
+            root.wifiMessage = "ENABLING WI-FI…";
             if (root.wifiDevice)
-                root.wifiDevice.scannerEnabled = true
+                root.wifiDevice.scannerEnabled = true;
         } else {
-            root.pendingNetwork = null
-            root.pendingSsid = ""
+            root.pendingNetwork = null;
+            root.pendingSsid = "";
             if (passField)
-                passField.text = ""
+                passField.text = "";
         }
     }
 
     function handleWifiClick(net) {
         if (!net)
-            return
-        root.wifiMessage = ""
+            return;
+        root.wifiMessage = "";
         if (net.connected) {
-            net.disconnect()
-            return
+            net.disconnect();
+            return;
         }
         if (root.pendingNetwork === net) {
-            root.cancelWifiPassword()
-            return
+            root.cancelWifiPassword();
+            return;
         }
         if (root.isOpen(net.security)) {
-            root.clearWifiPending()
-            root.wifiMessage = "CONNECTING TO " + net.name + "…"
-            net.connect()
+            root.clearWifiPending();
+            root.wifiMessage = "CONNECTING TO " + net.name + "…";
+            net.connect();
         } else if (root.needsPsk(net.security) && net.known) {
-            root.clearWifiPending()
-            root.wifiMessage = "CONNECTING TO " + net.name + "…"
-            net.connect()
+            root.clearWifiPending();
+            root.wifiMessage = "CONNECTING TO " + net.name + "…";
+            net.connect();
         } else if (root.needsPsk(net.security)) {
-            root.pendingNetwork = net
-            root.pendingSsid = net.name
-            passField.text = ""
-            Qt.callLater(function() { passField.focusEditor() })
+            root.pendingNetwork = net;
+            root.pendingSsid = net.name;
+            passField.text = "";
+            Qt.callLater(function () {
+                passField.focusEditor();
+            });
         } else {
-            root.wifiMessage = securityLabel(net.security) + " NETWORKS NEED NMTUI FOR NOW"
+            root.wifiMessage = securityLabel(net.security) + " NETWORKS NEED NMTUI FOR NOW";
         }
     }
 
     function submitWifiPassword() {
-        const net = root.pendingNetwork
+        const net = root.pendingNetwork;
         if (!net)
-            return
-        const psk = passField.text
+            return;
+        const psk = passField.text;
         if (psk.length < 8 || psk.length > 63) {
-            root.wifiMessage = "PASSPHRASE MUST BE 8–63 CHARACTERS"
-            return
+            root.wifiMessage = "PASSPHRASE MUST BE 8–63 CHARACTERS";
+            return;
         }
-        root.wifiMessage = "CONNECTING TO " + net.name + "…"
-        net.connectWithPsk(psk)
-        root.pendingNetwork = null
-        root.pendingSsid = ""
-        passField.text = ""
+        root.wifiMessage = "CONNECTING TO " + net.name + "…";
+        net.connectWithPsk(psk);
+        root.pendingNetwork = null;
+        root.pendingSsid = "";
+        passField.text = "";
     }
 
     function cancelWifiPassword() {
-        root.pendingNetwork = null
-        root.pendingSsid = ""
-        root.wifiMessage = ""
+        root.pendingNetwork = null;
+        root.pendingSsid = "";
+        root.wifiMessage = "";
         if (passField)
-            passField.text = ""
+            passField.text = "";
     }
 
     function clearWifiPending() {
-        root.pendingNetwork = null
-        root.pendingSsid = ""
+        root.pendingNetwork = null;
+        root.pendingSsid = "";
         if (passField)
-            passField.text = ""
+            passField.text = "";
     }
 
     function onWifiFailed(net, reason) {
         if (!net)
-            return
-        root.wifiMessage = failureLabel(reason)
+            return;
+        root.wifiMessage = failureLabel(reason);
         if (!root.isOpen(net.security) && root.needsPsk(net.security)) {
-            root.pendingNetwork = net
-            root.pendingSsid = net.name
-            passField.text = ""
-            Qt.callLater(function() { passField.focusEditor() })
+            root.pendingNetwork = net;
+            root.pendingSsid = net.name;
+            passField.text = "";
+            Qt.callLater(function () {
+                passField.focusEditor();
+            });
         }
     }
 
     function refreshWifi() {
-        root.wifiMessage = "SCANNING FOR NETWORKS…"
+        root.wifiMessage = "SCANNING FOR NETWORKS…";
         if (root.wifiDevice) {
-            root.wifiDevice.scannerEnabled = false
-            root.wifiDevice.scannerEnabled = true
+            root.wifiDevice.scannerEnabled = false;
+            root.wifiDevice.scannerEnabled = true;
         }
-        rescanProc.command = ["nmcli", "device", "wifi", "rescan"]
-        rescanProc.running = true
-        scanMsgTimer.restart()
+        rescanProc.command = ["nmcli", "device", "wifi", "rescan"];
+        rescanProc.running = true;
+        scanMsgTimer.restart();
     }
 
     function setBtRadio(on) {
-        const adapter = root.btAdapter
+        const adapter = root.btAdapter;
         if (!adapter)
-            return
-        adapter.enabled = on
+            return;
+        adapter.enabled = on;
         if (!on && adapter.discovering)
-            adapter.discovering = false
-        root.btMessage = on ? "ENABLING BLUETOOTH…" : ""
+            adapter.discovering = false;
+        root.btMessage = on ? "ENABLING BLUETOOTH…" : "";
     }
 
     function handleBtClick(dev) {
         if (!dev)
-            return
-        root.btMessage = ""
+            return;
+        root.btMessage = "";
         if (dev.connected) {
-            dev.disconnect()
-            return
+            dev.disconnect();
+            return;
         }
         if (dev.pairing) {
-            dev.cancelPair()
-            root.btPendingAddr = ""
-            return
+            dev.cancelPair();
+            root.btPendingAddr = "";
+            return;
         }
         if (dev.paired) {
-            dev.trusted = true
-            root.btPendingAddr = dev.address
-            root.btMessage = "CONNECTING…"
-            dev.connect()
-            return
+            dev.trusted = true;
+            root.btPendingAddr = dev.address;
+            root.btMessage = "CONNECTING…";
+            dev.connect();
+            return;
         }
         if (root.btPendingAddr === dev.address)
-            return
-        root.btPendingAddr = dev.address
-        root.btMessage = "PAIRING…"
-        dev.pair()
+            return;
+        root.btPendingAddr = dev.address;
+        root.btMessage = "PAIRING…";
+        dev.pair();
     }
 
     function toggleBtScan() {
-        const adapter = root.btAdapter
+        const adapter = root.btAdapter;
         if (!adapter)
-            return
+            return;
         if (adapter.discovering) {
-            adapter.discovering = false
-            btScanTimer.stop()
+            adapter.discovering = false;
+            btScanTimer.stop();
             if (root.btMessage.length > 0)
-                root.btMessage = ""
+                root.btMessage = "";
         } else {
-            adapter.discovering = true
-            root.btMessage = "SCANNING FOR DEVICES…"
-            btScanTimer.restart()
+            adapter.discovering = true;
+            root.btMessage = "SCANNING FOR DEVICES…";
+            btScanTimer.restart();
         }
     }
 
     function openTerminalTool(command) {
-        KovaState.drawerOpen = false
-        launcher.command = ["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e"].concat(command)
-        launcher.running = true
+        KovaState.drawerOpen = false;
+        launcher.command = ["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e"].concat(command);
+        launcher.running = true;
     }
 
     // -------------------------------------------------------------- Processes
 
-    Process { id: rescanProc }
-    Process { id: launcher }
+    Process {
+        id: rescanProc
+    }
+    Process {
+        id: launcher
+    }
 
     Timer {
         id: scanMsgTimer
         interval: 4500
         repeat: false
-        onTriggered: if (root.wifiMessage === "SCANNING FOR NETWORKS…") root.wifiMessage = ""
+        onTriggered: if (root.wifiMessage === "SCANNING FOR NETWORKS…")
+            root.wifiMessage = ""
     }
 
     Timer {
@@ -390,9 +396,9 @@ KovaPanel {
         repeat: false
         onTriggered: {
             if (root.btAdapter)
-                root.btAdapter.discovering = false
+                root.btAdapter.discovering = false;
             if (root.btMessage === "SCANNING FOR DEVICES…")
-                root.btMessage = ""
+                root.btMessage = "";
         }
     }
 
@@ -404,12 +410,12 @@ KovaPanel {
         onTriggered: {
             if (Networking.backend !== NetworkBackendType.None) {
                 if (Networking.wifiHardwareEnabled && !Networking.wifiEnabled)
-                    Networking.wifiEnabled = true
+                    Networking.wifiEnabled = true;
                 if (root.wifiDevice)
-                    root.wifiDevice.scannerEnabled = true
+                    root.wifiDevice.scannerEnabled = true;
             }
             if (root.btAdapter && !root.btAdapter.enabled && !root.btBlocked)
-                root.btAdapter.enabled = true
+                root.btAdapter.enabled = true;
         }
     }
 
@@ -429,18 +435,21 @@ KovaPanel {
         Layout.fillWidth: true
         implicitHeight: 44
         radius: 10
-        color: wifiRow.connected ? Tokens.liveAccentSoft
-             : wifiRow.isPending ? Tokens.controlHover
-             : wifiArea.containsMouse ? Tokens.controlFill
-             : "transparent"
+        color: wifiRow.connected ? Tokens.liveAccentSoft : wifiRow.isPending ? Tokens.controlHover : wifiArea.containsMouse ? Tokens.controlFill : "transparent"
         border.width: Tokens.borderWidth
         border.color: wifiRow.connected || wifiRow.isPending ? Tokens.liveAccentGlow : "transparent"
 
         Behavior on color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
         Behavior on border.color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
 
         RowLayout {
@@ -453,9 +462,7 @@ KovaPanel {
 
             Text {
                 text: wifiRow.secured ? "▲" : "◇"
-                color: wifiRow.connected ? Tokens.liveAccent
-                     : wifiRow.secured ? Tokens.liveTextSecondary
-                     : Tokens.liveTextMuted
+                color: wifiRow.connected ? Tokens.liveAccent : wifiRow.secured ? Tokens.liveTextSecondary : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -475,10 +482,7 @@ KovaPanel {
                 }
 
                 Text {
-                    text: wifiRow.network
-                          ? root.securityLabel(wifiRow.network.security)
-                            + (wifiRow.known ? " · SAVED" : "")
-                          : ""
+                    text: wifiRow.network ? root.securityLabel(wifiRow.network.security) + (wifiRow.known ? " · SAVED" : "") : ""
                     color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: 9
@@ -493,11 +497,7 @@ KovaPanel {
             }
 
             Text {
-                text: wifiRow.connected ? "CONNECTED"
-                    : wifiRow.busy ? "…"
-                    : wifiRow.isPending ? "PASSWORD"
-                    : wifiRow.known ? "SAVED"
-                    : "CONNECT"
+                text: wifiRow.connected ? "CONNECTED" : wifiRow.busy ? "…" : wifiRow.isPending ? "PASSWORD" : wifiRow.known ? "SAVED" : "CONNECT"
                 color: wifiRow.connected || wifiRow.isPending ? Tokens.liveAccent : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
@@ -516,11 +516,11 @@ KovaPanel {
         Connections {
             target: wifiRow.network
             function onConnectionFailed(reason) {
-                root.onWifiFailed(wifiRow.network, reason)
+                root.onWifiFailed(wifiRow.network, reason);
             }
             function onConnectedChanged() {
                 if (wifiRow.network && wifiRow.network.connected)
-                    root.clearWifiPending()
+                    root.clearWifiPending();
             }
         }
     }
@@ -538,17 +538,21 @@ KovaPanel {
         Layout.fillWidth: true
         implicitHeight: 44
         radius: 10
-        color: btRow.connected ? Tokens.liveAccentSoft
-             : btArea.containsMouse ? Tokens.controlFill
-             : "transparent"
+        color: btRow.connected ? Tokens.liveAccentSoft : btArea.containsMouse ? Tokens.controlFill : "transparent"
         border.width: Tokens.borderWidth
         border.color: btRow.connected ? Tokens.liveAccentGlow : "transparent"
 
         Behavior on color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
         Behavior on border.color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
 
         RowLayout {
@@ -561,9 +565,7 @@ KovaPanel {
 
             Text {
                 text: btRow.device && btRow.device.icon === "audio-card" ? "◉" : "◆"
-                color: btRow.connected ? Tokens.liveAccent
-                     : btRow.paired ? Tokens.liveTextSecondary
-                     : Tokens.liveTextMuted
+                color: btRow.connected ? Tokens.liveAccent : btRow.paired ? Tokens.liveTextSecondary : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
             }
@@ -592,10 +594,7 @@ KovaPanel {
 
             Text {
                 text: root.deviceStatus(btRow.device)
-                color: btRow.connected ? Tokens.liveAccent
-                     : btRow.pairing || btRow.connecting ? Tokens.statusWarn
-                     : btRow.paired ? Tokens.liveTextSecondary
-                     : Tokens.liveTextMuted
+                color: btRow.connected ? Tokens.liveAccent : btRow.pairing || btRow.connecting ? Tokens.statusWarn : btRow.paired ? Tokens.liveTextSecondary : Tokens.liveTextMuted
                 font.family: Tokens.fontMono
                 font.pixelSize: 9
                 font.bold: btRow.connected || btRow.pairing || btRow.connecting
@@ -613,44 +612,41 @@ KovaPanel {
         Connections {
             target: btRow.device
             function onPairedChanged() {
-                const dev = btRow.device
+                const dev = btRow.device;
                 if (!dev)
-                    return
+                    return;
                 if (dev.paired && root.btPendingAddr === dev.address) {
-                    dev.trusted = true
-                    root.btMessage = "CONNECTING…"
-                    dev.connect()
+                    dev.trusted = true;
+                    root.btMessage = "CONNECTING…";
+                    dev.connect();
                 }
             }
             function onPairingChanged() {
-                const dev = btRow.device
+                const dev = btRow.device;
                 if (!dev)
-                    return
+                    return;
                 if (!dev.pairing && root.btPendingAddr === dev.address && !dev.paired) {
-                    root.btPendingAddr = ""
-                    root.btMessage = "PAIRING FAILED"
+                    root.btPendingAddr = "";
+                    root.btMessage = "PAIRING FAILED";
                 }
             }
             function onConnectedChanged() {
-                const dev = btRow.device
+                const dev = btRow.device;
                 if (!dev)
-                    return
+                    return;
                 if (dev.connected) {
                     if (root.btPendingAddr === dev.address)
-                        root.btPendingAddr = ""
-                    root.btMessage = ""
+                        root.btPendingAddr = "";
+                    root.btMessage = "";
                 }
             }
             function onStateChanged() {
-                const dev = btRow.device
+                const dev = btRow.device;
                 if (!dev)
-                    return
-                if (dev.state === BluetoothDeviceState.Disconnected
-                        && root.btPendingAddr === dev.address
-                        && dev.paired
-                        && !dev.pairing) {
-                    root.btPendingAddr = ""
-                    root.btMessage = "CONNECTION FAILED"
+                    return;
+                if (dev.state === BluetoothDeviceState.Disconnected && root.btPendingAddr === dev.address && dev.paired && !dev.pairing) {
+                    root.btPendingAddr = "";
+                    root.btMessage = "CONNECTION FAILED";
                 }
             }
         }
@@ -662,19 +658,20 @@ KovaPanel {
         id: tabBtn
         property string label: ""
         property bool selected: false
-        signal clicked()
+        signal clicked
 
         Layout.preferredHeight: 28
         Layout.preferredWidth: tabText.implicitWidth + Tokens.spaceLg
         radius: 9
-        color: tabBtn.selected ? Tokens.controlHover
-             : tabArea.containsMouse ? Tokens.controlFill
-             : "transparent"
+        color: tabBtn.selected ? Tokens.controlHover : tabArea.containsMouse ? Tokens.controlFill : "transparent"
         border.width: Tokens.borderWidth
         border.color: tabBtn.selected ? Tokens.liveAccentGlow : "transparent"
 
         Behavior on color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
 
         Text {
@@ -719,13 +716,13 @@ KovaPanel {
                 font.letterSpacing: 0.6
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Text {
                 text: root.tab === 0 ? "WI-FI" : "BLUETOOTH"
-                color: root.tab === 0
-                       ? (root.connectedSsid.length > 0 ? Tokens.liveAccent : Tokens.liveTextMuted)
-                       : (root.btOn ? Tokens.liveAccent : Tokens.liveTextMuted)
+                color: root.tab === 0 ? (root.connectedSsid.length > 0 ? Tokens.liveAccent : Tokens.liveTextMuted) : (root.btOn ? Tokens.liveAccent : Tokens.liveTextMuted)
                 font.family: Tokens.fontMono
                 font.pixelSize: Tokens.textXs
                 font.bold: true
@@ -754,7 +751,9 @@ KovaPanel {
                 onClicked: root.tab = 1
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             KovaToggle {
                 Layout.alignment: Qt.AlignVCenter
@@ -762,9 +761,9 @@ KovaPanel {
                 enabled: root.tab === 0 ? root.nmAvailable : root.btAvailable
                 onToggled: checked => {
                     if (root.tab === 0)
-                        root.setWifiRadio(checked)
+                        root.setWifiRadio(checked);
                     else
-                        root.setBtRadio(checked)
+                        root.setBtRadio(checked);
                 }
             }
         }
@@ -870,7 +869,9 @@ KovaPanel {
                     onClicked: root.refreshWifi()
                 }
 
-                Item { Layout.fillWidth: true }
+                Item {
+                    Layout.fillWidth: true
+                }
 
                 KovaButton {
                     Layout.preferredHeight: 30
@@ -938,7 +939,9 @@ KovaPanel {
                     onClicked: root.toggleBtScan()
                 }
 
-                Item { Layout.fillWidth: true }
+                Item {
+                    Layout.fillWidth: true
+                }
 
                 KovaButton {
                     Layout.preferredHeight: 30

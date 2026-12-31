@@ -34,16 +34,7 @@ PanelWindow {
 
     Region {
         id: drawerBlur
-        regions: [
-            headerCard.blurRegion,
-            clockCard.blurRegion,
-            workspaceCard.blurRegion,
-            quickCard.blurRegion,
-            connectivityCard.blurRegion,
-            telemetryCard.blurRegion,
-            gitCard.blurRegion,
-            mediaCard.blurRegion
-        ]
+        regions: [headerCard.blurRegion, clockCard.blurRegion, workspaceCard.blurRegion, quickCard.blurRegion, connectivityCard.blurRegion, telemetryCard.blurRegion, gitCard.blurRegion, mediaCard.blurRegion]
     }
 
     // Backdrop click to close
@@ -111,7 +102,9 @@ PanelWindow {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Item {
+                        Layout.fillWidth: true
+                    }
 
                     // Single close button (×) — removed duplicate LOCK button
                     Rectangle {
@@ -123,7 +116,10 @@ PanelWindow {
                         border.color: closeArea.containsMouse ? Tokens.cardBorder : "transparent"
 
                         Behavior on color {
-                            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                            ColorAnimation {
+                                duration: Tokens.animFast
+                                easing.type: Easing.OutCubic
+                            }
                         }
 
                         Text {

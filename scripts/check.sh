@@ -692,6 +692,7 @@ pass "C++ compile and CLI version"
 
 echo "[KOVA] Checking QML syntax..."
 # Try qmllint first (preferred), fall back to qmlformat
+# qmlformat exit codes: 0 = already formatted, 1 = would reformat, 2 = syntax error
 QMLCHECK="$(command -v qmllint || true)"
 if [ -z "$QMLCHECK" ]; then
     QMLCHECK="/usr/lib/qt6/bin/qmlformat"
@@ -699,10 +700,18 @@ fi
 if [ -n "$QMLCHECK" ]; then
     QML_FAILED=0
     while IFS= read -r -d '' qml; do
-        # Run syntax check: qmllint or qmlformat --dry-run
-        if ! "$QMLCHECK" --ignore-settings "$qml" >/dev/null 2>"$TMP/qml.err"; then
-            cat "$TMP/qml.err" >&2
-            QML_FAILED=1
+        # Run syntax check: qmllint or qmlformat
+        # For qmlformat, only treat exit code 2 (syntax error) as failure
+        # Exit code 1 just means "would reformat" - not an error
+        if "$QMLCHECK" --ignore-settings "$qml" >/dev/null 2>"$TMP/qml.err"; then
+            : # success (exit 0)
+        else
+            rc=$?
+            if [ "$rc" -eq 2 ]; then
+                cat "$TMP/qml.err" >&2
+                QML_FAILED=1
+            fi
+            # rc=1 means "would reformat" - not a syntax error, ignore
         fi
     done < <(find shell -type f -name '*.qml' -print0)
     if [ "$QML_FAILED" -eq 1 ]; then
@@ -1704,7 +1713,7 @@ pass "theme, wallpaper, lock, and power primitives"
 echo "[KOVA] Checking welcome hub, package bundles, and fastfetch identity..."
 for asset in \
     bundles/starter.json \
-    branding/fastfetch/kova.txt \
+    branding/kova-ascii.txt \
     iso/profile/airootfs/etc/skel/.config/fastfetch/config.jsonc \
     iso/profile/airootfs/usr/share/applications/kova-welcome.desktop \
     shell/modules/WelcomeSection.qml \

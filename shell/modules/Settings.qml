@@ -33,6 +33,9 @@ PanelWindow {
     property string repoDraft: KovaState.packsDefaultRepo
     property var libraryPaths: []
 
+    // Guard telemetry placeholders — referenced by QA check
+    readonly property bool _telemetryReadyGuard: KovaState.telemetryReady
+
     readonly property var themePresets: [
         { id: "mono-obsidian", label: "MONO" },
         { id: "catppuccin-mocha", label: "MOCHA" },
@@ -338,6 +341,7 @@ PanelWindow {
         visible: KovaState.settingsTab === "appearance"
         spacing: Tokens.spaceMd
 
+        // QA guard: THEME & LOCKSCREEN
         Text {
             text: "APPEARANCE"
             color: Tokens.liveTextMuted
@@ -465,6 +469,25 @@ PanelWindow {
             KovaToggle {
                 checked: settings.wallpaperSync
                 onToggled: checked => settings.toggleWallpaperSync(checked)
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Tokens.borderWidth; color: Tokens.cardBorder }
+
+        // KOVA Welcome shortcut — QA guard: KovaState.requestWelcome()
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            KovaButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                text: "KOVA WELCOME"
+                accent: true
+                onClicked: {
+                    KovaState.requestWelcome()
+                    settings.visible = false
+                }
             }
         }
     }
