@@ -77,6 +77,26 @@ checking graceful "no hardware" fallbacks.
   `kova-wallpaper set` syncs state; `kova-doctor --json` emits valid JSON;
   `kova-session lock|logout|suspend|reboot|poweroff` dispatches through
   Quickshell/Hyprland/systemctl with fallbacks.
+- [ ] First login shows only a subtle `HELLO` bar chip and never auto-opens an
+  overlay; opening from the chip, `KOVA Welcome` launcher entry, Settings
+  `WELCOME` button, `KOVA Welcome` desktop entry, or `kova-hello` opens the
+  welcome section inside the Settings drawer. Opening updates
+  `~/.local/state/kova/welcome.state.json` (
+  `last_seen_version`, `last_shown_at`, `shown_count`) without touching
+  `state.json`; `Don't show again`/`Mark setup complete` hide it permanently;
+  `kova-welcome-check --force` never overrides disabled/dismissed/completed.
+- [ ] `kova-pkg list`, `preview`, and `install --dry-run` work offline and never
+  invoke `pkexec`, Flatpak, AUR helpers, or the network; real pacman installs
+  use `pkexec /usr/bin/pacman -S --needed --noconfirm -- ...`; optional AUR
+  packages stay skipped unless `--with-aur` runs as a normal user in a
+  terminal; missing Flatpak/AUR/polkit-agent/network degrade cleanly with a
+  manual `sudo` hint.
+- [ ] `kova-hello` opens the welcome section over Quickshell IPC and falls back
+  to a plain-text TUI/cheatsheet on a TTY without Quickshell; it refuses root.
+- [ ] Login-shell `fastfetch` shows the KOVA ASCII mark from
+  `/usr/share/kova/branding/fastfetch/kova.txt` with token colors; editing
+  `~/.config/fastfetch/config.jsonc` or `logo.source` works without root, a
+  shadow `fastfetch` binary, or template-sync clobbering user edits.
 - [ ] Screenshot (`Print`) saves to `~/Pictures/Screenshots` and shows a toast.
 - [ ] Lock screen (`Super+L`) locks and unlocks with the live password (`kova`)
   through the dedicated `quickshell` PAM service and aborts cleanly on IPC unlock.
@@ -107,7 +127,17 @@ checking graceful "no hardware" fallbacks.
 - [ ] SDDM shows the KOVA logo or branding elements.
 - [ ] Log in as created user; desktop starts with the KOVA branded wallpaper.
 - [ ] `~/.config` seeded with KOVA defaults.
-- [ ] `fastfetch`/welcome or shell MOTD shows KOVA identity.
+- [ ] `fastfetch` shows the KOVA ASCII identity using the default token colors;
+  `~/.config/fastfetch/config.jsonc` is editable and `fastfetch` is not
+  shadowed by a wrapper.
+- [ ] First login after install shows only the subtle `HELLO` bar chip; the
+  welcome hub opens explicitly and remains suppressed after dismiss/complete
+  or along template updates; `kova-welcome-check` keeps runtime state under
+  `~/.local/state/kova/`, separate from `state.json` v1.
+- [ ] `kova-cli` owns `kova-pkg`, `kova-welcome-check`, `kova-hello`, and
+  `/usr/share/kova/bundles/starter.json`; `kova-desktop` owns
+  `WelcomeSection.qml`, `kova-welcome.desktop`, and the fastfetch logo/config
+  template; `fastfetch` is installed and present in package manifests.
 - [ ] Hyprland session works; Niri session works as alternate.
 - [ ] Telemetry starts with neutral `--` placeholders and updates truthfully.
 - [ ] Git widget correctly identifies `$HOME` repository state (or "NO REPO").

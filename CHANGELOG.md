@@ -59,6 +59,25 @@ All notable changes to KOVA Linux are recorded here. Versions follow the
   checks. `kova-wallpaper` remains a compatibility wrapper and delegates
   `set`/`next`/`random` to the state-aware engine; `Alt+Shift+W` cycles local
   wallpapers and `Alt+W` opens the TermWall browser.
+- **Welcome hub and starter bundles**: Added a quiet, explicit welcome hub
+  inside the existing Settings drawer (`WelcomeSection.qml`) with a subtle
+  `HELLO` bar chip, launcher/desktop entries, and `kova-hello` IPC/TUI
+  launcher. Added `kova-welcome-check` with state under
+  `~/.local/state/kova/welcome.state.json` (first-run, major/minor version,
+  cooldown, dismiss/complete gating, `--force`, atomic writes, invalid-state
+  backup, no `state.json`/`kova-apply` coupling) and `kova-pkg` with
+  `/usr/share/kova/bundles/starter.json` (`dev-systems`, `media-rice`,
+  `vm-guest`) plus validated `~/.config/kova/bundles/` overrides. `kova-pkg`
+  previews/dry-runs without escalation, installs pacman packages via `pkexec`
+  with argv separators, uses user Flatpak only when available, keeps optional
+  AUR packages opt-in from a terminal, and degrades cleanly when backends or
+  polkit agents are missing. `kova-doctor` validates welcome state/manifests
+  and reports optional package backends.
+- **KOVA fastfetch identity**: Added `branding/fastfetch/kova.txt` and an
+  editable default `~/.config/fastfetch/config.jsonc` using KOVA token colors
+  and compact modules, shipped via package/template sync and login-shell
+  `.zshrc` invocation. `fastfetch` is included in the live/installed package
+  manifests and `kova-desktop` dependencies without shadowing the binary.
 - **Session/power overlay menu**: Bar power control opens an overlay
   `PanelWindow` with confirmation for logout, suspend, reboot, and poweroff
   plus `Escape`/outside-click cancel. Merged `kova-session` power subcommands

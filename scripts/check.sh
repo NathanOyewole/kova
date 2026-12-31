@@ -24,7 +24,8 @@ while IFS= read -r -d '' script; do
     bash -n "$script"
 done < <(find scripts iso/profile/airootfs -type f -name '*.sh' -print0)
 for helper in scripts/kova-wallpaper scripts/kova-apply scripts/kova-wall \
-        scripts/kova-theme scripts/kova-pack scripts/kova-doctor; do
+        scripts/kova-theme scripts/kova-pack scripts/kova-pkg \
+        scripts/kova-welcome-check scripts/kova-hello scripts/kova-doctor; do
     bash -n "$helper"
 done
 pass "bash syntax"
@@ -61,7 +62,7 @@ for pkg in linux hyprland niri quickshell kitty sddm grub mkinitcpio \
 done
 for pkg in plymouth memtest86+ kova-system openssh imagemagick \
     dconf qt6ct gtk4 adwaita-icon-theme papirus-icon-theme \
-    gnome-themes-extra gsettings-desktop-schemas termwall matugen; do
+    gnome-themes-extra gsettings-desktop-schemas termwall matugen fastfetch; do
     array_contains_exact "$pkg" "${INSTALLED_PKGS[@]}" \
         || fail "required installed package missing: $pkg"
     array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
@@ -799,6 +800,18 @@ test -f "$TMP/root/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua" 
     || fail "bundled hyprland.lua template missing"
 test -f "$TMP/root/usr/share/kova/compositor/hyprland.lua" \
     || fail "bundled hyprland.lua compositor config missing"
+test -x "$TMP/root/usr/local/bin/kova-pkg" \
+    || fail "bundled kova-pkg missing"
+test -x "$TMP/root/usr/local/bin/kova-welcome-check" \
+    || fail "bundled kova-welcome-check missing"
+test -x "$TMP/root/usr/local/bin/kova-hello" \
+    || fail "bundled kova-hello missing"
+test -f "$TMP/root/usr/share/kova/bundles/starter.json" \
+    || fail "bundled starter bundle manifest missing"
+test -f "$TMP/root/usr/share/kova/branding/fastfetch/kova.txt" \
+    || fail "bundled fastfetch logo missing"
+test -f "$TMP/root/usr/share/kova/templates/etc/skel/.config/fastfetch/config.jsonc" \
+    || fail "bundled fastfetch config template missing"
 test -x "$TMP/root/usr/local/bin/kova-install" \
     || fail "bundled kova-install missing"
 test -x "$TMP/root/usr/local/bin/kova-install-helium" \
@@ -820,7 +833,8 @@ test -f "$TMP/root/usr/share/kova/templates/etc/plymouth/plymouthd.conf" \
 test -f "$TMP/root/usr/share/glib-2.0/schemas/99_kova.gschema.override" \
     || fail "bundled glib schema override missing"
 if [ -e "$TMP/root/etc/skel/.zshrc" ] || [ -e "$TMP/root/etc/issue" ] \
-    || [ -e "$TMP/root/etc/plymouth/plymouthd.conf" ]; then
+    || [ -e "$TMP/root/etc/plymouth/plymouthd.conf" ] \
+    || [ -e "$TMP/root/etc/skel/.config/fastfetch/config.jsonc" ]; then
     fail "update bundle must install system configs through safe templates, not raw /etc overwrites"
 fi
 test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.plymouth" \
@@ -837,6 +851,7 @@ for asset in \
     usr/share/kova/branding/boot/grub/kova/background.png \
     usr/share/kova/branding/boot/plymouth/kova/kova.script \
     usr/share/kova/branding/boot/plymouth/kova/descriptor.png \
+    usr/share/kova/branding/fastfetch/kova.txt \
     usr/share/kova/branding/tokens/colors.json \
     usr/share/icons/hicolor/scalable/apps/kova.svg; do
     test -f "$TMP/root/$asset" || fail "bundled brand asset missing: $asset"
@@ -1115,6 +1130,10 @@ if command -v makepkg >/dev/null 2>&1 \
         usr/local/bin/kova-postinstall \
         usr/local/bin/kova-install \
         usr/local/bin/kova-scan \
+        usr/local/bin/kova-pkg \
+        usr/local/bin/kova-welcome-check \
+        usr/local/bin/kova-hello \
+        usr/share/kova/bundles/starter.json \
         usr/libexec/kova/kova-telemetry \
         usr/libexec/kova/kova-radio-init \
         usr/libexec/kova/kova-system-sync \
@@ -1133,10 +1152,12 @@ if command -v makepkg >/dev/null 2>&1 \
         usr/share/kova/compositor/niri.kdl \
         usr/share/kova/branding/tokens/colors.json \
         usr/share/kova/branding/boot/plymouth/kova/kova.script \
+        usr/share/kova/branding/fastfetch/kova.txt \
         usr/share/kova/templates/etc/os-release \
         usr/share/kova/templates/etc/skel/.zshrc \
         usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua \
         usr/share/kova/templates/etc/skel/.config/niri/config.kdl \
+        usr/share/kova/templates/etc/skel/.config/fastfetch/config.jsonc \
         usr/share/kova/templates/etc/pam.d/quickshell \
         usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf \
         usr/share/kova/templates/etc/dconf/db/local.d/00-kova \
@@ -1146,9 +1167,11 @@ if command -v makepkg >/dev/null 2>&1 \
         usr/share/icons/hicolor/scalable/apps/kova.svg \
         usr/share/wayland-sessions/kova-hyprland.desktop \
         usr/share/wayland-sessions/kova-niri.desktop \
+        usr/share/applications/kova-welcome.desktop \
         usr/share/kova/branding/glib-2.0/schemas/99_kova.gschema.override \
         etc/skel/.zshrc \
         etc/skel/.config/hypr/hyprland.lua \
+        etc/skel/.config/fastfetch/config.jsonc \
         etc/skel/.config/gtk-3.0/settings.ini \
         etc/gtk-3.0/settings.ini \
         etc/gtk-4.0/settings.ini \
@@ -1167,7 +1190,7 @@ if command -v makepkg >/dev/null 2>&1 \
         | grep -q '^depend = kova-cli$' \
         || fail "kova-desktop must depend on kova-cli"
     for dep in gtk3 gtk4 dconf qt6ct adwaita-icon-theme papirus-icon-theme \
-               gnome-themes-extra gsettings-desktop-schemas termwall matugen; do
+               gnome-themes-extra gsettings-desktop-schemas termwall matugen fastfetch; do
         tar --zstd -xOf "$PKG_DESKTOP" .PKGINFO \
             | grep -q "^depend = ${dep}$" \
             || fail "kova-desktop missing dependency: $dep"
@@ -1182,6 +1205,7 @@ if command -v makepkg >/dev/null 2>&1 \
         && grep -Fq "'etc/pacman.d/kova-repo.conf'" packaging/PKGBUILD \
         && grep -Fq "'etc/pam.d/quickshell'" packaging/PKGBUILD \
         && grep -Fq "'etc/xdg/qt6ct/qt6ct.conf'" packaging/PKGBUILD \
+        && grep -Fq "'etc/skel/.config/fastfetch/config.jsonc'" packaging/PKGBUILD \
         || fail "split packages must track config files as backup files"
     for forbidden in \
         etc/os-release \
@@ -1309,7 +1333,8 @@ done
 pass "TermWall and adaptive wallpaper integration"
 
 echo "[KOVA] Checking theme, wallpaper, lock, and power primitives..."
-for helper in kova-apply kova-wall kova-theme kova-pack kova-doctor kova-session.sh; do
+for helper in kova-apply kova-wall kova-theme kova-pack kova-pkg \
+    kova-welcome-check kova-hello kova-doctor kova-session.sh; do
     [ -x "scripts/$helper" ] || fail "scripts/$helper must be executable"
 done
 [ -L scripts/kova-session ] || fail "scripts/kova-session must be a symlink"
@@ -1317,7 +1342,8 @@ done
     || fail "scripts/kova-session must point at kova-session.sh"
 grep -Fq "'imagemagick'" packaging/PKGBUILD \
     || fail "kova-cli must depend on imagemagick for lock pre-bake and analysis"
-for helper in kova-apply kova-wall kova-theme kova-pack kova-doctor; do
+for helper in kova-apply kova-wall kova-theme kova-pack kova-pkg \
+    kova-welcome-check kova-hello kova-doctor; do
     grep -Fq "install -Dm755 \"\$REPO_DIR/scripts/$helper\" \"\$ROOT/usr/local/bin/$helper\"" \
         scripts/build-update.sh \
         || fail "build-update must stage $helper"
@@ -1674,6 +1700,320 @@ if grep -Fq 'sh", "-c", "kova channel' shell/modules/Settings.qml \
     fail "Settings must not shell-interpolate channel/profile values"
 fi
 pass "theme, wallpaper, lock, and power primitives"
+
+echo "[KOVA] Checking welcome hub, package bundles, and fastfetch identity..."
+for asset in \
+    bundles/starter.json \
+    branding/fastfetch/kova.txt \
+    iso/profile/airootfs/etc/skel/.config/fastfetch/config.jsonc \
+    iso/profile/airootfs/usr/share/applications/kova-welcome.desktop \
+    shell/modules/WelcomeSection.qml \
+    scripts/kova-pkg scripts/kova-welcome-check scripts/kova-hello; do
+    [ -s "$asset" ] || fail "missing welcome/fastfetch asset: $asset"
+done
+for helper in kova-pkg kova-welcome-check kova-hello; do
+    [ -x "scripts/$helper" ] || fail "scripts/$helper must be executable"
+done
+jq -e '
+    .version == 1 and
+    (.bundles | length) == 3 and
+    (all(.bundles[];
+        (.id | type == "string") and
+        (.name | type == "string") and
+        (.summary | type == "string") and
+        (.pacman | type == "array") and
+        (.flatpak | type == "array") and
+        (.aur_optional | type == "array"))) and
+    ([.bundles[].id] | sort) == ["dev-systems", "media-rice", "vm-guest"]
+' bundles/starter.json >/dev/null \
+    || fail "bundles/starter.json must define dev-systems, media-rice, and vm-guest"
+jq -e '
+    .logo.type == "file" and
+    .logo.source == "/usr/share/kova/branding/fastfetch/kova.txt" and
+    .display.color.keys == "#A3E635" and
+    .display.color.title == "#A3E635" and
+    (.modules | type == "array" and length > 0) and
+    (any(.modules[]; type == "object" and .type == "os")) and
+    (any(.modules[]; type == "object" and .type == "shell"))
+' iso/profile/airootfs/etc/skel/.config/fastfetch/config.jsonc >/dev/null \
+    || fail "fastfetch default config must use the KOVA logo and token colors"
+grep -Fq '[[ -o login ]]' iso/profile/airootfs/etc/skel/.zshrc \
+    && grep -Fq 'fastfetch' iso/profile/airootfs/etc/skel/.zshrc \
+    || fail ".zshrc must launch KOVA fastfetch only for login shells"
+if grep -Fq 'fastfetch --logo none' iso/profile/airootfs/etc/skel/.zshrc; then
+    fail ".zshrc must not hide the KOVA fastfetch logo"
+fi
+grep -Fq 'copy_template "skel/.config/fastfetch/config.jsonc"' \
+    scripts/kova-stage-config.sh \
+    || fail "stage-config must ship the fastfetch config template"
+grep -Fq '"skel/.config/fastfetch/config.jsonc"' scripts/kova-system-sync.sh \
+    || fail "system-sync must manage the fastfetch config template"
+grep -Fq 'install -Dm644 "$REPO_DIR/bundles/starter.json" "$AIROOT/usr/share/kova/bundles/starter.json"' \
+    scripts/build-iso.sh \
+    || fail "build-iso must stage the starter bundle manifest"
+grep -Fq 'install -Dm644 "$REPO_DIR/bundles/starter.json" "$ROOT/usr/share/kova/bundles/starter.json"' \
+    scripts/build-update.sh \
+    || fail "build-update must stage the starter bundle manifest"
+grep -Fq 'install -Dm644 "$_source_dir/bundles/starter.json"' packaging/PKGBUILD \
+    || fail "PKGBUILD must install the starter bundle manifest"
+for needle in \
+    'WelcomeSection {' \
+    'function onWelcomeRevisionChanged()' \
+    'kova-welcome-check", "--mark-shown"'; do
+    grep -Fq "$needle" shell/modules/Settings.qml \
+        || fail "Settings missing welcome wiring: $needle"
+done
+for needle in \
+    'property bool welcomeEligible: false' \
+    'function requestWelcome()' \
+    'if (locked)'; do
+    grep -Fq "$needle" shell/core/State.qml \
+        || fail "State.qml missing welcome wiring: $needle"
+done
+for needle in \
+    'function openWelcome(): void' \
+    'KovaState.requestWelcome()' \
+    'command: ["kova-welcome-check"]'; do
+    grep -Fq "$needle" shell/shell.qml \
+        || fail "shell.qml missing welcome wiring: $needle"
+done
+grep -Fq 'KovaState.welcomeEligible' shell/modules/Bar.qml \
+    && grep -Fq 'KovaState.requestWelcome()' shell/modules/Bar.qml \
+    || fail "Bar must show a gated welcome chip that opens the welcome section"
+grep -Fq 'KovaState.requestWelcome()' shell/modules/Settings.qml \
+    || fail "Settings must provide a welcome shortcut"
+grep -Fq 'KOVA Welcome' shell/modules/Launcher.qml \
+    && grep -Fq 'kova-hello' shell/modules/Launcher.qml \
+    || fail "Launcher must expose the KOVA Welcome entry"
+for needle in \
+    'kova-pkg' \
+    'kova-welcome-check' \
+    'function dryRunSelected()' \
+    'function installSelected()' \
+    'command = ["kova-welcome-check", "--complete"]'; do
+    grep -Fq -- "$needle" shell/modules/WelcomeSection.qml \
+        || fail "WelcomeSection missing behavior: $needle"
+done
+
+if ! (
+    set -euo pipefail
+    die() { printf 'welcome/bundle check failed: %s\n' "$*" >&2; exit 1; }
+
+    W="$TMP/welcome"
+    mkdir -p "$W/home" "$W/bin"
+    export HOME="$W/home"
+    export XDG_CONFIG_HOME="$HOME/.config"
+    export XDG_STATE_HOME="$HOME/.local/state"
+    export XDG_DATA_HOME="$HOME/.local/share"
+    export PATH="$REPO_DIR/scripts:$W/bin:$PATH"
+    export KOVA_NOW=1700000000
+    WSTATE="$XDG_STATE_HOME/kova/welcome.state.json"
+
+    # Gate rules: first run, cooldown, major/minor bump, force, dismiss/complete/disable.
+    [ "$(kova-welcome-check)" = "SHOW" ] || die "first run must be eligible"
+    kova-welcome-check --json | jq -e \
+        --arg v "$VERSION" '.show == true and .reason == "first-run" and .version == $v' \
+        >/dev/null || die "first-run JSON gate"
+    kova-welcome-check --mark-shown
+    jq -e --arg v "$VERSION" --argjson now 1700000000 \
+        '.shown_count == 1 and .last_shown_at == $now and .last_seen_version == $v and
+         .dismissed_permanently == false and .completed == false and .enabled == true' \
+        "$WSTATE" >/dev/null || die "mark-shown state update"
+    [ "$(KOVA_NOW=$((1700000000 + 20 * 86400)) kova-welcome-check)" = "HIDE" ] \
+        || die "cooldown active before 21 days"
+    [ "$(KOVA_NOW=$((1700000000 + 21 * 86400)) kova-welcome-check)" = "SHOW" ] \
+        || die "cooldown elapsed should show"
+    printf '0.1.3\n' > "$W/version"
+    [ "$(KOVA_VERSION_FILE="$W/version" KOVA_NOW=1700000001 kova-welcome-check)" = "HIDE" ] \
+        || die "patch bump must not trigger welcome"
+    [ "$(KOVA_VERSION_FILE="$W/version" KOVA_NOW=1700000001 kova-welcome-check --force)" = "SHOW" ] \
+        || die "force must bypass gating"
+    printf '0.2.0\n' > "$W/version"
+    [ "$(KOVA_VERSION_FILE="$W/version" KOVA_NOW=1700000001 kova-welcome-check)" = "SHOW" ] \
+        || die "minor version bump should show"
+    kova-welcome-check --dismiss
+    jq -e '.dismissed_permanently == true' "$WSTATE" >/dev/null \
+        || die "dismiss state update"
+    [ "$(KOVA_VERSION_FILE="$W/version" KOVA_NOW=$((1700000000 + 999999)) kova-welcome-check --force)" = "HIDE" ] \
+        || die "dismissed welcome must hide forever"
+    jq '.dismissed_permanently = false | .completed = true' "$WSTATE" > "$WSTATE.tmp"
+    mv "$WSTATE.tmp" "$WSTATE"
+    [ "$(KOVA_VERSION_FILE="$W/version" KOVA_NOW=$((1700000000 + 999999)) kova-welcome-check --force)" = "HIDE" ] \
+        || die "completed welcome must hide forever"
+    jq '.completed = false | .enabled = false' "$WSTATE" > "$WSTATE.tmp"
+    mv "$WSTATE.tmp" "$WSTATE"
+    [ "$(kova-welcome-check)" = "HIDE" ] || die "disabled welcome must hide"
+    echo 'not-json' > "$WSTATE"
+    [ "$(kova-welcome-check 2>/dev/null)" = "SHOW" ] \
+        || die "invalid welcome state should reset to first-run"
+    compgen -G "$WSTATE.bak.*" >/dev/null || die "invalid state must be backed up"
+    kova-welcome-check --mark-shown
+
+    # Bundle manifest validation, user overrides, and deterministic catalog.
+    B="$W/bundles"
+    mkdir -p "$B/system" "$XDG_CONFIG_HOME/kova/bundles"
+    cp "$REPO_DIR/bundles/starter.json" "$B/system/starter.json"
+    cat > "$XDG_CONFIG_HOME/kova/bundles/override.json" <<'EOF'
+{"version":1,"bundles":[
+ {"id":"dev-systems","name":"Custom Dev","summary":"override","pacman":["fish"],"flatpak":[],"aur_optional":[]},
+ {"id":"extra","name":"Extra","summary":"extra","pacman":["neovim"],"flatpak":["org.gnome.Calculator"],"aur_optional":["vesktop"]}
+]}
+EOF
+cat > "$XDG_CONFIG_HOME/kova/bundles/invalid.json" <<'EOF'
+{"version":1,"bundles":[
+ {"id":"bad-pkg","name":"Bad Package","pacman":["--evil"],"flatpak":[],"aur_optional":[]},
+ {"id":"BadID","name":"Bad ID","pacman":["ok"],"flatpak":[],"aur_optional":[]}
+]}
+EOF
+echo 'not json' > "$XDG_CONFIG_HOME/kova/bundles/broken.json"
+export KOVA_BUNDLE_DIR="$B/system"
+kova-pkg list --json > "$W/list.json" 2>/dev/null
+jq -e '
+    (.bundles | length) == 4 and
+    ([.bundles[].id] | index("extra") != null) and
+    ([.bundles[].id] | index("bad-pkg") == null) and
+    ([.bundles[].id] | index("BadID") == null) and
+    (.bundles[] | select(.id == "dev-systems") | .name == "Custom Dev" and .pacman == ["fish"])
+' "$W/list.json" >/dev/null || die "bundle validation or user override failed"
+
+    # Mock backends for planner tests. Keep the planner non-root for deterministic output.
+    mkdir -p "$W/pkgbin"
+    cat > "$W/pkgbin/id" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "-u" ]; then printf '1000\n'; exit 0; fi
+exec /usr/bin/id "$@"
+EOF
+    cat > "$W/pkgbin/pkexec" <<'EOF'
+#!/usr/bin/env bash
+printf 'pkexec %s\n' "$*" >> "$MOCK_LOG"
+exit "${MOCK_PKEXEC_RC:-0}"
+EOF
+    cat > "$W/pkgbin/flatpak" <<'EOF'
+#!/usr/bin/env bash
+printf 'flatpak %s\n' "$*" >> "$MOCK_LOG"
+if [ "${1:-}" = "remotes" ]; then printf 'flathub\n'; fi
+exit "${MOCK_FLATPAK_RC:-0}"
+EOF
+    cat > "$W/pkgbin/paru" <<'EOF'
+#!/usr/bin/env bash
+printf 'paru %s\n' "$*" >> "$MOCK_LOG"
+exit "${MOCK_PARU_RC:-0}"
+EOF
+    cat > "$W/pkgbin/yay" <<'EOF'
+#!/usr/bin/env bash
+printf 'yay %s\n' "$*" >> "$MOCK_LOG"
+exit 0
+EOF
+    chmod +x "$W/pkgbin/"*
+    export MOCK_LOG="$W/pkg-mock.log"
+    : > "$MOCK_LOG"
+
+    PATH="$W/pkgbin:$PATH" kova-pkg preview extra > "$W/preview.out"
+    grep -Fq 'pacman: neovim' "$W/preview.out" || die "preview pacman list"
+    grep -Fq 'flatpak: org.gnome.Calculator' "$W/preview.out" || die "preview flatpak list"
+    grep -Fq 'aur_optional: vesktop' "$W/preview.out" || die "preview AUR list"
+    grep -Fq 'backends: flatpak=available aur_helper=paru' "$W/preview.out" \
+        || die "preview backend detection"
+    [ ! -s "$MOCK_LOG" ] || die "preview must not invoke package backends"
+
+    PATH="$W/pkgbin:$PATH" kova-pkg install --dry-run dev-systems extra > "$W/dry.out"
+    grep -Fq 'pkexec /usr/bin/pacman -S --needed --noconfirm -- fish neovim' "$W/dry.out" \
+        || die "dry-run pacman plan"
+    grep -Fq 'flatpak install --user --assumeyes org.gnome.Calculator' "$W/dry.out" \
+        || die "dry-run flatpak plan"
+    grep -Fq 'skipped (requires --with-aur from a terminal): vesktop' "$W/dry.out" \
+        || die "dry-run must skip optional AUR by default"
+    [ ! -s "$MOCK_LOG" ] || die "dry-run must not invoke package backends"
+
+    PATH="$W/pkgbin:$PATH" kova-pkg install --dry-run --with-aur extra > "$W/dry-aur.out"
+    grep -Fq 'paru -S --needed -- vesktop' "$W/dry-aur.out" \
+        || die "dry-run opt-in AUR plan"
+    [ ! -s "$MOCK_LOG" ] || die "dry-run --with-aur must not invoke backends"
+
+    : > "$MOCK_LOG"
+    env -u DISPLAY -u WAYLAND_DISPLAY PATH="$W/pkgbin:$PATH" \
+        kova-pkg install dev-systems extra > "$W/install.out"
+    grep -Fq 'pkexec /usr/bin/pacman -S --needed --noconfirm -- fish neovim' "$MOCK_LOG" \
+        || die "install must use pkexec pacman with argv separator"
+    grep -Fq 'flatpak install --user --assumeyes org.gnome.Calculator' "$MOCK_LOG" \
+        || die "install must use user flatpak"
+    if grep -Fq 'paru -S' "$MOCK_LOG"; then
+        die "default install must not invoke AUR helpers"
+    fi
+    grep -Fq 'Skipping optional AUR packages' "$W/install.out" \
+        || die "default install must report skipped AUR packages"
+
+    : > "$MOCK_LOG"
+    env -u DISPLAY -u WAYLAND_DISPLAY PATH="$W/pkgbin:$PATH" \
+        kova-pkg install --with-aur extra > "$W/install-aur.out"
+    grep -Fq 'paru -S --needed -- vesktop' "$MOCK_LOG" \
+        || die "opt-in AUR install must invoke the helper as the user"
+
+    # Missing optional backends degrade cleanly and never hang.
+    mkdir -p "$W/minbin"
+    for tool in bash env jq find sort tr dirname mktemp mv mkdir cat; do
+        ln -s "$(command -v "$tool")" "$W/minbin/$tool"
+    done
+    cp "$W/pkgbin/id" "$W/minbin/id"
+    chmod +x "$W/minbin/id"
+    PATH="$REPO_DIR/scripts:$W/minbin" KOVA_BUNDLE_DIR="$B/system" \
+        XDG_CONFIG_HOME="$XDG_CONFIG_HOME" kova-pkg preview extra > "$W/min-preview.out"
+    grep -Fq 'backends: flatpak=unavailable aur_helper=none' "$W/min-preview.out" \
+        || die "missing backends must be reported unavailable"
+    PATH="$REPO_DIR/scripts:$W/minbin" KOVA_BUNDLE_DIR="$B/system" \
+        XDG_CONFIG_HOME="$XDG_CONFIG_HOME" kova-pkg install --dry-run --with-aur extra \
+        > "$W/min-dry.out"
+    grep -Fq 'flatpak: skipped (flatpak not installed)' "$W/min-dry.out" \
+        || die "missing flatpak must be skipped cleanly"
+    grep -Fq 'aur_optional: skipped (paru/yay not found)' "$W/min-dry.out" \
+        || die "missing AUR helper must be skipped cleanly"
+    if PATH="$REPO_DIR/scripts:$W/minbin" KOVA_BUNDLE_DIR="$B/system" \
+        XDG_CONFIG_HOME="$XDG_CONFIG_HOME" kova-pkg preview nope >/dev/null 2>&1; then
+        die "unknown bundle must fail"
+    fi
+    if PATH="$REPO_DIR/scripts:$W/minbin" KOVA_BUNDLE_DIR="$B/system" \
+        XDG_CONFIG_HOME="$XDG_CONFIG_HOME" kova-pkg install --bogus extra >/dev/null 2>&1; then
+        die "unknown install option must fail"
+    fi
+    if PATH="$REPO_DIR/scripts:$W/minbin" KOVA_BUNDLE_DIR="$B/system" \
+        XDG_CONFIG_HOME="$XDG_CONFIG_HOME" kova-pkg install extra \
+        >"$W/no-pkexec.out" 2>"$W/no-pkexec.err"; then
+        die "install without pkexec must fail cleanly"
+    fi
+    grep -Eq 'pkexec not found|pacman not found' "$W/no-pkexec.err" \
+        || die "missing pkexec must explain the fallback"
+
+    # Doctor validates welcome state and bundle manifests without failing fatally.
+    env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET \
+        KOVA_BUNDLE_DIR="$B/system" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" \
+        kova-doctor --json > "$W/doctor.json"
+    jq -e '.checks[] | select(.name == "welcome.state.json") | .status == "pass"' \
+        "$W/doctor.json" >/dev/null || die "doctor welcome state check"
+    jq -e '.checks[] | select(.name == "Bundle manifests") |
+           .status == "pass" and (.detail | contains("bundle(s)"))' \
+        "$W/doctor.json" >/dev/null || die "doctor bundle manifest check"
+
+    # kova-hello prefers IPC and degrades to a plain-text fallback.
+    mkdir -p "$W/qbin"
+    cp "$W/pkgbin/id" "$W/qbin/id"
+    cat > "$W/qbin/qs" <<'EOF'
+#!/usr/bin/env bash
+printf 'qs %s\n' "$*" >> "$MOCK_LOG"
+exit "${MOCK_QS_RC:-0}"
+EOF
+    chmod +x "$W/qbin/qs" "$W/qbin/id"
+    : > "$MOCK_LOG"
+    PATH="$W/qbin:$PATH" kova-hello
+    grep -Fq 'qs -p /usr/share/kova/shell ipc call kova openWelcome' "$MOCK_LOG" \
+        || die "kova-hello IPC command"
+    : > "$MOCK_LOG"
+    MOCK_QS_RC=1 PATH="$W/qbin:$PATH" kova-hello </dev/null > "$W/hello-fallback.out"
+    grep -Fq 'kova-pkg' "$W/hello-fallback.out" \
+        || die "kova-hello fallback cheatsheet"
+); then
+    fail "welcome hub, bundle planner, or fastfetch tests failed"
+fi
+pass "welcome hub, package bundles, and fastfetch identity"
 
 echo "[KOVA] Checking config schemas with kova-config-validator..."
 if [ -f "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" ]; then

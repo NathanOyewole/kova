@@ -13,9 +13,10 @@ usage() {
     cat <<'EOF' >&2
 Usage: kova-doctor [--json]
 
-Checks the KOVA session, Quickshell IPC, state.json schema, lock branding
-assets, pre-baked lock background, stray test processes, portal/polkit agents,
-wallpaper palette sync, generated caches, and CLI primitives.
+Checks the KOVA session, Quickshell IPC, state.json schema, welcome state and
+bundle manifests, lock branding assets, pre-baked lock background, stray test
+processes, portal/polkit agents, wallpaper palette sync, generated caches, and
+CLI primitives.
 EOF
 }
 
@@ -228,7 +229,8 @@ check_theme_json() {
 check_cli_tools() {
     local missing=()
     local tool
-    for tool in kova-apply kova-wall kova-theme kova-session kova-pack; do
+    for tool in kova-apply kova-wall kova-theme kova-session kova-pack \
+        kova-pkg kova-welcome-check kova-hello; do
         command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
     done
     if command -v jq >/dev/null 2>&1; then
@@ -237,10 +239,73 @@ check_cli_tools() {
         missing+=("jq")
     fi
     if [ "${#missing[@]}" -eq 0 ]; then
-        add_check "CLI primitives" "pass" "kova-apply, kova-wall, kova-theme, kova-session, kova-pack, jq"
+        add_check "CLI primitives" "pass" "kova-apply, kova-wall, kova-theme, kova-session, kova-pack, kova-pkg, kova-welcome-check, kova-hello, jq"
     else
         add_check "CLI primitives" "warn" "Missing from PATH: ${missing[*]}"
     fi
+}
+
+check_welcome_state() {
+    local welcome_state="$RUNTIME_DIR/welcome.state.json"
+    if [ ! -f "$welcome_state" ]; then
+        add_check "welcome.state.json" "pass" "Not initialized (defaults will be used)"
+        return
+    fi
+    if ! command -v jq >/dev/null 2>&1; then
+        add_check "welcome.state.json" "warn" "jq not available for validation"
+        return
+    fi
+    if jq -e '
+        type == "object" and
+        (.enabled | type == "boolean") and
+        (.mode | type == "string") and
+        (.version | type == "string") and
+        (.last_seen_version | type == "string") and
+        (.last_shown_at | type == "number") and
+        (.cooldown_days | type == "number") and
+        (.dismissed_permanently | type == "boolean") and
+        (.completed | type == "boolean") and
+        (.shown_count | type == "number")
+    ' "$welcome_state" >/dev/null 2>&1; then
+        add_check "welcome.state.json" "pass" "Valid: $welcome_state"
+    else
+        add_check "welcome.state.json" "warn" "Invalid JSON/schema: $welcome_state (will reset on next check)"
+    fi
+}
+
+check_bundle_manifests() {
+    if ! command -v kova-pkg >/dev/null 2>&1; then
+        add_check "Bundle manifests" "warn" "kova-pkg not found in PATH"
+        return
+    fi
+    if ! command -v jq >/dev/null 2>&1; then
+        add_check "Bundle manifests" "warn" "jq not available"
+        return
+    fi
+    local catalog count flatpak_state aur_state pkexec_state
+    if ! catalog="$(kova-pkg list --json 2>/dev/null)"; then
+        add_check "Bundle manifests" "warn" "Could not load bundle catalog"
+        return
+    fi
+    if ! printf '%s' "$catalog" | jq -e '(.bundles | type == "array")' >/dev/null 2>&1; then
+        add_check "Bundle manifests" "warn" "Bundle catalog output was not valid JSON"
+        return
+    fi
+    count="$(printf '%s' "$catalog" | jq -r '.bundles | length')"
+    if [ "$(printf '%s' "$catalog" | jq -r '.backends.flatpak // false')" = "true" ]; then
+        flatpak_state="available"
+    else
+        flatpak_state="unavailable"
+    fi
+    aur_state="$(printf '%s' "$catalog" | jq -r '.backends.aur_helper // ""')"
+    [ -n "$aur_state" ] || aur_state="unavailable"
+    if command -v pkexec >/dev/null 2>&1; then
+        pkexec_state="available"
+    else
+        pkexec_state="unavailable"
+    fi
+    add_check "Bundle manifests" "pass" \
+        "$count bundle(s) · pacman: ready · pkexec: $pkexec_state · flatpak: $flatpak_state (optional) · AUR helper: $aur_state (optional)"
 }
 
 check_optional_deps() {
@@ -265,6 +330,8 @@ run_checks() {
     check_hyprland_signature
     check_qs_ipc
     check_state_json
+    check_welcome_state
+    check_bundle_manifests
     check_lock_logo
     check_lock_background
     check_stray_kitty

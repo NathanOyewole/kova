@@ -71,7 +71,8 @@ kova/
 │   ├── components/     # Pond-adapted glass panels, fields, toggles, buttons
 │   └── modules/        # Bar, Drawer, Connectivity, Background, lock screen, widgets
 ├── compositor/         # Hyprland & Niri configurations
-├── branding/           # os-release, motd, issue, kova-repo.conf, package list
+├── branding/           # os-release, motd, issue, kova-repo.conf, fastfetch logo
+├── bundles/            # Starter bundle manifests (installed to /usr/share/kova/bundles)
 ├── packaging/          # Split PKGBUILD (kova-cli, kova-desktop, kova-system)
 ├── scripts/            # ISO/update/repo builds, installer, post-install, session
 ├── licenses/           # Third-party license texts
@@ -175,7 +176,8 @@ needed, and asks a running Quickshell/Kitty/Hyprland session to reload.
   and falls back to Niri/loginctl. The same script still launches
   `kova-session hyprland|niri` with the crash guard.
 - **`kova-doctor [--json]`** — checks the session environment, Quickshell IPC,
-  `state.json` schema, lock branding/background assets, generated caches,
+  `state.json` schema, welcome runtime state, bundle manifests and optional
+  package backends, lock branding/background assets, generated caches,
   wallpaper sync, portal/polkit agents, stray test processes, and required CLI
   primitives. Human-readable output is grouped by pass/warn/fail; `--json`
   emits a machine-readable report with an exit code reflecting failures.
@@ -203,6 +205,49 @@ needed, and asks a running Quickshell/Kitty/Hyprland session to reload.
   In eco mode the drawer skips wallpaper thumbnails and lock rendering avoids
   blur work.
 
+### Welcome hub, starter bundles, and fastfetch
+
+First login shows only a subtle `HELLO` chip in the bar; nothing auto-opens
+over the desktop, lock screen, or a fullscreen window. Open the welcome
+section explicitly from the chip, the `KOVA Welcome` launcher entry, the
+Settings `WELCOME` shortcut, the `KOVA Welcome` desktop entry, or
+`kova-hello`. The welcome section lives inside the existing Settings drawer and
+provides starter bundles, quick theme/wallpaper/eco shortcuts, keybind
+reference, doctor, and `Mark setup complete` / `Don't show again` actions.
+
+- **`kova-welcome-check [--json] [--force] [--mark-shown|--dismiss|--complete] [--now <epoch>]`**
+  gates nudges using `~/.local/state/kova/welcome.state.json` (kept separate
+  from `state.json` v1 and `kova-apply`). First run, a newer major/minor
+  version, or an elapsed `cooldown_days` (default 21) makes welcome eligible;
+  `enabled=false`, `dismissed_permanently`, and `completed` hide it.
+  `last_shown_at`, `shown_count`, and `last_seen_version` update only when the
+  section is actually opened; `--force` bypasses gating except
+  disabled/dismissed/completed. `KOVA_NOW`/`--now` freeze time for tests, and
+  the current version comes from `/usr/share/kova/version` with safe fallbacks.
+- **`kova-pkg <list [--json]|preview <id>|install [--dry-run] [--with-aur] <id...>|doctor>`**
+  reads `bundles/starter.json` (`dev-systems`, `media-rice`, `vm-guest`) from
+  `/usr/share/kova/bundles/`. User manifests in `~/.config/kova/bundles/*.json`
+  replace system bundles by ID after strict validation; invalid files or
+  entries are skipped with warnings, without merging package lists. `list`,
+  `preview`, and `--dry-run` never call `pkexec`, package managers, or the
+  network. Pacman installs use
+  `pkexec /usr/bin/pacman -S --needed --noconfirm -- <packages>` (direct
+  pacman only when already root), Flatpak uses `--user` only when installed and
+  configured, and optional AUR packages stay skipped unless `--with-aur` is
+  passed as a normal user from a terminal. The Settings drawer previews and
+  dry-runs in place and opens a visible kitty terminal for real installs.
+- **`kova-hello [--tui]`** opens the welcome section through
+  `qs -p /usr/share/kova/shell ipc call kova openWelcome`, with a small
+  plain-text menu fallback for TTYs or sessions without Quickshell.
+- **Fastfetch identity** — KOVA ships `fastfetch` with an editable default at
+  `~/.config/fastfetch/config.jsonc`, seeded from the KOVA template. It points
+  `logo.source` at `/usr/share/kova/branding/fastfetch/kova.txt` (the KOVA
+  ASCII mark), uses token colors (`#A3E635`, `#EDEDED`, `#52525B`), and shows
+  compact system modules. `.zshrc` launches it only on login shells; edit your
+  `~/.config/fastfetch/config.jsonc` or `logo.source` freely without root, and
+  template sync preserves local edits with `.kova-new`. The `fastfetch`
+  binary is never shadowed.
+
 ### Default desktop apps and keybinds
 
 - **Helium** is the default HTTP/HTTPS browser (`helium 0.23.4.1`, pinned and
@@ -217,7 +262,7 @@ needed, and asks a running Quickshell/Kitty/Hyprland session to reload.
   demand with `kova install <pkg>` (for example `sudo pacman -S git` before
   `kova sync`).
 - Keybinds shared by Hyprland and Niri: `Super+Space` command drawer, `Super+D`
-  app launcher, `Super+Comma` settings, `Super+Return` terminal, `Super+L` lock,
+  app launcher, `Super+Comma` settings, `Super+Return` terminal, `Super+Esc` lock,
   `Super+Shift+V` clipboard history, `Print` region screenshot, and `Super+1..5`
   workspaces. Wallpaper controls: `Alt+W` opens the TermWall terminal wallpaper
   browser in a floating centered window, and `Alt+Shift+W` cycles to the next
@@ -236,9 +281,12 @@ needed, and asks a running Quickshell/Kitty/Hyprland session to reload.
 KOVA ships a native Arch package repository (`[kova-repo]`) with split
 packages: `kova-cli` owns the `kova` CLI, installer/session/update helpers,
 theme/wallpaper/lock primitives (`kova-apply`, `kova-wall`, `kova-theme`,
-`kova-pack`, `kova-doctor`, `kova-wallpaper`, `kova-session`), telemetry core,
-config validator, scanner, system helpers, and repo config;
-`kova-desktop` owns the Quickshell shell, compositor defaults, branding,
+`kova-pack`, `kova-doctor`, `kova-wallpaper`, `kova-session`), welcome and
+bundle helpers (`kova-pkg`, `kova-welcome-check`, `kova-hello`), starter bundle
+manifests under `/usr/share/kova/bundles`, telemetry core, config validator,
+scanner, system helpers, and repo config; `kova-desktop` owns the Quickshell
+shell (including `WelcomeSection.qml`), compositor defaults, branding and
+fastfetch logo, launcher entries, fastfetch default config/dependency,
 PAM/GTK/Qt/dconf defaults, and versioned templates; `kova-system` is a
 dependency metapackage that installs both. `termwall` is packaged as a
 standalone package installed at `/usr/lib/termwall` with `/usr/bin/termwall`.
