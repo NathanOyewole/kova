@@ -32,35 +32,35 @@ ShellRoot {
         stdout: SplitParser {
             onRead: data => {
                 try {
-                    const s = JSON.parse(data)
-                    KovaState.cpuUsage = s.cpu
-                    KovaState.cpuTemp = s.cpuTemp
-                    KovaState.memUsed = s.memUsed
-                    KovaState.memTotal = s.memTotal
-                    KovaState.diskUsed = s.diskUsed
-                    KovaState.diskTotal = s.diskTotal
-                    KovaState.uptime = s.uptime
-                    KovaState.netDown = s.netDown
-                    KovaState.netUp = s.netUp
-                    KovaState.gitState = s.gitState || "unavailable"
-                    KovaState.gitRepo = s.gitRepo || ""
-                    KovaState.gitBranch = s.gitBranch || ""
-                    KovaState.gitModified = s.gitModified || 0
-                    KovaState.gitAhead = s.gitAhead || 0
-                    KovaState.gitDirty = Boolean(s.gitDirty)
+                    const s = JSON.parse(data);
+                    KovaState.cpuUsage = s.cpu;
+                    KovaState.cpuTemp = s.cpuTemp;
+                    KovaState.memUsed = s.memUsed;
+                    KovaState.memTotal = s.memTotal;
+                    KovaState.diskUsed = s.diskUsed;
+                    KovaState.diskTotal = s.diskTotal;
+                    KovaState.uptime = s.uptime;
+                    KovaState.netDown = s.netDown;
+                    KovaState.netUp = s.netUp;
+                    KovaState.gitState = s.gitState || "unavailable";
+                    KovaState.gitRepo = s.gitRepo || "";
+                    KovaState.gitBranch = s.gitBranch || "";
+                    KovaState.gitModified = s.gitModified || 0;
+                    KovaState.gitAhead = s.gitAhead || 0;
+                    KovaState.gitDirty = Boolean(s.gitDirty);
                     if (s.profile)
-                        KovaState.profile = s.profile
+                        KovaState.profile = s.profile;
                     if (s.profileReason)
-                        KovaState.profileReason = s.profileReason
+                        KovaState.profileReason = s.profileReason;
                     if (s.profileSource)
-                        KovaState.profileSource = s.profileSource
+                        KovaState.profileSource = s.profileSource;
                     if (s.compositor && s.compositor !== "unknown")
-                        KovaState.compositor = s.compositor
+                        KovaState.compositor = s.compositor;
                     if (s.battery !== undefined)
-                        KovaState.battery = s.battery
-                    KovaState.telemetryReady = true
+                        KovaState.battery = s.battery;
+                    KovaState.telemetryReady = true;
                 } catch (e) {
-                    console.warn("Telemetry parse error", e)
+                    console.warn("Telemetry parse error", e);
                 }
             }
         }
@@ -79,9 +79,9 @@ ShellRoot {
         command: ["kova-welcome-check"]
         stdout: SplitParser {
             onRead: data => {
-                const line = String(data).trim()
+                const line = String(data).trim();
                 if (line.length > 0)
-                    KovaState.welcomeEligible = (line === "SHOW")
+                    KovaState.welcomeEligible = (line === "SHOW");
             }
         }
         running: true
@@ -93,26 +93,23 @@ ShellRoot {
         command: ["/usr/bin/kova", "check-update"]
         stdout: SplitParser {
             onRead: data => {
-                const clean = String(data).replace(/\x1b\[[0-9;]*m/g, "")
+                const clean = String(data).replace(/\x1b\[[0-9;]*m/g, "");
                 if (clean.includes("AVAILABLE :")) {
-                    const part = clean.split("AVAILABLE :")[1].trim()
-                    const tokens = part.split(/\s+/)
-                    KovaState.availableVersion = tokens[0] || ""
-                    const open = part.indexOf("(")
-                    const close = part.lastIndexOf(")")
+                    const part = clean.split("AVAILABLE :")[1].trim();
+                    const tokens = part.split(/\s+/);
+                    KovaState.availableVersion = tokens[0] || "";
+                    const open = part.indexOf("(");
+                    const close = part.lastIndexOf(")");
                     if (open >= 0 && close > open)
-                        KovaState.availableTag = part.substring(open + 1, close)
+                        KovaState.availableTag = part.substring(open + 1, close);
                 } else if (clean.includes("update available")) {
-                    const wasAvailable = KovaState.updateAvailable
-                    KovaState.updateAvailable = true
+                    const wasAvailable = KovaState.updateAvailable;
+                    KovaState.updateAvailable = true;
                     if (!wasAvailable) {
-                        KovaState.notify("KOVA UPDATE AVAILABLE",
-                                         "Version " + KovaState.availableVersion +
-                                         (KovaState.availableTag ? " (" + KovaState.availableTag + ")" : ""),
-                                         "accent")
+                        KovaState.notify("KOVA UPDATE AVAILABLE", "Version " + KovaState.availableVersion + (KovaState.availableTag ? " (" + KovaState.availableTag + ")" : ""), "accent");
                     }
                 } else if (clean.includes("up to date")) {
-                    KovaState.updateAvailable = false
+                    KovaState.updateAvailable = false;
                 }
             }
         }
@@ -120,9 +117,9 @@ ShellRoot {
 
     function checkUpdates() {
         if (updateProc.running)
-            return
-        KovaState.updateAvailable = false
-        updateProc.running = true
+            return;
+        KovaState.updateAvailable = false;
+        updateProc.running = true;
     }
 
     Timer {
@@ -144,64 +141,64 @@ ShellRoot {
         target: "kova"
 
         function toggleDrawer(): void {
-            KovaState.launcherOpen = false
-            KovaState.settingsOpen = false
-            KovaState.drawerOpen = !KovaState.drawerOpen
+            KovaState.launcherOpen = false;
+            KovaState.settingsOpen = false;
+            KovaState.drawerOpen = !KovaState.drawerOpen;
         }
 
         function toggleLauncher(): void {
-            KovaState.drawerOpen = false
-            KovaState.settingsOpen = false
-            KovaState.launcherOpen = !KovaState.launcherOpen
+            KovaState.drawerOpen = false;
+            KovaState.settingsOpen = false;
+            KovaState.launcherOpen = !KovaState.launcherOpen;
         }
 
         function toggleSettings(): void {
-            KovaState.drawerOpen = false
-            KovaState.launcherOpen = false
-            KovaState.settingsOpen = !KovaState.settingsOpen
+            KovaState.drawerOpen = false;
+            KovaState.launcherOpen = false;
+            KovaState.settingsOpen = !KovaState.settingsOpen;
         }
 
         function openWelcome(): void {
-            KovaState.requestWelcome()
+            KovaState.requestWelcome();
         }
 
         function lock(): void {
-            KovaState.drawerOpen = false
-            KovaState.launcherOpen = false
-            KovaState.settingsOpen = false
-            KovaState.locked = true
+            KovaState.drawerOpen = false;
+            KovaState.launcherOpen = false;
+            KovaState.settingsOpen = false;
+            KovaState.locked = true;
         }
 
         function unlock(): void {
-            KovaState.locked = false
+            KovaState.locked = false;
         }
 
         function checkUpdate(): void {
-            checkUpdates()
-            KovaState.notify("CHECKING UPDATES", "Querying Arch and KOVA update channels")
+            checkUpdates();
+            KovaState.notify("CHECKING UPDATES", "Querying Arch and KOVA update channels");
         }
 
         function notify(title: string, detail: string): void {
-            KovaState.notify(title, detail)
+            KovaState.notify(title, detail);
         }
 
         function ping(): void {
         }
 
         function refreshState(): void {
-            stateFile.reload()
-            currentWallpaperFile.reload()
-            themeFile.reload()
-            KovaState.lockBgRevision += 1
-            KovaState.stateRevision += 1
+            stateFile.reload();
+            currentWallpaperFile.reload();
+            themeFile.reload();
+            KovaState.lockBgRevision += 1;
+            KovaState.stateRevision += 1;
             if (!welcomeCheckProc.running)
-                welcomeCheckProc.running = true
+                welcomeCheckProc.running = true;
         }
 
         // Wallpaper/Theme IPC — called by kova-wallpaper for live palette updates
         function updateWallpaper(wallpaperPath: string): void {
-            KovaState.wallpaperPath = wallpaperPath
-            themeFile.reload()
+            KovaState.wallpaperPath = wallpaperPath;
+            themeFile.reload();
         }
     }
 
@@ -216,30 +213,30 @@ ShellRoot {
         onFileChanged: reload()
         onLoaded: {
             try {
-                const data = JSON.parse(text())
+                const data = JSON.parse(text());
                 if (data.version !== 1)
-                    return
-                KovaState.theme = String(data.theme || "mono-obsidian")
-                KovaState.accentOverride = data.accent_override ? String(data.accent_override) : ""
-                KovaState.ecoMode = Boolean(data.eco_mode)
-                const wall = data.wallpaper || {}
-                KovaState.wallpaperPath = String(wall.path || "")
-                KovaState.wallpaperMode = String(wall.mode || "fill")
-                KovaState.wallpaperSource = String(wall.source || "local")
-                const lock = data.lock || {}
-                KovaState.lockMode = String(lock.mode || "dimmed-wallpaper")
-                KovaState.lockLogoPath = String(lock.logo_path || "")
-                KovaState.lockBadgeText = String(lock.badge_text || "KOVA")
-                KovaState.lockShowClock = lock.show_clock !== false
-                const packs = data.packs || {}
-                KovaState.packsDefaultRepo = String(packs.default_repo || "")
-                KovaState.packsBranch = String(packs.branch || "main")
-                KovaState.packsSparseDirs = Array.isArray(packs.sparse_dirs) ? packs.sparse_dirs : ["dark"]
-                KovaState.stateRevision += 1
-                KovaState.lockBgRevision += 1
-                themeFile.reload()
+                    return;
+                KovaState.theme = String(data.theme || "mono-obsidian");
+                KovaState.accentOverride = data.accent_override ? String(data.accent_override) : "";
+                KovaState.ecoMode = Boolean(data.eco_mode);
+                const wall = data.wallpaper || {};
+                KovaState.wallpaperPath = String(wall.path || "");
+                KovaState.wallpaperMode = String(wall.mode || "fill");
+                KovaState.wallpaperSource = String(wall.source || "local");
+                const lock = data.lock || {};
+                KovaState.lockMode = String(lock.mode || "dimmed-wallpaper");
+                KovaState.lockLogoPath = String(lock.logo_path || "");
+                KovaState.lockBadgeText = String(lock.badge_text || "KOVA");
+                KovaState.lockShowClock = lock.show_clock !== false;
+                const packs = data.packs || {};
+                KovaState.packsDefaultRepo = String(packs.default_repo || "");
+                KovaState.packsBranch = String(packs.branch || "main");
+                KovaState.packsSparseDirs = Array.isArray(packs.sparse_dirs) ? packs.sparse_dirs : ["dark"];
+                KovaState.stateRevision += 1;
+                KovaState.lockBgRevision += 1;
+                themeFile.reload();
             } catch (e) {
-                console.warn("state.json parse error", e)
+                console.warn("state.json parse error", e);
             }
         }
         onLoadFailed: {
@@ -256,9 +253,9 @@ ShellRoot {
 
         onFileChanged: reload()
         onLoaded: {
-            const wall = text().trim()
+            const wall = text().trim();
             if (wall.length > 0)
-                KovaState.wallpaperPath = wall
+                KovaState.wallpaperPath = wall;
         }
         onLoadFailed: {
             // No wallpaper state yet, use the default backdrop
@@ -275,9 +272,9 @@ ShellRoot {
         onFileChanged: reload()
         onLoaded: {
             try {
-                const data = JSON.parse(text())
+                const data = JSON.parse(text());
                 if (data.colors) {
-                    Tokens.applyTheme(data.colors)
+                    Tokens.applyTheme(data.colors);
                 }
             } catch (e) {
                 // Invalid JSON, use default tokens

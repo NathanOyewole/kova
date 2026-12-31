@@ -20,70 +20,70 @@ QtObject {
 
     readonly property int activeWorkspace: {
         if (isHyprland)
-            return Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+            return Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1;
         if (isNiri)
-            return niriActive
-        return 1
+            return niriActive;
+        return 1;
     }
 
     readonly property var occupiedWorkspaces: {
-        const map = {}
+        const map = {};
         if (isHyprland) {
-            const list = Hyprland.workspaces ? Hyprland.workspaces.values : []
+            const list = Hyprland.workspaces ? Hyprland.workspaces.values : [];
             for (let i = 0; i < list.length; i++) {
-                const ws = list[i]
+                const ws = list[i];
                 if (ws && ws.id >= 1 && ws.id <= 5)
-                    map[ws.id] = true
+                    map[ws.id] = true;
             }
-            return map
+            return map;
         }
         if (isNiri)
-            return niriOccupied
-        return map
+            return niriOccupied;
+        return map;
     }
 
     function switchWorkspace(id) {
         if (id < 1)
-            return
+            return;
         if (isHyprland) {
-            Hyprland.dispatch("workspace " + id)
+            Hyprland.dispatch("workspace " + id);
         } else if (isNiri) {
-            niriFocus.command = ["niri", "msg", "action", "focus-workspace", String(id)]
-            niriFocus.running = true
+            niriFocus.command = ["niri", "msg", "action", "focus-workspace", String(id)];
+            niriFocus.running = true;
         }
     }
 
     function refreshNiri() {
         if (!isNiri || niriPoll.running)
-            return
-        niriPoll.command = ["niri", "msg", "--json", "workspaces"]
-        niriPoll.running = true
+            return;
+        niriPoll.command = ["niri", "msg", "--json", "workspaces"];
+        niriPoll.running = true;
     }
 
     function parseNiri(text) {
         try {
-            const list = JSON.parse(text)
+            const list = JSON.parse(text);
             if (!Array.isArray(list))
-                return
-            const occupied = {}
-            let active = root.niriActive
+                return;
+            const occupied = {};
+            let active = root.niriActive;
             for (let i = 0; i < list.length; i++) {
-                const ws = list[i]
-                const idx = Number(ws.idx !== undefined ? ws.idx : ws.id)
+                const ws = list[i];
+                const idx = Number(ws.idx !== undefined ? ws.idx : ws.id);
                 if (!Number.isFinite(idx) || idx < 1)
-                    continue
+                    continue;
                 if (ws.active_window_id !== undefined && ws.active_window_id !== null)
-                    occupied[idx] = true
+                    occupied[idx] = true;
                 else if (ws.windows && ws.windows.length > 0)
-                    occupied[idx] = true
+                    occupied[idx] = true;
                 if (ws.is_focused || ws.is_active)
-                    active = idx
+                    active = idx;
             }
-            root.niriOccupied = occupied
-            root.niriWorkspaces = list
-            root.niriActive = active
+            root.niriOccupied = occupied;
+            root.niriWorkspaces = list;
+            root.niriActive = active;
         } catch (e) {
-            console.warn("niri workspace parse error", e)
+            console.warn("niri workspace parse error", e);
         }
     }
 

@@ -24,10 +24,10 @@ PanelWindow {
 
     readonly property color toneColor: {
         if (KovaState.osdTone === "warn")
-            return Tokens.statusWarn
+            return Tokens.statusWarn;
         if (KovaState.osdTone === "crit")
-            return Tokens.statusCrit
-        return Tokens.liveAccent
+            return Tokens.statusCrit;
+        return Tokens.liveAccent;
     }
 
     Timer {
@@ -40,7 +40,7 @@ PanelWindow {
     Connections {
         target: KovaState
         function onOsdSerialChanged() {
-            hideTimer.restart()
+            hideTimer.restart();
         }
     }
 

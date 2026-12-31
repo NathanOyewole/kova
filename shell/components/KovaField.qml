@@ -12,19 +12,19 @@ Rectangle {
     property bool readOnly: false
     property bool invalid: false
     property alias active: editor.activeFocus
-    signal accepted()
-    signal edited()
-    signal escapePressed()
-    signal upPressed()
-    signal downPressed()
-    signal pageUpPressed()
-    signal pageDownPressed()
+    signal accepted
+    signal edited
+    signal escapePressed
+    signal upPressed
+    signal downPressed
+    signal pageUpPressed
+    signal pageDownPressed
 
     readonly property bool hovered: fieldHover.hovered
     readonly property bool focused: editor.activeFocus
 
     function focusEditor() {
-        editor.forceActiveFocus(Qt.OtherFocusReason)
+        editor.forceActiveFocus(Qt.OtherFocusReason);
     }
 
     implicitWidth: 280
@@ -32,18 +32,21 @@ Rectangle {
     radius: Tokens.radiusMd
     antialiasing: true
 
-    color: root.focused ? Tokens.fieldFocus
-                        : root.hovered ? Tokens.controlHover : Tokens.fieldFill
+    color: root.focused ? Tokens.fieldFocus : root.hovered ? Tokens.controlHover : Tokens.fieldFill
     border.width: Tokens.borderWidth
-    border.color: root.invalid ? Tokens.statusCrit
-                               : root.focused ? Tokens.liveAccentGlow
-                               : root.hovered ? Tokens.panelBorder : Tokens.cardBorder
+    border.color: root.invalid ? Tokens.statusCrit : root.focused ? Tokens.liveAccentGlow : root.hovered ? Tokens.panelBorder : Tokens.cardBorder
 
     Behavior on color {
-        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: Tokens.animFast
+            easing.type: Easing.OutCubic
+        }
     }
     Behavior on border.color {
-        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: Tokens.animFast
+            easing.type: Easing.OutCubic
+        }
     }
 
     Text {
@@ -79,20 +82,20 @@ Rectangle {
         onAccepted: root.accepted()
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape) {
-                root.escapePressed()
-                event.accepted = true
+                root.escapePressed();
+                event.accepted = true;
             } else if (event.key === Qt.Key_Up) {
-                root.upPressed()
-                event.accepted = true
+                root.upPressed();
+                event.accepted = true;
             } else if (event.key === Qt.Key_Down) {
-                root.downPressed()
-                event.accepted = true
+                root.downPressed();
+                event.accepted = true;
             } else if (event.key === Qt.Key_PageUp) {
-                root.pageUpPressed()
-                event.accepted = true
+                root.pageUpPressed();
+                event.accepted = true;
             } else if (event.key === Qt.Key_PageDown) {
-                root.pageDownPressed()
-                event.accepted = true
+                root.pageDownPressed();
+                event.accepted = true;
             }
         }
     }

@@ -13,7 +13,7 @@ Rectangle {
     property bool interactive: true
     property real textOpacity: 0.86
     property alias hovered: pointer.containsMouse
-    signal clicked()
+    signal clicked
 
     implicitWidth: 140
     implicitHeight: 40
@@ -23,23 +23,29 @@ Rectangle {
 
     color: {
         if (pointer.containsMouse)
-            return root.accent ? Tokens.liveAccentSoft : Tokens.controlHover
-        return root.accent ? Tokens.liveAccentSoft : Tokens.controlFill
+            return root.accent ? Tokens.liveAccentSoft : Tokens.controlHover;
+        return root.accent ? Tokens.liveAccentSoft : Tokens.controlFill;
     }
     border.width: Tokens.borderWidth
     border.color: {
         if (root.accent)
-            return Tokens.liveAccentGlow
+            return Tokens.liveAccentGlow;
         if (root.danger && pointer.containsMouse)
-            return Tokens.statusWarn
-        return Tokens.cardBorder
+            return Tokens.statusWarn;
+        return Tokens.cardBorder;
     }
 
     Behavior on color {
-        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: Tokens.animFast
+            easing.type: Easing.OutCubic
+        }
     }
     Behavior on border.color {
-        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: Tokens.animFast
+            easing.type: Easing.OutCubic
+        }
     }
 
     Row {
@@ -50,8 +56,7 @@ Rectangle {
             visible: root.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.glyph
-            color: root.accent ? Tokens.liveAccent
-                               : root.danger ? Tokens.statusWarn : Tokens.liveTextSecondary
+            color: root.accent ? Tokens.liveAccent : root.danger ? Tokens.statusWarn : Tokens.liveTextSecondary
             font.family: Tokens.fontMono
             font.pixelSize: Tokens.textSm
             font.bold: true

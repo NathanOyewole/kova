@@ -11,10 +11,10 @@ Item {
 
     readonly property string defaultWallpaper: "file:///usr/share/kova/branding/wallpapers/default-dark/kova-dark.png"
     readonly property string wallpaperSource: {
-        var wall = KovaState.wallpaperPath
+        var wall = KovaState.wallpaperPath;
         if (!wall || wall.length === 0)
-            return defaultWallpaper
-        return wall.indexOf("file://") === 0 ? wall : "file://" + wall
+            return defaultWallpaper;
+        return wall.indexOf("file://") === 0 ? wall : "file://" + wall;
     }
 
     Item {
@@ -25,9 +25,18 @@ Item {
             anchors.fill: parent
             color: Tokens.liveBgBase
             gradient: Gradient {
-                GradientStop { position: 0.0; color: "#0E0E12" }
-                GradientStop { position: 0.52; color: Tokens.liveBgBase }
-                GradientStop { position: 1.0; color: Tokens.liveBgBack }
+                GradientStop {
+                    position: 0.0
+                    color: "#0E0E12"
+                }
+                GradientStop {
+                    position: 0.52
+                    color: Tokens.liveBgBase
+                }
+                GradientStop {
+                    position: 1.0
+                    color: Tokens.liveBgBack
+                }
             }
         }
 

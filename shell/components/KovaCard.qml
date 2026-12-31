@@ -19,10 +19,16 @@ Rectangle {
     clip: clipContent
 
     Behavior on color {
-        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: Tokens.animFast
+            easing.type: Easing.OutCubic
+        }
     }
     Behavior on border.color {
-        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: Tokens.animFast
+            easing.type: Easing.OutCubic
+        }
     }
 
     HoverHandler {

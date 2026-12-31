@@ -19,8 +19,14 @@ Shape {
         fillColor: "transparent"
         strokeGradient: LinearGradient {
             y2: root.height
-            GradientStop { position: 0; color: root.color }
-            GradientStop { position: 1; color: Qt.alpha(root.color, 0) }
+            GradientStop {
+                position: 0
+                color: root.color
+            }
+            GradientStop {
+                position: 1
+                color: Qt.alpha(root.color, 0)
+            }
         }
         PathRectangle {
             x: 0.5

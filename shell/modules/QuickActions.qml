@@ -24,80 +24,63 @@ KovaPanel {
     }
 
     function runCmd(args) {
-        cmdRunner.command = args
-        cmdRunner.running = true
+        cmdRunner.command = args;
+        cmdRunner.running = true;
     }
 
     function refreshState() {
         if (stateProc.running)
-            return
-        stateProc.running = true
-        refreshTimer.restart()
+            return;
+        stateProc.running = true;
+        refreshTimer.restart();
     }
 
     function setMuted(mute) {
-        root.muted = mute
-        root.runCmd(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", mute ? "1" : "0"])
-        refreshTimer.restart()
+        root.muted = mute;
+        root.runCmd(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", mute ? "1" : "0"]);
+        refreshTimer.restart();
     }
 
     function toggleNightLight(on) {
-        root.nightLight = on
+        root.nightLight = on;
         if (on) {
             if (Compositor.isHyprland) {
-                root.runCmd(["hyprsunset", "-t", "4000"])
+                root.runCmd(["hyprsunset", "-t", "4000"]);
             } else {
-                root.runCmd(["sh", "-c",
-                    "pkill -x hyprsunset 2>/dev/null || true; " +
-                    "if command -v wlsunset >/dev/null 2>&1; then " +
-                    "setsid -f wlsunset -T 4000 -t 4000 >/dev/null 2>&1; fi"])
+                root.runCmd(["sh", "-c", "pkill -x hyprsunset 2>/dev/null || true; " + "if command -v wlsunset >/dev/null 2>&1; then " + "setsid -f wlsunset -T 4000 -t 4000 >/dev/null 2>&1; fi"]);
             }
         } else {
-            root.runCmd(["sh", "-c",
-                "pkill -x hyprsunset 2>/dev/null || true; pkill -x wlsunset 2>/dev/null || true"])
+            root.runCmd(["sh", "-c", "pkill -x hyprsunset 2>/dev/null || true; pkill -x wlsunset 2>/dev/null || true"]);
         }
-        refreshTimer.restart()
+        refreshTimer.restart();
     }
 
     function setPerformance(on) {
-        root.perfMode = on
-        root.powerProfile = on ? "performance" : "power-saver"
-        root.runCmd(["powerprofilesctl", "set", on ? "performance" : "power-saver"])
-        refreshTimer.restart()
+        root.perfMode = on;
+        root.powerProfile = on ? "performance" : "power-saver";
+        root.runCmd(["powerprofilesctl", "set", on ? "performance" : "power-saver"]);
+        refreshTimer.restart();
     }
 
     Process {
         id: stateProc
-        command: ["sh", "-c",
-            "if command -v wpctl >/dev/null 2>&1; then " +
-            "  echo \"AUDIO=1\"; " +
-            "  wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | " +
-            "    awk '{print \"MUTE=\" (($3 == \"[MUTED]\") ? 1 : 0)}'; " +
-            "else echo \"AUDIO=0\"; echo \"MUTE=0\"; fi; " +
-            "if command -v powerprofilesctl >/dev/null 2>&1; then " +
-            "  echo \"POWER=1\"; echo \"PROFILE=$(powerprofilesctl get 2>/dev/null || echo balanced)\"; " +
-            "else echo \"POWER=0\"; echo \"PROFILE=balanced\"; fi; " +
-            "if command -v hyprsunset >/dev/null 2>&1 || command -v wlsunset >/dev/null 2>&1; then " +
-            "  echo \"NIGHT=1\"; " +
-            "else echo \"NIGHT=0\"; fi; " +
-            "if pgrep -x hyprsunset >/dev/null 2>&1 || pgrep -x wlsunset >/dev/null 2>&1; then " +
-            "  echo \"NIGHT_ON=1\"; else echo \"NIGHT_ON=0\"; fi"]
+        command: ["sh", "-c", "if command -v wpctl >/dev/null 2>&1; then " + "  echo \"AUDIO=1\"; " + "  wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | " + "    awk '{print \"MUTE=\" (($3 == \"[MUTED]\") ? 1 : 0)}'; " + "else echo \"AUDIO=0\"; echo \"MUTE=0\"; fi; " + "if command -v powerprofilesctl >/dev/null 2>&1; then " + "  echo \"POWER=1\"; echo \"PROFILE=$(powerprofilesctl get 2>/dev/null || echo balanced)\"; " + "else echo \"POWER=0\"; echo \"PROFILE=balanced\"; fi; " + "if command -v hyprsunset >/dev/null 2>&1 || command -v wlsunset >/dev/null 2>&1; then " + "  echo \"NIGHT=1\"; " + "else echo \"NIGHT=0\"; fi; " + "if pgrep -x hyprsunset >/dev/null 2>&1 || pgrep -x wlsunset >/dev/null 2>&1; then " + "  echo \"NIGHT_ON=1\"; else echo \"NIGHT_ON=0\"; fi"]
         stdout: SplitParser {
             onRead: data => {
-                const line = String(data)
+                const line = String(data);
                 if (line.startsWith("MUTE="))
-                    root.muted = line.slice(5).trim() === "1"
+                    root.muted = line.slice(5).trim() === "1";
                 else if (line.startsWith("AUDIO="))
-                    root.audioAvailable = line.slice(6).trim() === "1"
+                    root.audioAvailable = line.slice(6).trim() === "1";
                 else if (line.startsWith("POWER="))
-                    root.powerAvailable = line.slice(6).trim() === "1"
+                    root.powerAvailable = line.slice(6).trim() === "1";
                 else if (line.startsWith("PROFILE=")) {
-                    root.powerProfile = line.slice(8).trim() || "balanced"
-                    root.perfMode = root.powerProfile === "performance"
+                    root.powerProfile = line.slice(8).trim() || "balanced";
+                    root.perfMode = root.powerProfile === "performance";
                 } else if (line.startsWith("NIGHT_ON="))
-                    root.nightLight = line.slice(9).trim() === "1"
+                    root.nightLight = line.slice(9).trim() === "1";
                 else if (line.startsWith("NIGHT="))
-                    root.nightAvailable = line.slice(6).trim() === "1"
+                    root.nightAvailable = line.slice(6).trim() === "1";
             }
         }
     }
@@ -134,7 +117,10 @@ KovaPanel {
         opacity: enabled ? 1 : 0.5
 
         Behavior on color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
 
         RowLayout {
@@ -149,8 +135,7 @@ KovaPanel {
                 Layout.preferredWidth: 6
                 Layout.preferredHeight: 6
                 radius: 3
-                color: row.checked ? (row.warning ? Tokens.statusWarn : Tokens.liveAccent)
-                                   : Tokens.liveTextMuted
+                color: row.checked ? (row.warning ? Tokens.statusWarn : Tokens.liveAccent) : Tokens.liveTextMuted
             }
 
             ColumnLayout {
@@ -172,7 +157,9 @@ KovaPanel {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             KovaToggle {
                 checked: row.checked
@@ -215,7 +202,9 @@ KovaPanel {
                 font.letterSpacing: 0.6
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Text {
                 text: root.powerProfile.toUpperCase()
@@ -236,8 +225,7 @@ KovaPanel {
 
         ToggleRow {
             label: "Audio Output"
-            detail: !root.audioAvailable ? "NO AUDIO DEVICE"
-                    : root.muted ? "MUTED" : "LIVE"
+            detail: !root.audioAvailable ? "NO AUDIO DEVICE" : root.muted ? "MUTED" : "LIVE"
             checked: !root.muted
             enabled: root.audioAvailable
             onToggled: checked => root.setMuted(!checked)
@@ -245,8 +233,7 @@ KovaPanel {
 
         ToggleRow {
             label: "Night Shift"
-            detail: !root.nightAvailable ? "UNAVAILABLE"
-                    : root.nightLight ? "WARM 4000K" : "NEUTRAL 6500K"
+            detail: !root.nightAvailable ? "UNAVAILABLE" : root.nightLight ? "WARM 4000K" : "NEUTRAL 6500K"
             checked: root.nightLight
             enabled: root.nightAvailable
             onToggled: checked => root.toggleNightLight(checked)
@@ -254,8 +241,7 @@ KovaPanel {
 
         ToggleRow {
             label: "Power Profile"
-            detail: !root.powerAvailable ? "POWER-PROFILES-DAEMON OFF"
-                    : root.powerProfile.toUpperCase()
+            detail: !root.powerAvailable ? "POWER-PROFILES-DAEMON OFF" : root.powerProfile.toUpperCase()
             checked: root.perfMode
             warning: root.perfMode
             enabled: root.powerAvailable
@@ -281,8 +267,8 @@ KovaPanel {
                 Layout.preferredHeight: 38
                 text: "TERMINAL"
                 onClicked: {
-                    KovaState.drawerOpen = false
-                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf"])
+                    KovaState.drawerOpen = false;
+                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf"]);
                 }
             }
 
@@ -292,8 +278,8 @@ KovaPanel {
                 text: "INSTALL"
                 accent: true
                 onClicked: {
-                    KovaState.drawerOpen = false
-                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "/usr/local/bin/kova-install"])
+                    KovaState.drawerOpen = false;
+                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "/usr/local/bin/kova-install"]);
                 }
             }
 
@@ -303,8 +289,8 @@ KovaPanel {
                 text: "UPDATE"
                 accent: true
                 onClicked: {
-                    KovaState.drawerOpen = false
-                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "/usr/local/bin/kova", "update"])
+                    KovaState.drawerOpen = false;
+                    root.runCmd(["kitty", "-c", "/usr/share/kova/compositor/kitty.conf", "-e", "/usr/local/bin/kova", "update"]);
                 }
             }
 
@@ -314,8 +300,8 @@ KovaPanel {
                 text: "LOCK"
                 danger: true
                 onClicked: {
-                    KovaState.drawerOpen = false
-                    KovaState.locked = true
+                    KovaState.drawerOpen = false;
+                    KovaState.locked = true;
                 }
             }
         }

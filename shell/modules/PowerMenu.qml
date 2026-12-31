@@ -31,33 +31,33 @@ PanelWindow {
     property string pendingLabel: ""
 
     function closeMenu() {
-        pendingAction = ""
-        pendingLabel = ""
-        KovaState.powerMenuOpen = false
+        pendingAction = "";
+        pendingLabel = "";
+        KovaState.powerMenuOpen = false;
     }
 
     function runAction(arg) {
-        sessionProc.command = ["kova-session", arg]
-        sessionProc.running = true
-        closeMenu()
+        sessionProc.command = ["kova-session", arg];
+        sessionProc.running = true;
+        closeMenu();
     }
 
     function requestAction(arg, label) {
         if (arg === "lock") {
-            runAction(arg)
-            return
+            runAction(arg);
+            return;
         }
-        pendingAction = arg
-        pendingLabel = label
+        pendingAction = arg;
+        pendingLabel = label;
     }
 
     onVisibleChanged: {
         if (visible) {
             // Ask the compositor for keyboard focus so Escape works without a click.
-            root.requestActivate()
+            root.requestActivate();
         } else {
-            pendingAction = ""
-            pendingLabel = ""
+            pendingAction = "";
+            pendingLabel = "";
         }
     }
 
@@ -113,9 +113,7 @@ PanelWindow {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.pendingAction !== ""
-                          ? ("CONFIRM " + root.pendingLabel + "?")
-                          : "KOVA // SESSION"
+                    text: root.pendingAction !== "" ? ("CONFIRM " + root.pendingLabel + "?") : "KOVA // SESSION"
                     color: Tokens.liveTextPrimary
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
@@ -191,13 +189,7 @@ PanelWindow {
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.pendingAction === "logout"
-                          ? "End the current desktop session?"
-                          : root.pendingAction === "suspend"
-                            ? "Suspend the system to RAM?"
-                            : root.pendingAction === "reboot"
-                              ? "Reboot the system now?"
-                              : "Power off the system now?"
+                    text: root.pendingAction === "logout" ? "End the current desktop session?" : root.pendingAction === "suspend" ? "Suspend the system to RAM?" : root.pendingAction === "reboot" ? "Reboot the system now?" : "Power off the system now?"
                     color: Tokens.liveTextSecondary
                     font.family: Tokens.fontSans
                     font.pixelSize: Tokens.textSm
@@ -213,8 +205,8 @@ PanelWindow {
                         Layout.preferredHeight: 38
                         text: "CANCEL"
                         onClicked: {
-                            root.pendingAction = ""
-                            root.pendingLabel = ""
+                            root.pendingAction = "";
+                            root.pendingLabel = "";
                         }
                     }
 

@@ -32,7 +32,9 @@ KovaPanel {
                 font.weight: Font.Medium
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Text {
                 text: valueText
@@ -78,7 +80,9 @@ KovaPanel {
             font.pixelSize: Tokens.textXs
         }
 
-        Item { Layout.fillWidth: true }
+        Item {
+            Layout.fillWidth: true
+        }
 
         Text {
             text: valueText
@@ -110,7 +114,9 @@ KovaPanel {
                 font.letterSpacing: 0.6
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Row {
                 spacing: 5
@@ -133,28 +139,21 @@ KovaPanel {
 
         MetricRow {
             label: "CPU"
-            valueText: root.ready
-                       ? KovaState.cpuUsage + "%" +
-                         (KovaState.cpuTemp >= 0 ? " · " + KovaState.cpuTemp + "°C" : "")
-                       : "--"
+            valueText: root.ready ? KovaState.cpuUsage + "%" + (KovaState.cpuTemp >= 0 ? " · " + KovaState.cpuTemp + "°C" : "") : "--"
             ratio: root.ready ? KovaState.cpuUsage / 100.0 : 0
             high: root.ready && KovaState.cpuUsage > 80
         }
 
         MetricRow {
             label: "MEMORY"
-            valueText: root.ready
-                       ? KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GB"
-                       : "--"
+            valueText: root.ready ? KovaState.memUsed.toFixed(1) + " / " + KovaState.memTotal.toFixed(1) + " GB" : "--"
             ratio: root.ready ? KovaState.memUsed / Math.max(0.1, KovaState.memTotal) : 0
             high: root.ready && KovaState.memUsed / Math.max(0.1, KovaState.memTotal) > 0.8
         }
 
         MetricRow {
             label: "DISK"
-            valueText: root.ready
-                       ? KovaState.diskUsed.toFixed(0) + " / " + KovaState.diskTotal.toFixed(0) + " GB"
-                       : "--"
+            valueText: root.ready ? KovaState.diskUsed.toFixed(0) + " / " + KovaState.diskTotal.toFixed(0) + " GB" : "--"
             ratio: root.ready ? KovaState.diskUsed / Math.max(1, KovaState.diskTotal) : 0
             high: root.ready && KovaState.diskUsed / Math.max(1, KovaState.diskTotal) > 0.85
         }

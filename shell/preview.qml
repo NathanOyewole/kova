@@ -26,25 +26,25 @@ FloatingWindow {
         stdout: SplitParser {
             onRead: data => {
                 try {
-                    const s = JSON.parse(data)
-                    KovaState.cpuUsage = s.cpu
-                    KovaState.cpuTemp = s.cpuTemp
-                    KovaState.memUsed = s.memUsed
-                    KovaState.memTotal = s.memTotal
-                    KovaState.diskUsed = s.diskUsed
-                    KovaState.diskTotal = s.diskTotal
-                    KovaState.netDown = s.netDown
-                    KovaState.netUp = s.netUp
-                    KovaState.uptime = s.uptime
-                    KovaState.gitState = s.gitState || "unavailable"
-                    KovaState.gitRepo = s.gitRepo || ""
-                    KovaState.gitBranch = s.gitBranch || ""
-                    KovaState.gitModified = s.gitModified || 0
-                    KovaState.gitAhead = s.gitAhead || 0
-                    KovaState.gitDirty = Boolean(s.gitDirty)
-                    KovaState.telemetryReady = true
+                    const s = JSON.parse(data);
+                    KovaState.cpuUsage = s.cpu;
+                    KovaState.cpuTemp = s.cpuTemp;
+                    KovaState.memUsed = s.memUsed;
+                    KovaState.memTotal = s.memTotal;
+                    KovaState.diskUsed = s.diskUsed;
+                    KovaState.diskTotal = s.diskTotal;
+                    KovaState.netDown = s.netDown;
+                    KovaState.netUp = s.netUp;
+                    KovaState.uptime = s.uptime;
+                    KovaState.gitState = s.gitState || "unavailable";
+                    KovaState.gitRepo = s.gitRepo || "";
+                    KovaState.gitBranch = s.gitBranch || "";
+                    KovaState.gitModified = s.gitModified || 0;
+                    KovaState.gitAhead = s.gitAhead || 0;
+                    KovaState.gitDirty = Boolean(s.gitDirty);
+                    KovaState.telemetryReady = true;
                 } catch (e) {
-                    console.warn("Telemetry parse error", e)
+                    console.warn("Telemetry parse error", e);
                 }
             }
         }
@@ -65,12 +65,24 @@ FloatingWindow {
             width: parent.width
             spacing: 10
 
-            ClockCalendar { Layout.fillWidth: true }
-            QuickActions { Layout.fillWidth: true }
-            Connectivity { Layout.fillWidth: true }
-            Telemetry { Layout.fillWidth: true }
-            GitWidget { Layout.fillWidth: true }
-            Media { Layout.fillWidth: true }
+            ClockCalendar {
+                Layout.fillWidth: true
+            }
+            QuickActions {
+                Layout.fillWidth: true
+            }
+            Connectivity {
+                Layout.fillWidth: true
+            }
+            Telemetry {
+                Layout.fillWidth: true
+            }
+            GitWidget {
+                Layout.fillWidth: true
+            }
+            Media {
+                Layout.fillWidth: true
+            }
         }
     }
 }

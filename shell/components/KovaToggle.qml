@@ -17,18 +17,21 @@ Rectangle {
     radius: height / 2
     antialiasing: true
 
-    color: root.checked ? Tokens.liveAccentSoft
-                        : Qt.rgba(1, 1, 1, root.hovered ? 0.10 : 0.06)
+    color: root.checked ? Tokens.liveAccentSoft : Qt.rgba(1, 1, 1, root.hovered ? 0.10 : 0.06)
     border.width: Tokens.borderWidth
-    border.color: root.checked
-                  ? (root.hovered ? Tokens.liveAccent : Tokens.liveAccentGlow)
-                  : (root.hovered ? Tokens.liveBorderActive : Tokens.cardBorder)
+    border.color: root.checked ? (root.hovered ? Tokens.liveAccent : Tokens.liveAccentGlow) : (root.hovered ? Tokens.liveBorderActive : Tokens.cardBorder)
 
     Behavior on color {
-        ColorAnimation { duration: root.animationDuration; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: root.animationDuration
+            easing.type: Easing.OutCubic
+        }
     }
     Behavior on border.color {
-        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+        ColorAnimation {
+            duration: Tokens.animFast
+            easing.type: Easing.OutCubic
+        }
     }
 
     Rectangle {
@@ -49,7 +52,10 @@ Rectangle {
             }
         }
         Behavior on color {
-            ColorAnimation { duration: root.animationDuration; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: root.animationDuration
+                easing.type: Easing.OutCubic
+            }
         }
 
         Rectangle {
@@ -60,7 +66,10 @@ Rectangle {
             color: root.checked ? Tokens.liveBgBase : Tokens.liveBgSurface
 
             Behavior on width {
-                NumberAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                NumberAnimation {
+                    duration: Tokens.animFast
+                    easing.type: Easing.OutCubic
+                }
             }
         }
     }
@@ -71,6 +80,7 @@ Rectangle {
         enabled: root.enabled
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: if (!root.busy) root.toggled(!root.checked)
+        onClicked: if (!root.busy)
+            root.toggled(!root.checked)
     }
 }

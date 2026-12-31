@@ -18,52 +18,52 @@ KovaPanel {
 
     readonly property string stateLabel: {
         if (gitWaiting)
-            return "WAITING"
+            return "WAITING";
         if (gitReady)
-            return KovaState.gitDirty ? "DIRTY" : "CLEAN"
+            return KovaState.gitDirty ? "DIRTY" : "CLEAN";
         if (gitNoRepo)
-            return "NO REPO"
+            return "NO REPO";
         if (gitUnavailable)
-            return "NO GIT"
-        return "ERROR"
+            return "NO GIT";
+        return "ERROR";
     }
 
     readonly property color stateColor: {
         if (gitReady)
-            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.liveAccent
-        return gitError ? Tokens.statusWarn : Tokens.liveTextSecondary
+            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.liveAccent;
+        return gitError ? Tokens.statusWarn : Tokens.liveTextSecondary;
     }
 
     readonly property color stateBackground: {
         if (gitReady)
-            return KovaState.gitDirty ? Tokens.statusWarnSoft : Tokens.liveAccentSoft
-        return Tokens.controlFill
+            return KovaState.gitDirty ? Tokens.statusWarnSoft : Tokens.liveAccentSoft;
+        return Tokens.controlFill;
     }
 
     readonly property color stateBorder: {
         if (gitReady)
-            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.liveAccentGlow
-        return Tokens.cardBorder
+            return KovaState.gitDirty ? Tokens.statusWarn : Tokens.liveAccentGlow;
+        return Tokens.cardBorder;
     }
 
     readonly property string titleText: {
         if (gitWaiting)
-            return "Waiting for telemetry"
+            return "Waiting for telemetry";
         if (gitReady)
-            return KovaState.gitRepo
+            return KovaState.gitRepo;
         if (gitNoRepo)
-            return "No repository at ~"
+            return "No repository at ~";
         if (gitUnavailable)
-            return "Git not installed"
-        return "Git status unavailable"
+            return "Git not installed";
+        return "Git status unavailable";
     }
 
     readonly property string repoSummary: {
         if (gitReady)
-            return KovaState.gitRepo
+            return KovaState.gitRepo;
         if (gitNoRepo)
-            return "Not found at ~"
-        return "--"
+            return "Not found at ~";
+        return "--";
     }
 
     component DataRow: RowLayout {
@@ -80,7 +80,9 @@ KovaPanel {
             font.pixelSize: Tokens.textXs
         }
 
-        Item { Layout.fillWidth: true }
+        Item {
+            Layout.fillWidth: true
+        }
 
         Text {
             text: valText
@@ -112,7 +114,9 @@ KovaPanel {
                 font.letterSpacing: 0.6
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Rectangle {
                 implicitWidth: stateText.implicitWidth + Tokens.spaceMd

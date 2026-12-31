@@ -14,7 +14,7 @@ KovaPanel {
     readonly property int activeId: Compositor.activeWorkspace
 
     function hasWindows(wsId) {
-        return Compositor.occupiedWorkspaces[wsId] === true
+        return Compositor.occupiedWorkspaces[wsId] === true;
     }
 
     ColumnLayout {
@@ -39,7 +39,9 @@ KovaPanel {
                 font.letterSpacing: 0.6
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Text {
                 text: "0" + root.activeId + " / 05"
@@ -68,17 +70,21 @@ KovaPanel {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 radius: 10
-                color: isActive ? Tokens.liveAccentSoft
-                                : rowArea.containsMouse ? Tokens.controlFill
-                                : "transparent"
+                color: isActive ? Tokens.liveAccentSoft : rowArea.containsMouse ? Tokens.controlFill : "transparent"
                 border.width: Tokens.borderWidth
                 border.color: isActive ? Tokens.liveAccentGlow : "transparent"
 
                 Behavior on color {
-                    ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                    ColorAnimation {
+                        duration: Tokens.animFast
+                        easing.type: Easing.OutCubic
+                    }
                 }
                 Behavior on border.color {
-                    ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                    ColorAnimation {
+                        duration: Tokens.animFast
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
                 RowLayout {
@@ -99,21 +105,19 @@ KovaPanel {
 
                     Text {
                         text: root.slotNames[index]
-                        color: row.isActive ? Tokens.liveTextPrimary
-                                            : row.isOccupied ? Tokens.liveTextSecondary
-                                            : Tokens.liveTextMuted
+                        color: row.isActive ? Tokens.liveTextPrimary : row.isOccupied ? Tokens.liveTextSecondary : Tokens.liveTextMuted
                         font.family: Tokens.fontSans
                         font.pixelSize: Tokens.textSm
                         font.weight: row.isActive ? Font.Medium : Font.Normal
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Item {
+                        Layout.fillWidth: true
+                    }
 
                     Text {
                         text: row.isActive ? "ACTIVE" : (row.isOccupied ? "OPEN" : "EMPTY")
-                        color: row.isActive ? Tokens.liveAccent
-                                            : row.isOccupied ? Tokens.liveTextSecondary
-                                            : Tokens.liveTextMuted
+                        color: row.isActive ? Tokens.liveAccent : row.isOccupied ? Tokens.liveTextSecondary : Tokens.liveTextMuted
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                         font.bold: row.isActive

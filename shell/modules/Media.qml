@@ -15,7 +15,7 @@ KovaPanel {
 
     component ControlBtn: Rectangle {
         property string label: ""
-        signal clicked()
+        signal clicked
 
         width: 40
         height: 34
@@ -25,10 +25,16 @@ KovaPanel {
         border.color: btnArea.containsMouse ? Tokens.panelBorder : Tokens.cardBorder
 
         Behavior on color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
         Behavior on border.color {
-            ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+            ColorAnimation {
+                duration: Tokens.animFast
+                easing.type: Easing.OutCubic
+            }
         }
 
         Text {
@@ -71,7 +77,9 @@ KovaPanel {
                 font.letterSpacing: 0.6
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Text {
                 text: root.player ? "MPRIS / ACTIVE" : "IDLE"
@@ -142,21 +150,28 @@ KovaPanel {
 
             ControlBtn {
                 label: "◀◀"
-                onClicked: if (root.player && root.player.canGoPrevious) root.player.previous()
+                onClicked: if (root.player && root.player.canGoPrevious)
+                    root.player.previous()
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             ControlBtn {
                 label: root.isPlaying ? "II" : "▶"
-                onClicked: if (root.player && root.player.canTogglePlaying) root.player.togglePlaying()
+                onClicked: if (root.player && root.player.canTogglePlaying)
+                    root.player.togglePlaying()
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             ControlBtn {
                 label: "▶▶"
-                onClicked: if (root.player && root.player.canGoNext) root.player.next()
+                onClicked: if (root.player && root.player.canGoNext)
+                    root.player.next()
             }
         }
     }

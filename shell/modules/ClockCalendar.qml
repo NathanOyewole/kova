@@ -16,8 +16,8 @@ KovaPanel {
 
     // Monday-first offset and days in month
     readonly property int firstWeekday: {
-        const d = new Date(currentYear, currentMonth, 1).getDay()
-        return d === 0 ? 6 : d - 1
+        const d = new Date(currentYear, currentMonth, 1).getDay();
+        return d === 0 ? 6 : d - 1;
     }
     readonly property int daysInMonth: new Date(currentYear, currentMonth + 1, 0).getDate()
 
@@ -63,7 +63,9 @@ KovaPanel {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Rectangle {
                 Layout.alignment: Qt.AlignTop
@@ -123,12 +125,13 @@ KovaPanel {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 24
                     radius: Tokens.radiusSm
-                    color: isToday ? Tokens.liveAccent
-                                   : dayHover.hovered && validDay ? Tokens.controlFill
-                                   : "transparent"
+                    color: isToday ? Tokens.liveAccent : dayHover.hovered && validDay ? Tokens.controlFill : "transparent"
 
                     Behavior on color {
-                        ColorAnimation { duration: Tokens.animFast; easing.type: Easing.OutCubic }
+                        ColorAnimation {
+                            duration: Tokens.animFast
+                            easing.type: Easing.OutCubic
+                        }
                     }
 
                     HoverHandler {
@@ -139,9 +142,7 @@ KovaPanel {
                     Text {
                         anchors.centerIn: parent
                         text: dayCell.validDay ? (dayCell.dayNum < 10 ? "0" + dayCell.dayNum : dayCell.dayNum) : ""
-                        color: dayCell.isToday ? Tokens.liveBgBase
-                                               : dayCell.validDay ? Tokens.liveTextSecondary
-                                               : "transparent"
+                        color: dayCell.isToday ? Tokens.liveBgBase : dayCell.validDay ? Tokens.liveTextSecondary : "transparent"
                         font.family: Tokens.fontMono
                         font.pixelSize: Tokens.textXs
                         font.bold: dayCell.isToday
