@@ -23,7 +23,10 @@ echo "[KOVA] Checking shell syntax..."
 while IFS= read -r -d '' script; do
     bash -n "$script"
 done < <(find scripts iso/profile/airootfs -type f -name '*.sh' -print0)
-bash -n scripts/kova-wallpaper
+for helper in scripts/kova-wallpaper scripts/kova-apply scripts/kova-wall \
+        scripts/kova-theme scripts/kova-pack scripts/kova-doctor; do
+    bash -n "$helper"
+done
 pass "bash syntax"
 
 echo "[KOVA] Checking package manifests..."
@@ -56,7 +59,7 @@ for pkg in linux hyprland niri quickshell kitty sddm grub mkinitcpio \
     array_contains_exact "$pkg" "${LIVE_PKGS[@]}" \
         || fail "required live package missing: $pkg"
 done
-for pkg in plymouth memtest86+ kova-system openssh \
+for pkg in plymouth memtest86+ kova-system openssh imagemagick \
     dconf qt6ct gtk4 adwaita-icon-theme papirus-icon-theme \
     gnome-themes-extra gsettings-desktop-schemas termwall matugen; do
     array_contains_exact "$pkg" "${INSTALLED_PKGS[@]}" \
@@ -1304,6 +1307,373 @@ for manifest in iso/profile/packages.x86_64 branding/packages-installed.txt; do
     done
 done
 pass "TermWall and adaptive wallpaper integration"
+
+echo "[KOVA] Checking theme, wallpaper, lock, and power primitives..."
+for helper in kova-apply kova-wall kova-theme kova-pack kova-doctor kova-session.sh; do
+    [ -x "scripts/$helper" ] || fail "scripts/$helper must be executable"
+done
+[ -L scripts/kova-session ] || fail "scripts/kova-session must be a symlink"
+[ "$(readlink scripts/kova-session)" = "kova-session.sh" ] \
+    || fail "scripts/kova-session must point at kova-session.sh"
+grep -Fq "'imagemagick'" packaging/PKGBUILD \
+    || fail "kova-cli must depend on imagemagick for lock pre-bake and analysis"
+for helper in kova-apply kova-wall kova-theme kova-pack kova-doctor; do
+    grep -Fq "install -Dm755 \"\$REPO_DIR/scripts/$helper\" \"\$ROOT/usr/local/bin/$helper\"" \
+        scripts/build-update.sh \
+        || fail "build-update must stage $helper"
+    grep -Fq "install -Dm755 \"\$REPO_DIR/scripts/$helper\" \"\$AIROOT/usr/local/bin/$helper\"" \
+        scripts/build-iso.sh \
+        || fail "build-iso must stage $helper"
+    grep -Fq "install -Dm755 \"\$_source_dir/scripts/$helper\"" \
+        packaging/PKGBUILD \
+        || fail "PKGBUILD must install $helper"
+    grep -Fq "usr/local/bin/$helper" scripts/kova-postinstall.sh \
+        || fail "postinstall must copy/require $helper"
+done
+grep -Fq 'install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$AIROOT/usr/local/bin/kova-session"' \
+    scripts/build-iso.sh \
+    || fail "build-iso must install kova-session.sh as kova-session"
+grep -Fq 'test -x "$WORK/usr/local/bin/kova-apply"' .github/workflows/build-iso.yml \
+    || fail "build-iso workflow must smoke-test new CLI helpers"
+grep -Fq 'test -x "$WORK/usr/local/bin/kova-apply"' .github/workflows/update-main.yml \
+    || fail "update-main workflow must smoke-test new CLI helpers"
+
+if ! (
+    set -euo pipefail
+    CLI_ROOT="$TMP/cli"
+    mkdir -p "$CLI_ROOT/home" "$CLI_ROOT/bin" "$CLI_ROOT/run"
+    export HOME="$CLI_ROOT/home"
+    export XDG_CONFIG_HOME="$HOME/.config"
+    export XDG_STATE_HOME="$HOME/.local/state"
+    export XDG_DATA_HOME="$HOME/.local/share"
+    export XDG_RUNTIME_DIR="$CLI_ROOT/run"
+    export MOCK_LOG="$CLI_ROOT/mock.log"
+    export PATH="$REPO_DIR/scripts:$CLI_ROOT/bin:$PATH"
+    unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET XDG_SESSION_ID KOVA_ECO_MODE KOVA_PROFILE || true
+
+    die() { printf 'primitive check failed: %s\n' "$*" >&2; exit 1; }
+
+    cat > "$CLI_ROOT/bin/qs" <<'EOF'
+#!/usr/bin/env bash
+echo "qs $*" >> "$MOCK_LOG"
+[ "${MOCK_QS_FAIL:-0}" = 1 ] && exit 1
+exit 0
+EOF
+    cat > "$CLI_ROOT/bin/hyprctl" <<'EOF'
+#!/usr/bin/env bash
+echo "hyprctl sig=${HYPRLAND_INSTANCE_SIGNATURE:-} args=$*" >> "$MOCK_LOG"
+if [ "${MOCK_HYPR_LEGACY_ONLY:-0}" = 1 ] && [ "$2" = "hl.dsp.exit()" ]; then exit 1; fi
+[ "${MOCK_HYPRCTL_FAIL:-0}" = 1 ] && exit 1
+exit 0
+EOF
+    cat > "$CLI_ROOT/bin/systemctl" <<'EOF'
+#!/usr/bin/env bash
+echo "systemctl $*" >> "$MOCK_LOG"
+[ "${MOCK_SYSTEMCTL_FAIL:-0}" = 1 ] && exit 1
+exit 0
+EOF
+    cat > "$CLI_ROOT/bin/loginctl" <<'EOF'
+#!/usr/bin/env bash
+echo "loginctl $*" >> "$MOCK_LOG"
+[ "${MOCK_LOGINCTL_FAIL:-0}" = 1 ] && exit 1
+exit 0
+EOF
+    cat > "$CLI_ROOT/bin/niri" <<'EOF'
+#!/usr/bin/env bash
+echo "niri $*" >> "$MOCK_LOG"
+exit 0
+EOF
+    cat > "$CLI_ROOT/bin/termwall" <<'EOF'
+#!/usr/bin/env bash
+echo "termwall $*" >> "$MOCK_LOG"
+exit 0
+EOF
+    cat > "$CLI_ROOT/bin/pgrep" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+    cat > "$CLI_ROOT/bin/pkill" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+    cat > "$CLI_ROOT/bin/matugen" <<'EOF'
+#!/usr/bin/env bash
+if [ "${MOCK_MATUGEN_MODE:-nested}" = nested ]; then
+    printf '{"colors":{"primary":{"color":"#abcdef"}}}\n'
+else
+    printf '{"colors":{"primary":"a1b2c3"}}\n'
+fi
+EOF
+    chmod +x "$CLI_ROOT/bin/"*
+
+    # State initialization, jq validation, and key-aware typing.
+    kova-apply --dry-run >/dev/null
+    kova-apply >/dev/null
+    kova-apply --dry-run --set theme tokyonight >/dev/null
+    [ "$(jq -r '.theme' "$XDG_CONFIG_HOME/kova/state.json")" = "mono-obsidian" ] \
+        || die "dry-run must not persist state changes"
+    STATE="$XDG_CONFIG_HOME/kova/state.json"
+    jq -e '.version == 1 and .theme == "mono-obsidian" and .accent_override == null and .eco_mode == false and .lock.mode == "dimmed-wallpaper" and (.packs.sparse_dirs | type == "array")' \
+        "$STATE" >/dev/null || die "default state.json schema"
+    kova-apply --set lock.badge_text true --set lock.show_clock false >/dev/null
+    jq -e '.lock.badge_text == "true" and (.lock.badge_text | type == "string") and .lock.show_clock == false' \
+        "$STATE" >/dev/null || die "string/boolean key typing"
+    if kova-apply --set eco_mode maybe >/dev/null 2>&1; then die "invalid boolean accepted"; fi
+    if kova-apply --set accent_override red >/dev/null 2>&1; then die "invalid accent accepted"; fi
+    kova-apply --set accent_override '#112233' --set packs.sparse_dirs 'dark light, extra' >/dev/null
+    jq -e '.accent_override == "#112233" and .packs.sparse_dirs == ["dark","light","extra"]' \
+        "$STATE" >/dev/null || die "accent or sparse_dirs parsing"
+    kova-apply --set packs.sparse_dirs '["dark","light"]' >/dev/null
+    jq -e '.packs.sparse_dirs == ["dark","light"]' "$STATE" >/dev/null \
+        || die "JSON sparse_dirs parsing"
+    kova-apply --set accent_override null --set lock.logo_path '~/logo.png' >/dev/null
+    [ "$(jq -r '.lock.logo_path' "$STATE")" = "$HOME/logo.png" ] \
+        || die "tilde expansion in state paths"
+
+    # Theme presets and explicit accent extraction.
+    kova-theme list 2>/dev/null | grep -Fq 'mono-obsidian (default)' \
+        || die "theme list default order"
+    [ "$(kova-theme current)" = "mono-obsidian" ] || die "theme current default"
+    if kova-theme set nonexistent >/dev/null 2>&1; then die "unknown theme accepted"; fi
+    kova-theme set tokyonight >/dev/null
+    jq -e '.preset == "tokyonight" and .colors.primary == "#7AA2F7"' \
+        "$XDG_STATE_HOME/kova/theme.json" >/dev/null || die "preset theme generation"
+
+    mkdir -p "$XDG_DATA_HOME/termwall/wallpapers"
+    cp "$REPO_DIR/branding/wallpapers/default-dark/kova-dark.png" \
+        "$XDG_DATA_HOME/termwall/wallpapers/dark-night.png"
+    cp "$REPO_DIR/branding/wallpapers/default-dark/kova-dark.png" \
+        "$XDG_DATA_HOME/termwall/wallpapers/light-day.png"
+    kova-wall import >/dev/null
+    WALL_DARK="$XDG_DATA_HOME/kova/wallpapers/dark-night.png"
+    WALL_LIGHT="$XDG_DATA_HOME/kova/wallpapers/light-day.png"
+    [ -f "$WALL_DARK" ] && [ -f "$WALL_LIGHT" ] || die "wallpaper import"
+    META="$XDG_DATA_HOME/kova/wallpapers/.meta/buckets.json"
+    jq -e --arg d "$WALL_DARK" --arg l "$WALL_LIGHT" \
+        '(.dark | index($d)) != null and (.light | index($l)) != null and
+         (.all | index($d)) != null and (.all | index($l)) != null' \
+        "$META" >/dev/null || die "bucket metadata batch"
+    grep -Fx "$WALL_DARK" >/dev/null <<< "$(kova-wall list --paths)" \
+        || die "wallpaper list"
+    grep -Eq '^dark: [1-9]' >/dev/null <<< "$(kova-wall buckets)" \
+        || die "wallpaper bucket counts"
+    kova-wall set "$WALL_DARK" >/dev/null
+    jq -e --arg p "$WALL_DARK" '.wallpaper.path == $p and .wallpaper.source == "local"' \
+        "$STATE" >/dev/null || die "wallpaper set state"
+    [ "$(cat "$XDG_STATE_HOME/kova/current-wallpaper")" = "$WALL_DARK" ] \
+        || die "current-wallpaper sync"
+    kova-wall random --bucket light >/dev/null
+    jq -e --arg p "$WALL_LIGHT" '.wallpaper.path == $p' "$STATE" >/dev/null \
+        || die "random bucket selection"
+    kova-wall set "$WALL_DARK" >/dev/null
+
+    # Lock background pre-bake (blur PNG vs eco resize-only) and mode fallback.
+    if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
+        dims() {
+            if command -v magick >/dev/null 2>&1; then
+                magick identify -format '%wx%h' "$1"
+            else
+                identify -format '%wx%h' "$1"
+            fi
+        }
+        LOCK_BG="$XDG_CONFIG_HOME/kova/cache/lock-bg.png"
+        [ -s "$LOCK_BG" ] || die "lock background was not pre-baked"
+        [ "$(dims "$LOCK_BG")" = "1600x1000" ] || die "normal lock background size"
+        kova-apply --set eco_mode true >/dev/null
+        [ "$(dims "$LOCK_BG")" = "1280x800" ] || die "eco lock background size"
+        kova-apply --set eco_mode false >/dev/null
+        kova-apply --set lock.mode solid >/dev/null
+        [ ! -e "$LOCK_BG" ] || die "lock-bg must be removed for solid mode"
+        kova-apply --set lock.mode dimmed-wallpaper >/dev/null
+        [ -s "$LOCK_BG" ] || die "lock background not restored"
+    fi
+
+    # Explicit accent extraction with nested and flat matugen schemas.
+    MOCK_MATUGEN_MODE=nested kova-theme accent-from-wall >/dev/null
+    jq -e '.accent_override == "#ABCDEF"' "$STATE" >/dev/null \
+        || die "accent extraction nested schema"
+    MOCK_MATUGEN_MODE=flat kova-theme accent-from-wall >/dev/null
+    jq -e '.accent_override == "#A1B2C3"' "$STATE" >/dev/null \
+        || die "accent extraction flat schema without #"
+    kova-theme clear-accent >/dev/null
+    jq -e '.accent_override == null and .colors.primary == "#7AA2F7"' \
+        "$XDG_STATE_HOME/kova/theme.json" >/dev/null || die "clear accent"
+
+    # Removing the active wallpaper clears state and current-wallpaper.
+    kova-wall remove "$WALL_DARK" >/dev/null
+    jq -e '.wallpaper.path == ""' "$STATE" >/dev/null || die "remove active wallpaper state"
+    [ ! -e "$XDG_STATE_HOME/kova/current-wallpaper" ] || die "current-wallpaper cleared"
+    kova-wall set "$WALL_LIGHT" >/dev/null
+
+    # Compat wrapper delegates to kova-wall and exposes TermWall browse.
+    : > "$MOCK_LOG"
+    kova-wallpaper browse
+    grep -Fq 'termwall browse' "$MOCK_LOG" || die "kova-wallpaper browse delegation"
+    kova-wallpaper set "$WALL_LIGHT" >/dev/null
+    jq -e --arg p "$WALL_LIGHT" '.wallpaper.path == $p' "$STATE" >/dev/null \
+        || die "kova-wallpaper set state sync"
+    kova-pack --help >/dev/null 2>&1 || die "kova-pack help"
+    kova-doctor --help >/dev/null 2>&1 || die "kova-doctor help"
+    if kova-doctor --bogus >/dev/null 2>&1; then die "kova-doctor unknown arg accepted"; fi
+    env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET \
+        kova-doctor --json > "$CLI_ROOT/doctor.json"
+    jq -e '.summary.pass > 0 and (.checks | length) > 0' "$CLI_ROOT/doctor.json" >/dev/null \
+        || die "kova-doctor JSON output"
+
+    # Sparse/blobless pack sync, offline fallback, and wrapper.
+    if command -v git >/dev/null 2>&1; then
+        REMOTE="$CLI_ROOT/pack-remote"
+        mkdir -p "$REMOTE/dark" "$REMOTE/light"
+        cp "$REPO_DIR/branding/wallpapers/default-dark/kova-dark.png" "$REMOTE/dark/one.png"
+        cp "$REPO_DIR/branding/wallpapers/default-dark/kova-dark.png" "$REMOTE/light/two.png"
+        git -C "$REMOTE" init -q -b main
+        git -C "$REMOTE" -c user.email=test@example.invalid -c user.name=test add .
+        git -C "$REMOTE" -c user.email=test@example.invalid -c user.name=test commit -qm init
+        PACK_DIR="$XDG_DATA_HOME/kova/packs/pack-remote"
+        kova-pack sync --repo "file://$REMOTE/" --branch main --sparse dark >/dev/null
+        [ -f "$PACK_DIR/dark/one.png" ] || die "sparse pack dark file missing"
+        [ ! -e "$PACK_DIR/light/two.png" ] || die "sparse pack fetched unrequested dir"
+        [ "$(git -C "$PACK_DIR" config --get remote.origin.promisor)" = "true" ] \
+            || die "pack clone must be blobless promisor"
+        [ "$(git -C "$PACK_DIR" rev-parse --is-shallow-repository)" = "true" ] \
+            || die "pack clone must be shallow"
+        git -C "$PACK_DIR" sparse-checkout list | grep -Fxq dark \
+            || die "pack sparse-checkout list"
+        jq -e --arg r "file://$REMOTE/" \
+            '.packs.default_repo == $r and .packs.branch == "main" and .packs.sparse_dirs == ["dark"]' \
+            "$STATE" >/dev/null || die "pack state persistence"
+        mv "$REMOTE" "$REMOTE.offline"
+        kova-wall sync --repo "file://$REMOTE/" --branch main --sparse dark \
+            >/dev/null 2>"$CLI_ROOT/offline.log"
+        grep -Fq 'using existing local pack copy' "$CLI_ROOT/offline.log" \
+            || die "offline existing pack warning"
+        [ -f "$PACK_DIR/dark/one.png" ] || die "offline sync removed local pack"
+        if kova-wall sync --repo "file://$CLI_ROOT/nonexistent" --sparse dark \
+            >/dev/null 2>&1; then
+            die "offline new pack sync succeeded"
+        fi
+        mv "$REMOTE.offline" "$REMOTE"
+        kova-pack sync --repo "file://$REMOTE/" --branch main --sparse light >/dev/null
+        [ -f "$PACK_DIR/light/two.png" ] || die "kova-pack wrapper sparse sync"
+    fi
+
+    # Sparse directory validation rejects traversal and option injection.
+    if kova-wall sync --repo "file://$CLI_ROOT/nonexistent" --sparse '../evil' \
+            >/dev/null 2>"$CLI_ROOT/sparse.log"; then
+        die "invalid sparse directory accepted"
+    fi
+    grep -Fq 'invalid sparse directory' "$CLI_ROOT/sparse.log" \
+        || die "invalid sparse directory error message"
+    if kova-wall sync --repo "file://$CLI_ROOT/nonexistent" --sparse '--upload-pack=x' \
+            >/dev/null 2>&1; then
+        die "option-like sparse directory accepted"
+    fi
+
+    # Session/power dispatch with mocked tools and a live Hyprland socket.
+    mkdir -p "$XDG_RUNTIME_DIR/hypr/live-sig"
+    python3 - "$XDG_RUNTIME_DIR/hypr/live-sig/.socket.sock" <<'SOCKPY'
+import socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.bind(sys.argv[1])
+s.close()
+SOCKPY
+    : > "$MOCK_LOG"
+    kova-session lock >/dev/null
+    grep -Fq 'qs -p /usr/share/kova/shell ipc call kova lock' "$MOCK_LOG" \
+        || die "session lock IPC command"
+    : > "$MOCK_LOG"
+    MOCK_QS_FAIL=1 XDG_SESSION_ID=5 kova-session lock >/dev/null
+    grep -Fq 'loginctl lock-session 5' "$MOCK_LOG" || die "session lock loginctl fallback"
+    if MOCK_QS_FAIL=1 MOCK_LOGINCTL_FAIL=1 XDG_SESSION_ID=5 \
+        kova-session lock >/dev/null 2>&1; then
+        die "session lock failure must return nonzero"
+    fi
+    : > "$MOCK_LOG"
+    HYPRLAND_INSTANCE_SIGNATURE=live-sig kova-session logout >/dev/null
+    grep -Fq 'hyprctl sig=live-sig args=dispatch hl.dsp.exit()' "$MOCK_LOG" \
+        || die "session logout Hyprland dispatch"
+    : > "$MOCK_LOG"
+    HYPRLAND_INSTANCE_SIGNATURE=stale kova-session logout >/dev/null
+    grep -Fq 'hyprctl sig=live-sig args=dispatch hl.dsp.exit()' "$MOCK_LOG" \
+        || die "session logout stale signature discovery"
+    : > "$MOCK_LOG"
+    HYPRLAND_INSTANCE_SIGNATURE=live-sig MOCK_HYPR_LEGACY_ONLY=1 \
+        kova-session logout >/dev/null
+    grep -Fq 'hyprctl sig=live-sig args=dispatch exit' "$MOCK_LOG" \
+        || die "session logout legacy fallback"
+    : > "$MOCK_LOG"
+    kova-session suspend >/dev/null
+    kova-session reboot >/dev/null
+    kova-session poweroff >/dev/null
+    grep -Fq 'systemctl suspend' "$MOCK_LOG" || die "session suspend"
+    grep -Fq 'systemctl reboot' "$MOCK_LOG" || die "session reboot"
+    grep -Fq 'systemctl poweroff' "$MOCK_LOG" || die "session poweroff"
+    if MOCK_SYSTEMCTL_FAIL=1 kova-session reboot >/dev/null 2>&1; then
+        die "session power failure must return nonzero"
+    fi
+    kova-session --help >/dev/null 2>&1 || die "session help"
+); then
+    fail "theme/wallpaper/lock/power primitive tests failed"
+fi
+
+# Static QML/shell wiring assertions for the new desktop controls.
+grep -Fq 'function shakeAnim()' shell/modules/LockScreen.qml \
+    && grep -Fq 'shakeAnimInternal.restart()' shell/modules/LockScreen.qml \
+    || fail "LockScreen shakeAnim must restart the animation"
+if grep -Fq 'shakeAnim.restart' shell/modules/LockScreen.qml; then
+    fail "LockScreen callers must invoke shakeAnim() correctly"
+fi
+for needle in \
+    'KovaState.lockMode' \
+    'KovaState.lockLogoPath' \
+    'KovaState.lockBadgeText' \
+    'KovaState.lockShowClock' \
+    'KovaState.lockBgRevision' \
+    'lock-bg.png'; do
+    grep -Fq "$needle" shell/modules/LockScreen.qml \
+        || fail "LockScreen missing state wiring: $needle"
+done
+for needle in \
+    'PowerMenu {}' \
+    'function refreshState' \
+    'function updateWallpaper' \
+    'KovaState.stateRevision += 1' \
+    'packsSparseDirs'; do
+    grep -Fq "$needle" shell/shell.qml \
+        || fail "shell.qml missing new state wiring: $needle"
+done
+grep -Fq 'function onStateRevisionChanged()' shell/modules/Settings.qml \
+    || fail "Settings must react to KovaState.stateRevision changes"
+grep -Fq 'KovaState.powerMenuOpen' shell/modules/Bar.qml \
+    || fail "Bar must trigger the overlay power menu"
+grep -Fq 'property bool powerMenuOpen: false' shell/core/State.qml \
+    || fail "State.qml must track powerMenuOpen"
+for needle in \
+    'sessionProc.command = ["kova-session", arg]' \
+    'CONFIRM' \
+    'Escape' \
+    'requestActivate()' \
+    '"kova-session", "lock"'; do
+    grep -Fq "$needle" shell/modules/PowerMenu.qml \
+        || fail "PowerMenu missing required behavior: $needle"
+done
+for needle in \
+    'kova-theme' \
+    'kova-wall' \
+    'kova-apply' \
+    'softwareRenderProc.command' \
+    'THEME & LOCKSCREEN' \
+    'syncDraftsFromState' \
+    'lock.show_clock' \
+    'accent-from-wall'; do
+    grep -Fq "$needle" shell/modules/Settings.qml \
+        || fail "Settings missing live control wiring: $needle"
+done
+if grep -Fq 'sh", "-c", "kova channel' shell/modules/Settings.qml \
+    || grep -Fq 'sh", "-c", "kova profile' shell/modules/Settings.qml; then
+    fail "Settings must not shell-interpolate channel/profile values"
+fi
+pass "theme, wallpaper, lock, and power primitives"
 
 echo "[KOVA] Checking config schemas with kova-config-validator..."
 if [ -f "$REPO_DIR/kova-config-validator/target/release/kova-config-validator" ]; then
