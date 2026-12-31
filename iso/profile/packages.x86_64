@@ -63,7 +63,8 @@ wireplumber
 xdg-desktop-portal
 xdg-desktop-portal-gtk
 xdg-desktop-portal-hyprland
-hyprpolkitagent
+polkit-gnome
+waybar
 qt6-wayland
 inter-font
 ttf-jetbrains-mono

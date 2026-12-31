@@ -9,9 +9,6 @@ ShellRoot {
     // Desktop backdrop on the Wayland background layer.
     Background {}
 
-    // Floating translucent top status strip.
-    Bar {}
-
     // Pond-inspired floating command drawer.
     Drawer {}
     LockScreen {}

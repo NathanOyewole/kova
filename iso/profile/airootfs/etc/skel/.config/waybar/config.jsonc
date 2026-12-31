@@ -1,0 +1,71 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 34,
+    "modules-left": ["custom/kova-brand", "custom/launcher", "hyprland/workspaces"],
+    "modules-center": ["clock"],
+    "modules-right": ["battery", "custom/sys", "custom/power", "memory", "cpu"],
+
+    "custom/kova-brand": {
+        "format": "● KOVA",
+        "on-click": "qs -p /usr/share/kova/shell ipc call kova toggleDrawer",
+        "tooltip": false
+    },
+
+    "custom/launcher": {
+        "format": "APPS",
+        "on-click": "qs -p /usr/share/kova/shell ipc call kova toggleLauncher",
+        "tooltip": false
+    },
+
+    "hyprland/workspaces": {
+        "disable-scroll": true,
+        "all-outputs": true,
+        "format": "{icon}",
+        "format-icons": {
+            "1": "01",
+            "2": "02",
+            "3": "03",
+            "4": "04",
+            "5": "05"
+        }
+    },
+
+    "clock": {
+        "format": "{}",
+        "format-alt": "HH:mm:ss",
+        "tooltip": false
+    },
+
+    "battery": {
+        "format": "{capacity}% {icon}",
+        "format-icons": ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"],
+        "format-charging": "{capacity}% ⚡",
+        "format-plugged": "{capacity}% 🔌",
+        "tooltip": false
+    },
+
+    "custom/sys": {
+        "format": "SYS",
+        "on-click": "qs -p /usr/share/kova/shell ipc call kova toggleSettings",
+        "tooltip": false
+    },
+
+    "custom/power": {
+        "format": "⏻",
+        "on-click": "qs -p /usr/share/kova/shell ipc call kova lock",
+        "tooltip": false
+    },
+
+    "memory": {
+        "format": "{}",
+        "format-alt": "MEM {}",
+        "tooltip": false
+    },
+
+    "cpu": {
+        "format": "{}",
+        "format-alt": "CPU {}",
+        "tooltip": false
+    }
+}
