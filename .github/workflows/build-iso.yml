@@ -47,7 +47,6 @@ jobs:
       - name: Validate release version
         shell: bash
         run: |
-          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           VERSION="$(tr -d '[:space:]' < VERSION)"
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ] || [ "$GITHUB_EVENT_NAME" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
@@ -95,6 +94,7 @@ jobs:
       - name: Initialize keyring & install build dependencies
         run: |
           bash scripts/ci-install-arch-packages.sh archiso syslinux grub gcc fakeroot git sed sudo curl jq xz zstd rustup qemu-system-x86 expect
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
           # Build Rust binaries beforehand so makepkg can install them
           cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml

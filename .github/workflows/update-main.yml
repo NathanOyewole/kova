@@ -29,7 +29,6 @@ jobs:
         id: classify
         shell: bash
         run: |
-          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           VERSION="$(tr -d '[:space:]' < VERSION)"
           # Rolling build always uses main-latest tag
           SHA="${GITHUB_SHA:0:8}"
@@ -44,6 +43,7 @@ jobs:
       - name: Install build dependencies
         run: |
           bash scripts/ci-install-arch-packages.sh gcc tar gzip curl fakeroot git pacman-contrib zstd rustup
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
           cargo build --release --locked --manifest-path kova-scan/Cargo.toml
           useradd -m builder
