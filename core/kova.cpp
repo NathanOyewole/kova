@@ -632,10 +632,10 @@ int applyDoctorFixes() {
       ++fixed;
   }
 
-  // Remove shadowed /usr/local/bin/kova when /usr/bin/kova exists (pacman installs to /usr/bin)
+  // Remove shadowed /usr/bin/kova when /usr/local/bin/kova exists (KOVA installs to /usr/local/bin)
   if (isExecutable("/usr/local/bin/kova") && isExecutable("/usr/bin/kova")) {
-    if (runCommand(privileged({"rm", "-f", "/usr/local/bin/kova"})) == 0) {
-      step("Removed shadowed /usr/local/bin/kova (pacman owns /usr/bin/kova)");
+    if (runCommand(privileged({"rm", "-f", "/usr/bin/kova"})) == 0) {
+      step("Removed shadowed /usr/bin/kova (canonical binary is /usr/local/bin/kova)");
       ++fixed;
     }
   }
@@ -1184,16 +1184,16 @@ void printDoctor() {
   printCheck("AUR helper", hasCommand("yay"),
              hasCommand("yay") ? "yay (optional)" : "yay not installed (optional)");
 
-  // Check for shadowed kova binary (pacman installs to /usr/bin/kova)
+  // Check for shadowed kova binary (KOVA installs to /usr/local/bin/kova)
   const bool hasLocalBin = isExecutable("/usr/local/bin/kova");
   const bool hasUsrBin = isExecutable("/usr/bin/kova");
   if (hasLocalBin && hasUsrBin) {
     printCheck("kova CLI", false,
-               "SHADOWED: /usr/local/bin/kova shadows /usr/bin/kova (run 'kova doctor --fix')");
+               "SHADOWED: /usr/bin/kova exists alongside /usr/local/bin/kova (run 'kova doctor --fix')");
   } else if (hasLocalBin) {
-    printCheck("kova CLI", true, "/usr/local/bin/kova (legacy)");
+    printCheck("kova CLI", true, "/usr/local/bin/kova");
   } else if (hasUsrBin) {
-    printCheck("kova CLI", true, "/usr/bin/kova");
+    printCheck("kova CLI", true, "/usr/bin/kova (legacy)");
   } else {
     printCheck("kova CLI", false, "kova CLI not found");
   }
