@@ -43,7 +43,12 @@ jobs:
       - name: Install build dependencies
         run: |
           bash scripts/ci-install-arch-packages.sh gcc tar gzip curl fakeroot git pacman-contrib zstd rustup
-          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+          SOURCE_DATE_EPOCH="$(curl -fsSL \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" \
+            | jq -er '.commit.committer.date' | date -u -f - +%s)"
+          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" >> "$GITHUB_ENV"
           cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
           cargo build --release --locked --manifest-path kova-scan/Cargo.toml
           useradd -m builder
