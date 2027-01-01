@@ -5,9 +5,23 @@ on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    paths:
+      - 'branding/**'
+      - 'bundles/**'
+      - 'compositor/**'
+      - 'core/**'
+      - 'iso/**'
+      - 'kova-config-validator/**'
+      - 'kova-scan/**'
+      - 'packaging/**'
+      - 'scripts/**'
+      - 'shell/**'
+      - '.github/workflows/build-iso.yml'
+      - 'VERSION'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: kova-release-${{ github.ref }}
@@ -16,6 +30,8 @@ concurrency:
 jobs:
   build-release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container:
       image: archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
       options: --privileged
@@ -75,7 +91,7 @@ jobs:
 
       - name: Initialize keyring & install build dependencies
         run: |
-          bash scripts/ci-install-arch-packages.sh archiso syslinux grub gcc fakeroot git sed sudo curl jq xz zstd rustup
+          bash scripts/ci-install-arch-packages.sh archiso syslinux grub gcc fakeroot git sed sudo curl jq xz zstd rustup qemu-system-x86 expect
 
           # Build Rust binaries beforehand so makepkg can install them
           cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
@@ -91,12 +107,24 @@ jobs:
       - name: Build KOVA ISO
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} KOVA_CI_VM_TEST=${{ github.event_name == 'pull_request' && '1' || '0' }} bash -c '
             set -euo pipefail
             cd "$1"
             chmod +x scripts/*.sh
             ./scripts/build-iso.sh
           ' _ "$GITHUB_WORKSPACE"
+
+      - name: Boot eco and target VMs
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          runuser -u builder -- env HOME=/home/builder USER=builder \
+            PATH="/home/builder/.cargo/bin:/usr/bin:/bin" \
+            bash scripts/test-iso-boot.sh "iso/out/kova-${VERSION}${{ env.KOVA_TAG_SUFFIX }}-x86_64.iso" 2048
+          runuser -u builder -- env HOME=/home/builder USER=builder \
+            PATH="/home/builder/.cargo/bin:/usr/bin:/bin" \
+            bash scripts/test-iso-boot.sh "iso/out/kova-${VERSION}${{ env.KOVA_TAG_SUFFIX }}-x86_64.iso" 6144
 
       - name: Build KOVA platform update bundle
         shell: bash
@@ -119,32 +147,7 @@ jobs:
         shell: bash
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
-          WORK="$(mktemp -d)"
-          tar -xzf "dist/kova-update-$VERSION.tar.gz" -C "$WORK"
-          "$WORK/usr/local/bin/kova" --version | grep -q "$VERSION"
-          test -f "$WORK/usr/share/kova/shell/shell.qml"
-          test -x "$WORK/usr/libexec/kova/kova-telemetry"
-          test -x "$WORK/usr/libexec/kova/kova-system-sync"
-          test -x "$WORK/usr/libexec/kova/kova-radio-init"
-          test -x "$WORK/usr/libexec/kova/kova-config-validator"
-          test -x "$WORK/usr/local/bin/kova-wallpaper"
-          test -x "$WORK/usr/local/bin/kova-session"
-          test -x "$WORK/usr/local/bin/kova-apply"
-          test -x "$WORK/usr/local/bin/kova-wall"
-          test -x "$WORK/usr/local/bin/kova-theme"
-          test -x "$WORK/usr/local/bin/kova-pack"
-          test -x "$WORK/usr/local/bin/kova-pkg"
-          test -x "$WORK/usr/local/bin/kova-welcome-check"
-          test -x "$WORK/usr/local/bin/kova-hello"
-          test -x "$WORK/usr/local/bin/kova-doctor"
-          test -f "$WORK/usr/share/kova/bundles/starter.json"
-          test -f "$WORK/usr/share/kova/branding/fastfetch/kova.txt"
-          test -f "$WORK/usr/share/kova/shell/modules/Settings.qml"
-          test -f "$WORK/usr/share/kova/shell/modules/PowerMenu.qml"
-          test -f "$WORK/usr/share/kova/templates/etc/skel/.config/fastfetch/config.jsonc"
-          test -f "$WORK/usr/share/kova/templates/etc/pam.d/quickshell"
-          test -f "$WORK/usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf"
-          rm -rf "$WORK"
+          ./scripts/smoke-test-update-bundle.sh "dist/kova-update-$VERSION.tar.gz" "$VERSION"
           ISO_PATH="dist/kova-${VERSION}${{ env.KOVA_TAG_SUFFIX }}-x86_64.iso"
           test -s "$ISO_PATH"
           [ "$(stat -c %s "$ISO_PATH")" -gt 104857600 ] \
@@ -154,19 +157,41 @@ jobs:
       - name: Upload KOVA release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kova-x86_64-${{ env.KOVA_VERSION }}${{ env.KOVA_TAG_SUFFIX }}
+          name: kova-release-${{ github.sha }}
           path: dist/*
           retention-days: 14
           compression-level: 0
 
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: kova-release-${{ github.sha }}
+          path: dist
+
+      - name: Set release classification
+        id: release
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_NAME}" =~ ^v0\.[0-9]+\.[0-9]+$ ]]; then
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ env.KOVA_RELEASE_TAG }}
-          name: KOVA ${{ env.KOVA_RELEASE_TAG }}
-          prerelease: ${{ env.KOVA_PRERELEASE == 'true' }}
-          make_latest: ${{ env.KOVA_PRERELEASE != 'true' }}
+          tag_name: ${{ github.ref_name }}
+          name: KOVA ${{ github.ref_name }}
+          prerelease: ${{ steps.release.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.release.outputs.prerelease != 'true' }}
           generate_release_notes: true
           body: |
             Automated build from commit `${{ github.sha }}`.

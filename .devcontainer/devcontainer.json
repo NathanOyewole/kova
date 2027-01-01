@@ -1,0 +1,9 @@
+{
+  "name": "KOVA (pinned Arch Linux)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspaces/kova",
+  "remoteUser": "builder"
+}

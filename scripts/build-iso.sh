@@ -22,6 +22,11 @@ cp -a "$REPO_DIR/iso/profile" "$STAGE_DIR"
 # name always matches its git tag: kova-0.1.1-test.1-x86_64.iso.
 sed -i "s/^iso_version=.*/iso_version=\"${VERSION}${TAG_SUFFIX}\"/" "$STAGE_DIR/profiledef.sh"
 
+if [ "${KOVA_CI_VM_TEST:-0}" = "1" ]; then
+    sed -i '/^APPEND / s/$/ console=ttyS0,115200n8 systemd.show_status=true/' \
+        "$STAGE_DIR/syslinux/archiso_sys-linux.cfg"
+fi
+
 # Build kova-cli, kova-desktop, kova-system, and termwall packages and add a
 # local file:// repository for mkarchiso. The live image and offline-cloned
 # target then own KOVA files through pacman.

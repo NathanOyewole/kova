@@ -12,11 +12,12 @@ improvements, accessibility feedback, and focused feature proposals are welcome.
 
 ## Development setup
 
-KOVA targets Arch Linux. The full local check suite needs `cargo`, `g++`, `jq`,
-Git, and Arch's `pacman`; `rust-toolchain.toml` pins the Rust toolchain.
-The CI build environment pins the Arch container by digest and package versions
-to `.github/archlinux-snapshot`. Update the image digest and snapshot together
-as an intentional toolchain refresh.
+KOVA targets Arch Linux. The recommended setup is the repository's Dev
+Container, which uses the same Arch image digest, package snapshot, and Rust
+toolchain as CI. Open the repository in a Dev Container from VS Code or another
+compatible editor; Docker must be running. For a native Arch environment,
+install the packages listed in `.devcontainer/Dockerfile` and use the pinned
+toolchain in `rust-toolchain.toml`.
 
 ```bash
 cargo test --locked --manifest-path kova-config-validator/Cargo.toml
@@ -25,10 +26,11 @@ cargo test --locked --manifest-path kova-scan/Cargo.toml
 ```
 
 The check script builds the packaged Rust helpers, compiles the native C++
-programs, runs shell/UI/config checks, and smoke-tests the update bundle. It
-does not build or boot an ISO. Changes to boot, install, or session behavior
-should also be tested in a disposable virtual machine; the installer erases
-the selected target disk.
+programs, runs shell/UI/config checks, smoke-tests the update bundle, and
+exercises a staged bundle upgrade while verifying that administrator-edited
+configuration is preserved. It does not build or boot an ISO. Changes to boot,
+install, or session behavior should also be tested in a disposable virtual
+machine; the installer erases the selected target disk.
 
 Build scripts use the latest commit timestamp as `SOURCE_DATE_EPOCH` by default.
 Set that variable explicitly when reproducing an artifact from a different
@@ -48,6 +50,7 @@ fully reproducible.
    `fix(shell): handle empty network state`.
 6. Fill out the pull request template and disclose any test or hardware gaps.
 
-CI runs the Rust tests and repository check suite on pull requests. Changes
-that require hardware-specific validation should say what was and was not
-tested.
+CI runs the Rust tests and repository check suite on pull requests. Changes to
+the ISO build also trigger serial-console smoke boots with 2 GiB and 6 GiB
+guests. Changes that require hardware-specific validation should say what was
+and was not tested.

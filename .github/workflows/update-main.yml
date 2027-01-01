@@ -120,35 +120,9 @@ jobs:
       - name: Smoke-test update bundle
         shell: bash
         run: |
-          WORK="$(mktemp -d)"
-          tar -xzf "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz" -C "$WORK"
-          "$WORK/usr/local/bin/kova" --version | grep -Fq "${{ steps.classify.outputs.KOVA_PKGVER }}"
-          test -f "$WORK/usr/share/kova/shell/shell.qml"
-          test -x "$WORK/usr/libexec/kova/kova-telemetry"
-          test -x "$WORK/usr/libexec/kova/kova-system-sync"
-          test -x "$WORK/usr/libexec/kova/kova-radio-init"
-          test -x "$WORK/usr/libexec/kova/kova-config-validator"
-          test -x "$WORK/usr/local/bin/kova-scan"
-          test -x "$WORK/usr/local/bin/kova-wallpaper"
-          test -x "$WORK/usr/local/bin/kova-session"
-          test -x "$WORK/usr/local/bin/kova-apply"
-          test -x "$WORK/usr/local/bin/kova-wall"
-          test -x "$WORK/usr/local/bin/kova-theme"
-          test -x "$WORK/usr/local/bin/kova-pack"
-          test -x "$WORK/usr/local/bin/kova-pkg"
-          test -x "$WORK/usr/local/bin/kova-welcome-check"
-          test -x "$WORK/usr/local/bin/kova-hello"
-          test -x "$WORK/usr/local/bin/kova-doctor"
-          test -f "$WORK/usr/share/kova/bundles/starter.json"
-          test -f "$WORK/usr/share/kova/branding/fastfetch/kova.txt"
-          test -f "$WORK/usr/share/kova/shell/modules/PowerMenu.qml"
-          test -f "$WORK/usr/share/kova/templates/etc/skel/.config/fastfetch/config.jsonc"
-          test -f "$WORK/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua"
-          test -f "$WORK/usr/share/kova/templates/etc/pam.d/quickshell"
-          test -f "$WORK/usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf"
-          test ! -e "$WORK/etc/issue"
-          test ! -e "$WORK/etc/skel/.zshrc"
-          rm -rf "$WORK"
+          ./scripts/smoke-test-update-bundle.sh \
+            "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz" \
+            "${{ steps.classify.outputs.KOVA_PKGVER }}"
 
       - name: Publish main-latest pre-release
         uses: softprops/action-gh-release@v3

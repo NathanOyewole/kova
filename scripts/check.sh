@@ -799,6 +799,8 @@ BUNDLE="$REPO_DIR/dist/kova-update-$VERSION.tar.gz"
 [ -f "$BUNDLE" ] || fail "missing update bundle"
 mkdir -p "$TMP/root"
 tar -xzf "$BUNDLE" -C "$TMP/root"
+bash scripts/smoke-test-update-bundle.sh "$BUNDLE" "$VERSION" \
+    || fail "update bundle smoke test failed"
 "$TMP/root/usr/local/bin/kova" --version | grep -q "$VERSION" \
     || fail "bundled CLI version mismatch"
 test -x "$TMP/root/usr/libexec/kova/kova-telemetry" \
@@ -858,6 +860,49 @@ test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.plymouth" \
     || fail "bundled Plymouth theme descriptor missing"
 test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.script" \
     || fail "bundled Plymouth theme script missing"
+echo "[KOVA] Exercising a staged bundle upgrade..."
+UPGRADE_ROOT="$TMP/upgrade-root"
+OLD_ISSUE="KOVA issue before upgrade"
+OLD_MOTD_TEMPLATE="KOVA motd template before upgrade"
+mkdir -p "$UPGRADE_ROOT/usr/share/kova/templates/etc" \
+    "$UPGRADE_ROOT/etc/pacman.d" "$UPGRADE_ROOT/var/lib/kova"
+printf '0.1.0\n' > "$UPGRADE_ROOT/usr/share/kova/version"
+printf '%s\n' "$OLD_ISSUE" \
+    > "$UPGRADE_ROOT/usr/share/kova/templates/etc/issue"
+printf '%s\n' "$OLD_MOTD_TEMPLATE" \
+    > "$UPGRADE_ROOT/usr/share/kova/templates/etc/motd"
+printf '%s\n' "$OLD_ISSUE" > "$UPGRADE_ROOT/etc/issue"
+printf 'CUSTOM ADMIN MOTD\n' > "$UPGRADE_ROOT/etc/motd"
+printf 'Server = https://custom.example.invalid/$arch\n' \
+    > "$UPGRADE_ROOT/etc/pacman.d/kova-repo.conf"
+{
+    sha256sum "$UPGRADE_ROOT/usr/share/kova/templates/etc/issue" \
+        | awk '{print $1 "  issue"}'
+    sha256sum "$UPGRADE_ROOT/usr/share/kova/templates/etc/motd" \
+        | awk '{print $1 "  motd"}'
+} > "$UPGRADE_ROOT/var/lib/kova/etc-templates.sha256"
+mkdir -p "$TMP/upgrade-home"
+KOVA_UPDATE_BACKEND=bundle \
+KOVA_UPDATE_ROOT="$UPGRADE_ROOT" \
+KOVA_UPDATE_URL="file://$REPO_DIR/dist/latest.json" \
+KOVA_GIT_CHECKOUT="$TMP/no-checkout" \
+HOME="$TMP/upgrade-home" \
+    "$TMP/kova" update --kova-only --force > "$TMP/upgrade.out" 2>&1 \
+    || fail "staged bundle upgrade failed: $(cat "$TMP/upgrade.out")"
+grep -Fq "$VERSION" "$UPGRADE_ROOT/usr/share/kova/version" \
+    || fail "bundle upgrade did not replace the installed version marker"
+cmp -s "$UPGRADE_ROOT/usr/share/kova/templates/etc/issue" \
+    "$UPGRADE_ROOT/etc/issue" \
+    || fail "bundle upgrade did not migrate an unmodified template"
+grep -Fq 'CUSTOM ADMIN MOTD' "$UPGRADE_ROOT/etc/motd" \
+    || fail "bundle upgrade overwrote administrator-edited motd"
+cmp -s "$UPGRADE_ROOT/usr/share/kova/templates/etc/motd" \
+    "$UPGRADE_ROOT/etc/motd.kova-new" \
+    || fail "bundle upgrade did not stage the updated motd as .kova-new"
+grep -Fq 'custom.example.invalid' \
+    "$UPGRADE_ROOT/etc/pacman.d/kova-repo.conf" \
+    || fail "bundle upgrade overwrote the custom package mirror"
+pass "staged update migration preserves administrator configuration"
 for asset in \
     usr/share/kova/branding/logo/kova-mark.svg \
     usr/share/kova/branding/logo/kova-wordmark.svg \
@@ -1016,8 +1061,13 @@ grep -Fq 'cargo build --release --locked --manifest-path kova-config-validator/C
     || fail "update-main workflow must prebuild kova-config-validator"
 grep -Fq 'cargo build --release --locked --manifest-path kova-scan/Cargo.toml' .github/workflows/update-main.yml \
     || fail "update-main workflow must prebuild kova-scan"
-grep -Fq 'test ! -e "$WORK/etc/issue"' .github/workflows/update-main.yml \
-    || fail "update-main workflow must verify templates rather than raw /etc configs"
+grep -Fq 'scripts/smoke-test-update-bundle.sh' .github/workflows/update-main.yml \
+    || fail "update-main workflow must use the shared update-bundle smoke test"
+grep -Fq 'usr/share/kova/templates/etc' scripts/smoke-test-update-bundle.sh \
+    || fail "shared bundle smoke test must verify config templates"
+grep -Fq 'etc/issue etc/skel/.zshrc etc/plymouth/plymouthd.conf' \
+    scripts/smoke-test-update-bundle.sh \
+    || fail "shared bundle smoke test must reject unsafe raw config paths"
 grep -Fq 'keep_files: true' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must preserve the rolling repository on gh-pages"
 grep -Fq 'termwall-*.pkg.tar.zst' .github/workflows/publish-repo.yml \
@@ -1376,10 +1426,10 @@ done
 grep -Fq 'install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$AIROOT/usr/local/bin/kova-session"' \
     scripts/build-iso.sh \
     || fail "build-iso must install kova-session.sh as kova-session"
-grep -Fq 'test -x "$WORK/usr/local/bin/kova-apply"' .github/workflows/build-iso.yml \
-    || fail "build-iso workflow must smoke-test new CLI helpers"
-grep -Fq 'test -x "$WORK/usr/local/bin/kova-apply"' .github/workflows/update-main.yml \
-    || fail "update-main workflow must smoke-test new CLI helpers"
+grep -Fq 'scripts/smoke-test-update-bundle.sh' .github/workflows/build-iso.yml \
+    || fail "build-iso workflow must use the shared update-bundle smoke test"
+grep -Fq 'usr/local/bin/kova-apply' scripts/smoke-test-update-bundle.sh \
+    || fail "shared bundle smoke test must verify the KOVA CLI helpers"
 
 if ! (
     set -euo pipefail
