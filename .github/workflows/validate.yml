@@ -27,6 +27,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Set deterministic build timestamp
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
       - name: Install validation tools from the pinned Arch snapshot
         run: |
           bash scripts/ci-install-arch-packages.sh base-devel git jq python pacman-contrib rustup zstd imagemagick
@@ -52,4 +55,5 @@ jobs:
         run: |
           runuser -u builder -- env HOME=/home/builder \
             PATH="/home/builder/.cargo/bin:/usr/bin:/bin" \
+            SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
             ./scripts/check.sh

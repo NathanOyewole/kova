@@ -29,6 +29,7 @@ jobs:
         id: classify
         shell: bash
         run: |
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           VERSION="$(tr -d '[:space:]' < VERSION)"
           # Rolling build always uses main-latest tag
           SHA="${GITHUB_SHA:0:8}"
@@ -52,7 +53,7 @@ jobs:
         shell: bash
         run: |
           chmod +x scripts/*.sh
-          KOVA_VERSION="${{ steps.classify.outputs.KOVA_PKGVER }}" KOVA_RELEASE_TAG="${{ steps.classify.outputs.KOVA_RELEASE_TAG }}" ./scripts/build-update.sh
+          SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" KOVA_VERSION="${{ steps.classify.outputs.KOVA_PKGVER }}" KOVA_RELEASE_TAG="${{ steps.classify.outputs.KOVA_RELEASE_TAG }}" ./scripts/build-update.sh
           test -f "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz"
           test -f dist/latest.json
           (

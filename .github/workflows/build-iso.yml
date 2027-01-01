@@ -47,6 +47,7 @@ jobs:
       - name: Validate release version
         shell: bash
         run: |
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
           VERSION="$(tr -d '[:space:]' < VERSION)"
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ] || [ "$GITHUB_EVENT_NAME" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
@@ -109,7 +110,7 @@ jobs:
       - name: Build KOVA ISO
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} KOVA_CI_VM_TEST=${{ (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && '1' || '0' }} bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} KOVA_CI_VM_TEST=${{ (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && '1' || '0' }} bash -c '
             set -euo pipefail
             cd "$1"
             chmod +x scripts/*.sh
@@ -131,7 +132,7 @@ jobs:
       - name: Build KOVA platform update bundle
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} bash -c '
             set -euo pipefail
             cd "$1"
             ISO_PATH="iso/out/kova-${{ env.KOVA_VERSION }}${{ env.KOVA_TAG_SUFFIX }}-x86_64.iso"

@@ -1092,7 +1092,7 @@ grep -Fq -- '-(test|alpha|beta|rc)(\.[0-9]+)?' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must accept v0.x.y-stage.N tags"
 grep -Fq 'ISO_TAG_SUFFIX="${TAG#v$VERSION}"' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must preserve the full tag suffix"
-grep -Fq 'tag_name: ${{ env.KOVA_RELEASE_TAG }}' .github/workflows/build-iso.yml \
+grep -Fq 'tag_name: ${{ github.ref_name }}' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must publish to the tag-matched release"
 [ -s site/index.html ] || fail "missing GitHub Pages landing page: site/index.html"
 for needle in \
