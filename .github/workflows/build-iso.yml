@@ -93,7 +93,7 @@ jobs:
 
       - name: Initialize keyring & install build dependencies
         run: |
-          bash scripts/ci-install-arch-packages.sh archiso syslinux grub gcc fakeroot git sed sudo curl jq xz zstd rustup qemu-system-x86 expect
+          bash scripts/ci-install-arch-packages.sh archiso syslinux grub gcc fakeroot git sed sudo curl jq xz zstd rustup qemu-system-x86 qemu-hw-display-virtio-vga expect
           SOURCE_DATE_EPOCH="$(curl -fsSL \
             -H "X-GitHub-Api-Version: 2022-11-28" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" \

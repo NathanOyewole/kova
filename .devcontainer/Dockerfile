@@ -6,7 +6,7 @@ COPY scripts/ci-install-arch-packages.sh /opt/kova/scripts/ci-install-arch-packa
 
 RUN bash /opt/kova/scripts/ci-install-arch-packages.sh \
         archiso base-devel expect fakeroot gcc git grub jq pacman-contrib \
-        qemu-system-x86 rustup sed sudo curl xz zstd imagemagick \
+        qemu-system-x86 qemu-hw-display-virtio-vga rustup sed sudo curl xz zstd imagemagick \
     && useradd --create-home builder \
     && printf 'builder ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/builder \
     && chmod 0440 /etc/sudoers.d/builder \

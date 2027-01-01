@@ -48,7 +48,7 @@ expect {
     timeout { puts stderr "KOVA doctor smoke test failed in the live VM"; exit 1 }
 }
 
-send -- "poweroff\r"
+send -- "sudo poweroff\r"
 expect {
     eof {}
     timeout { puts stderr "live VM did not power off"; exit 1 }
