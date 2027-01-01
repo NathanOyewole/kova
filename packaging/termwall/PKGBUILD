@@ -16,7 +16,15 @@ options=('!strip' '!debug')
 
 # Vendored local sources (all already present in build directory root)
 source=('termwall.sh' 'wallhaven.sh' 'search.sh' 'preview.sh' 'download.sh' 'favorites.sh' 'CHANGELOG.md')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=(
+    '7f73de63809bb2e72906fda812c418562e8de212a669ee5c32db17b710676ac3'
+    'af0cfe29e62d10e1c40f602db6444c3c6fc1433031fd6b7679d85b114382bf73'
+    '942d7b98ef99d0fc68743c4a4aca2667c57907f5cfd815725a654edba902e82c'
+    '553def56c2890b4ee2b0a9a610d01e141fa6aba7c7d7817a417524b4cd021ed8'
+    '42bb698c5d3b32ec6aefbc123637a9972f28e65f7ad254e5a2912983f74ebf3d'
+    '9d1da8bbdaf42fcf971a4daefde52b973859591b5e89f115a1b1addd20d684bd'
+    'c86b5dd231e54383fcdb72eee7b14573547819a91d707603ffc531bf3de4a34c'
+)
 
 package() {
     # TermWall resolves its modules relative to the real script path, so keep

@@ -1,5 +1,9 @@
 # Third-Party Notices
 
+KOVA-authored code and project files are licensed under the MIT License in
+`LICENSE`. This grant does not change the separate terms or status of the
+third-party components listed below.
+
 ## Pond Interface
 
 KOVA's shell visual language (floating glass panels, soft shadows, rounded
@@ -20,9 +24,10 @@ design tokens.
 KOVA includes TermWall v0.2.0-alpha.2 as a standalone package. TermWall is
 vendored from commit `f6d13ba` of https://github.com/NathanOyewole/termwall.
 
-TermWall has no LICENSE file in the repository. Redistribution follows the
-upstream project's terms. TermWall depends on `bash`, `coreutils`, `curl`, `jq`,
-and `kitty` at runtime.
+TermWall has no LICENSE file in the upstream repository. The KOVA MIT license
+does not grant rights to this separate source; clarify its terms with the
+upstream project before redistributing it. TermWall depends on `bash`,
+`coreutils`, `curl`, `jq`, and `kitty` at runtime.
 
 The TermWall source files are packaged at:
 - Binary: `/usr/bin/termwall`

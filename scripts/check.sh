@@ -19,6 +19,12 @@ array_contains_exact() {
     grep -Fxq -- "$needle" <(printf '%s\n' "$@")
 }
 
+echo "[KOVA] Building release Rust helpers..."
+command -v cargo >/dev/null 2>&1 || fail "cargo is required for local checks"
+cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
+cargo build --release --locked --manifest-path kova-scan/Cargo.toml
+pass "Rust helper builds"
+
 echo "[KOVA] Checking shell syntax..."
 while IFS= read -r -d '' script; do
     bash -n "$script"
@@ -530,7 +536,14 @@ grep -Fq 'usr/share/kova/compositor/hyprland.lua' scripts/kova-postinstall.sh \
     || fail "postinstall must require hyprland.lua"
 grep -Fq 'usr/local/bin/start-hyprland' scripts/kova-postinstall.sh \
     || fail "postinstall must copy/require start-hyprland"
-if git grep -nI 'hyprland\.conf' -- . ':!scripts/check.sh' >"$TMP/stale-hyprland.log" 2>/dev/null; then
+if command -v git >/dev/null 2>&1 \
+    && git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    if git grep -nI 'hyprland\.conf' -- . ':!scripts/check.sh' >"$TMP/stale-hyprland.log" 2>/dev/null; then
+        cat "$TMP/stale-hyprland.log" >&2
+        fail "stale hyprland.conf references remain"
+    fi
+elif grep -RInI --exclude-dir=.git --exclude-dir=target --exclude-dir=dist \
+        --exclude=check.sh 'hyprland\.conf' "$REPO_DIR" >"$TMP/stale-hyprland.log" 2>/dev/null; then
     cat "$TMP/stale-hyprland.log" >&2
     fail "stale hyprland.conf references remain"
 fi
@@ -581,9 +594,9 @@ grep -Fq 'ExecStart=/usr/libexec/kova/kova-radio-init' \
     || fail "radio-init service must invoke the /usr/libexec helper"
 grep -Fq 'config: "quickshell"' shell/modules/LockScreen.qml \
     || fail "lock screen must use the dedicated quickshell PAM service"
-grep -Fq 'pam.respond(response)' shell/modules/LockScreen.qml \
+grep -Fq 'pamContext.respond(response)' shell/modules/LockScreen.qml \
     || fail "lock screen must respond to PAM prompts"
-grep -Fq 'pam.abort()' shell/modules/LockScreen.qml \
+grep -Fq 'pamContext.abort()' shell/modules/LockScreen.qml \
     || fail "lock screen must abort PAM when unlocked externally"
 grep -Fq 'onResponseRequiredChanged' shell/modules/LockScreen.qml \
     || fail "lock screen must handle PAM responseRequired"
@@ -793,12 +806,16 @@ BUNDLE="$REPO_DIR/dist/kova-update-$VERSION.tar.gz"
 [ -f "$BUNDLE" ] || fail "missing update bundle"
 mkdir -p "$TMP/root"
 tar -xzf "$BUNDLE" -C "$TMP/root"
+bash scripts/smoke-test-update-bundle.sh "$BUNDLE" "$VERSION" \
+    || fail "update bundle smoke test failed"
 "$TMP/root/usr/local/bin/kova" --version | grep -q "$VERSION" \
     || fail "bundled CLI version mismatch"
 test -x "$TMP/root/usr/libexec/kova/kova-telemetry" \
     || fail "bundled telemetry missing"
 test -f "$TMP/root/usr/share/kova/shell/shell.qml" \
     || fail "bundled shell missing"
+test -s "$TMP/root/usr/share/kova/licenses/MIT" \
+    || fail "bundled KOVA MIT license missing"
 test -x "$TMP/root/usr/local/bin/kova-session" \
     || fail "bundled kova-session missing"
 test -x "$TMP/root/usr/local/bin/start-hyprland" \
@@ -850,6 +867,49 @@ test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.plymouth" \
     || fail "bundled Plymouth theme descriptor missing"
 test -f "$TMP/root/usr/share/plymouth/themes/kova/kova.script" \
     || fail "bundled Plymouth theme script missing"
+echo "[KOVA] Exercising a staged bundle upgrade..."
+UPGRADE_ROOT="$TMP/upgrade-root"
+OLD_ISSUE="KOVA issue before upgrade"
+OLD_MOTD_TEMPLATE="KOVA motd template before upgrade"
+mkdir -p "$UPGRADE_ROOT/usr/share/kova/templates/etc" \
+    "$UPGRADE_ROOT/etc/pacman.d" "$UPGRADE_ROOT/var/lib/kova"
+printf '0.1.0\n' > "$UPGRADE_ROOT/usr/share/kova/version"
+printf '%s\n' "$OLD_ISSUE" \
+    > "$UPGRADE_ROOT/usr/share/kova/templates/etc/issue"
+printf '%s\n' "$OLD_MOTD_TEMPLATE" \
+    > "$UPGRADE_ROOT/usr/share/kova/templates/etc/motd"
+printf '%s\n' "$OLD_ISSUE" > "$UPGRADE_ROOT/etc/issue"
+printf 'CUSTOM ADMIN MOTD\n' > "$UPGRADE_ROOT/etc/motd"
+printf 'Server = https://custom.example.invalid/$arch\n' \
+    > "$UPGRADE_ROOT/etc/pacman.d/kova-repo.conf"
+{
+    sha256sum "$UPGRADE_ROOT/usr/share/kova/templates/etc/issue" \
+        | awk '{print $1 "  issue"}'
+    sha256sum "$UPGRADE_ROOT/usr/share/kova/templates/etc/motd" \
+        | awk '{print $1 "  motd"}'
+} > "$UPGRADE_ROOT/var/lib/kova/etc-templates.sha256"
+mkdir -p "$TMP/upgrade-home"
+KOVA_UPDATE_BACKEND=bundle \
+KOVA_UPDATE_ROOT="$UPGRADE_ROOT" \
+KOVA_UPDATE_URL="file://$REPO_DIR/dist/latest.json" \
+KOVA_GIT_CHECKOUT="$TMP/no-checkout" \
+HOME="$TMP/upgrade-home" \
+    "$TMP/kova" update --kova-only --force > "$TMP/upgrade.out" 2>&1 \
+    || fail "staged bundle upgrade failed: $(cat "$TMP/upgrade.out")"
+grep -Fq "$VERSION" "$UPGRADE_ROOT/usr/share/kova/version" \
+    || fail "bundle upgrade did not replace the installed version marker"
+cmp -s "$UPGRADE_ROOT/usr/share/kova/templates/etc/issue" \
+    "$UPGRADE_ROOT/etc/issue" \
+    || fail "bundle upgrade did not migrate an unmodified template"
+grep -Fq 'CUSTOM ADMIN MOTD' "$UPGRADE_ROOT/etc/motd" \
+    || fail "bundle upgrade overwrote administrator-edited motd"
+cmp -s "$UPGRADE_ROOT/usr/share/kova/templates/etc/motd" \
+    "$UPGRADE_ROOT/etc/motd.kova-new" \
+    || fail "bundle upgrade did not stage the updated motd as .kova-new"
+grep -Fq 'custom.example.invalid' \
+    "$UPGRADE_ROOT/etc/pacman.d/kova-repo.conf" \
+    || fail "bundle upgrade overwrote the custom package mirror"
+pass "staged update migration preserves administrator configuration"
 for asset in \
     usr/share/kova/branding/logo/kova-mark.svg \
     usr/share/kova/branding/logo/kova-wordmark.svg \
@@ -1000,16 +1060,21 @@ grep -Fq 'scripts/build-repo.sh' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must build the pacman repository"
 grep -Fq 'for component in kova-cli kova-desktop kova-system; do' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must verify split KOVA packages"
-grep -Fq 'cargo build --release --manifest-path kova-config-validator/Cargo.toml' .github/workflows/publish-repo.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must prebuild kova-config-validator before makepkg"
-grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/workflows/publish-repo.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-scan/Cargo.toml' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must prebuild kova-scan before makepkg"
-grep -Fq 'cargo build --release --manifest-path kova-config-validator/Cargo.toml' .github/workflows/update-main.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml' .github/workflows/update-main.yml \
     || fail "update-main workflow must prebuild kova-config-validator"
-grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/workflows/update-main.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-scan/Cargo.toml' .github/workflows/update-main.yml \
     || fail "update-main workflow must prebuild kova-scan"
-grep -Fq 'test ! -e "$WORK/etc/issue"' .github/workflows/update-main.yml \
-    || fail "update-main workflow must verify templates rather than raw /etc configs"
+grep -Fq 'scripts/smoke-test-update-bundle.sh' .github/workflows/update-main.yml \
+    || fail "update-main workflow must use the shared update-bundle smoke test"
+grep -Fq 'usr/share/kova/templates/etc' scripts/smoke-test-update-bundle.sh \
+    || fail "shared bundle smoke test must verify config templates"
+grep -Fq 'etc/issue etc/skel/.zshrc etc/plymouth/plymouthd.conf' \
+    scripts/smoke-test-update-bundle.sh \
+    || fail "shared bundle smoke test must reject unsafe raw config paths"
 grep -Fq 'keep_files: true' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must preserve the rolling repository on gh-pages"
 grep -Fq 'termwall-*.pkg.tar.zst' .github/workflows/publish-repo.yml \
@@ -1034,7 +1099,7 @@ grep -Fq -- '-(test|alpha|beta|rc)(\.[0-9]+)?' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must accept v0.x.y-stage.N tags"
 grep -Fq 'ISO_TAG_SUFFIX="${TAG#v$VERSION}"' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must preserve the full tag suffix"
-grep -Fq 'tag_name: ${{ env.KOVA_RELEASE_TAG }}' .github/workflows/build-iso.yml \
+grep -Fq 'tag_name: ${{ github.ref_name }}' .github/workflows/build-iso.yml \
     || fail "build-iso workflow must publish to the tag-matched release"
 [ -s site/index.html ] || fail "missing GitHub Pages landing page: site/index.html"
 for needle in \
@@ -1368,10 +1433,10 @@ done
 grep -Fq 'install -Dm755 "$REPO_DIR/scripts/kova-session.sh" "$AIROOT/usr/local/bin/kova-session"' \
     scripts/build-iso.sh \
     || fail "build-iso must install kova-session.sh as kova-session"
-grep -Fq 'test -x "$WORK/usr/local/bin/kova-apply"' .github/workflows/build-iso.yml \
-    || fail "build-iso workflow must smoke-test new CLI helpers"
-grep -Fq 'test -x "$WORK/usr/local/bin/kova-apply"' .github/workflows/update-main.yml \
-    || fail "update-main workflow must smoke-test new CLI helpers"
+grep -Fq 'scripts/smoke-test-update-bundle.sh' .github/workflows/build-iso.yml \
+    || fail "build-iso workflow must use the shared update-bundle smoke test"
+grep -Fq 'usr/local/bin/kova-apply' scripts/smoke-test-update-bundle.sh \
+    || fail "shared bundle smoke test must verify the KOVA CLI helpers"
 
 if ! (
     set -euo pipefail
@@ -1563,7 +1628,8 @@ EOF
         cp "$REPO_DIR/branding/wallpapers/default-dark/kova-dark.png" "$REMOTE/light/two.png"
         git -C "$REMOTE" init -q -b main
         git -C "$REMOTE" -c user.email=test@example.invalid -c user.name=test add .
-        git -C "$REMOTE" -c user.email=test@example.invalid -c user.name=test commit -qm init
+        git -C "$REMOTE" -c commit.gpgsign=false \
+            -c user.email=test@example.invalid -c user.name=test commit -qm init
         PACK_DIR="$XDG_DATA_HOME/kova/packs/pack-remote"
         kova-pack sync --repo "file://$REMOTE/" --branch main --sparse dark >/dev/null
         [ -f "$PACK_DIR/dark/one.png" ] || die "sparse pack dark file missing"
@@ -2036,7 +2102,12 @@ else
 fi
 
 echo "[KOVA] Checking working tree whitespace..."
-git diff --check
-pass "git diff --check"
+if command -v git >/dev/null 2>&1 \
+    && git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$REPO_DIR" diff --check
+    pass "git diff --check"
+else
+    echo "  (skipped git diff --check: source archive is not a Git checkout)"
+fi
 
 echo "[KOVA] All local checks passed (v$VERSION)."

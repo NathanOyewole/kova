@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose a focused improvement to KOVA.
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What user need or limitation motivates this request?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the behavior you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Hardware or accessibility considerations
+      description: Note resource, input, display, or assistive-technology needs.
+    validations:
+      required: false

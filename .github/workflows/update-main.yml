@@ -17,7 +17,7 @@ jobs:
   update-bundle:
     runs-on: ubuntu-latest
     container:
-      image: archlinux:latest
+      image: archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
 
     steps:
       - name: Checkout KOVA repository
@@ -42,11 +42,14 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          pacman-key --init
-          pacman-key --populate archlinux
-          pacman -Syu --noconfirm gcc rust tar gzip curl fakeroot git zstd
-          cargo build --release --manifest-path kova-config-validator/Cargo.toml
-          cargo build --release --manifest-path kova-scan/Cargo.toml
+          bash scripts/ci-install-arch-packages.sh gcc tar gzip curl fakeroot git jq pacman-contrib zstd rustup
+          SOURCE_DATE_EPOCH="$(curl -fsSL \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" \
+            | jq -er '.commit.committer.date' | date -u -f - +%s)"
+          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" >> "$GITHUB_ENV"
+          cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
+          cargo build --release --locked --manifest-path kova-scan/Cargo.toml
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
 
@@ -54,7 +57,7 @@ jobs:
         shell: bash
         run: |
           chmod +x scripts/*.sh
-          KOVA_VERSION="${{ steps.classify.outputs.KOVA_PKGVER }}" KOVA_RELEASE_TAG="${{ steps.classify.outputs.KOVA_RELEASE_TAG }}" ./scripts/build-update.sh
+          SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" KOVA_VERSION="${{ steps.classify.outputs.KOVA_PKGVER }}" KOVA_RELEASE_TAG="${{ steps.classify.outputs.KOVA_RELEASE_TAG }}" ./scripts/build-update.sh
           test -f "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz"
           test -f dist/latest.json
           (
@@ -69,6 +72,7 @@ jobs:
           KOVA_ROLLING_REPO_URL: 'https://nathanoyewole.github.io/kova/repo/main/$arch'
         run: |
           runuser -u builder -- env HOME=/home/builder USER=builder \
+            SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
             KOVA_VERSION="${{ steps.classify.outputs.KOVA_PKGVER }}" \
             KOVA_PKGREL=1 \
             KOVA_REPO_CHANNEL=main \
@@ -122,35 +126,9 @@ jobs:
       - name: Smoke-test update bundle
         shell: bash
         run: |
-          WORK="$(mktemp -d)"
-          tar -xzf "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz" -C "$WORK"
-          "$WORK/usr/local/bin/kova" --version | grep -Fq "${{ steps.classify.outputs.KOVA_PKGVER }}"
-          test -f "$WORK/usr/share/kova/shell/shell.qml"
-          test -x "$WORK/usr/libexec/kova/kova-telemetry"
-          test -x "$WORK/usr/libexec/kova/kova-system-sync"
-          test -x "$WORK/usr/libexec/kova/kova-radio-init"
-          test -x "$WORK/usr/libexec/kova/kova-config-validator"
-          test -x "$WORK/usr/local/bin/kova-scan"
-          test -x "$WORK/usr/local/bin/kova-wallpaper"
-          test -x "$WORK/usr/local/bin/kova-session"
-          test -x "$WORK/usr/local/bin/kova-apply"
-          test -x "$WORK/usr/local/bin/kova-wall"
-          test -x "$WORK/usr/local/bin/kova-theme"
-          test -x "$WORK/usr/local/bin/kova-pack"
-          test -x "$WORK/usr/local/bin/kova-pkg"
-          test -x "$WORK/usr/local/bin/kova-welcome-check"
-          test -x "$WORK/usr/local/bin/kova-hello"
-          test -x "$WORK/usr/local/bin/kova-doctor"
-          test -f "$WORK/usr/share/kova/bundles/starter.json"
-          test -f "$WORK/usr/share/kova/branding/fastfetch/kova.txt"
-          test -f "$WORK/usr/share/kova/shell/modules/PowerMenu.qml"
-          test -f "$WORK/usr/share/kova/templates/etc/skel/.config/fastfetch/config.jsonc"
-          test -f "$WORK/usr/share/kova/templates/etc/skel/.config/hypr/hyprland.lua"
-          test -f "$WORK/usr/share/kova/templates/etc/pam.d/quickshell"
-          test -f "$WORK/usr/share/kova/templates/etc/xdg/qt6ct/qt6ct.conf"
-          test ! -e "$WORK/etc/issue"
-          test ! -e "$WORK/etc/skel/.zshrc"
-          rm -rf "$WORK"
+          ./scripts/smoke-test-update-bundle.sh \
+            "dist/kova-update-${{ steps.classify.outputs.KOVA_PKGVER }}.tar.gz" \
+            "${{ steps.classify.outputs.KOVA_PKGVER }}"
 
       - name: Publish main-latest pre-release
         uses: softprops/action-gh-release@v3
