@@ -11,6 +11,8 @@ VERSION="${KOVA_VERSION:-$(tr -d '[:space:]' < "$REPO_DIR/VERSION")}"
 VERSION_DEFINE="-DKOVA_VERSION=\"$VERSION\""
 BUNDLE_NAME="kova-update-$VERSION.tar.gz"
 BUNDLE_PATH="$OUT_DIR/$BUNDLE_NAME"
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(bash "$REPO_DIR/scripts/source-date-epoch.sh" "$REPO_DIR")}"
+export SOURCE_DATE_EPOCH
 
 echo "[KOVA] Assembling platform update bundle (v$VERSION)..."
 rm -rf "$STAGE_DIR"
@@ -96,12 +98,15 @@ cp "$REPO_DIR/iso/profile/airootfs/usr/share/applications/"*.desktop \
 
 # Build a reproducible archive with root ownership.
 tar --sort=name \
-    --mtime='UTC 2024-01-01' \
+    --mtime="@$SOURCE_DATE_EPOCH" \
     --owner=0 --group=0 --numeric-owner \
-    -czf "$BUNDLE_PATH" -C "$ROOT" .
+    --pax-option=delete=atime,delete=ctime \
+    --use-compress-program='gzip -n -9' \
+    -cf "$BUNDLE_PATH" -C "$ROOT" .
 
 BUNDLE_SHA="$(sha256sum "$BUNDLE_PATH" | awk '{print $1}')"
 BUNDLE_SIZE="$(stat -c%s "$BUNDLE_PATH")"
+RELEASED_AT="$(date -u --date="@$SOURCE_DATE_EPOCH" +%Y-%m-%dT%H:%M:%SZ)"
 
 ISO_NAME=""
 ISO_PATH="${KOVA_ISO:-}"
@@ -125,7 +130,7 @@ cat > "$OUT_DIR/latest.json" <<EOF
   "bundle": "$BUNDLE_NAME",
   "sha256": "$BUNDLE_SHA",
   "size": $BUNDLE_SIZE,
-  "released": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "released": "$RELEASED_AT",
   "iso": "$ISO_NAME",
   "iso_sha256": "$ISO_SHA"
 }

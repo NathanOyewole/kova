@@ -7,6 +7,8 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="${KOVA_VERSION:-$(tr -d '[:space:]' < "$REPO_DIR/VERSION")}"
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(bash "$REPO_DIR/scripts/source-date-epoch.sh" "$REPO_DIR")}"
+export SOURCE_DATE_EPOCH
 ARCH="${KOVA_REPO_ARCH:-x86_64}"
 CHANNEL="${KOVA_REPO_CHANNEL:-stable}"
 OUT_DIR="${KOVA_REPO_DIR:-$REPO_DIR/dist/repo/$CHANNEL/$ARCH}"

@@ -9,6 +9,8 @@ OUT_DIR="$REPO_DIR/iso/out"
 VERSION="${KOVA_VERSION:-$(tr -d '[:space:]' < "$REPO_DIR/VERSION")}"
 VERSION_DEFINE="-DKOVA_VERSION=\"$VERSION\""
 TAG_SUFFIX="${KOVA_TAG_SUFFIX:-}"
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(bash "$REPO_DIR/scripts/source-date-epoch.sh" "$REPO_DIR")}"
+export SOURCE_DATE_EPOCH
 
 echo "[KOVA] Staging archiso profile (v$VERSION)..."
 sudo rm -rf "$STAGE_DIR" "$WORK_DIR"

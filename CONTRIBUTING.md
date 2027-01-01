@@ -14,11 +14,13 @@ improvements, accessibility feedback, and focused feature proposals are welcome.
 
 KOVA targets Arch Linux. The full local check suite needs `cargo`, `g++`, `jq`,
 Git, and Arch's `pacman`; `rust-toolchain.toml` pins the Rust toolchain.
+The CI build environment pins the Arch container by digest and package versions
+to `.github/archlinux-snapshot`. Update the image digest and snapshot together
+as an intentional toolchain refresh.
 
 ```bash
 cargo test --locked --manifest-path kova-config-validator/Cargo.toml
 cargo test --locked --manifest-path kova-scan/Cargo.toml
-cargo test --locked --manifest-path kova-delta/Cargo.toml
 ./scripts/check.sh
 ```
 
@@ -27,6 +29,13 @@ programs, runs shell/UI/config checks, and smoke-tests the update bundle. It
 does not build or boot an ISO. Changes to boot, install, or session behavior
 should also be tested in a disposable virtual machine; the installer erases
 the selected target disk.
+
+Build scripts use the latest commit timestamp as `SOURCE_DATE_EPOCH` by default.
+Set that variable explicitly when reproducing an artifact from a different
+checkout or source archive. Update bundles and their `latest.json` manifests
+are deterministic for the same source, toolchain, and build inputs; ISO builds
+still need independent byte-for-byte verification before being described as
+fully reproducible.
 
 ## Pull requests
 
