@@ -107,7 +107,7 @@ jobs:
       - name: Build KOVA ISO
         shell: bash
         run: |
-          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} KOVA_CI_VM_TEST=${{ github.event_name == 'pull_request' && '1' || '0' }} bash -c '
+          runuser -u builder -- env HOME=/home/builder USER=builder KOVA_VERSION=${{ env.KOVA_VERSION }} KOVA_TAG_SUFFIX=${{ env.KOVA_TAG_SUFFIX }} KOVA_RELEASE_TAG=${{ env.KOVA_RELEASE_TAG }} KOVA_CI_VM_TEST=${{ (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && '1' || '0' }} bash -c '
             set -euo pipefail
             cd "$1"
             chmod +x scripts/*.sh
@@ -115,7 +115,7 @@ jobs:
           ' _ "$GITHUB_WORKSPACE"
 
       - name: Boot eco and target VMs
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           VERSION="$(tr -d '[:space:]' < VERSION)"
