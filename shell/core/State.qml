@@ -23,8 +23,8 @@ QtObject {
     property string uptime: "--"
 
     // Network state (populated by Quickshell.Networking; safe fallbacks for headless)
-    readonly property bool wiredConnected: Networking.wiredConnected
-    readonly property bool wifiHardware: Networking.wifiHardwareEnabled
+    property bool wiredConnected: false
+    property bool wifiHardware: false
     property string gitState: "waiting"
     property string gitRepo: ""
     property string gitBranch: ""

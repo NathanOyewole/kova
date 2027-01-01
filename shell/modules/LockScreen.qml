@@ -123,7 +123,8 @@ WlSessionLock {
             return "";
         return configuredLogoPath.indexOf("file://") === 0 ? configuredLogoPath : "file://" + configuredLogoPath;
     }
-    readonly property bool logoReady: configuredLogoPath.length > 0 && lockLogoImg.status === Image.Ready
+    property bool logoImageReady: false
+    readonly property bool logoReady: configuredLogoPath.length > 0 && logoImageReady
 
     onLockedChanged: {
         if (locked) {
@@ -301,6 +302,7 @@ WlSessionLock {
                         sourceSize.width: 120
                         sourceSize.height: 120
                         onStatusChanged: {
+                            sessionLock.logoImageReady = (status === Image.Ready);
                             if (status === Image.Error) {
                                 // Badge fallback stays visible via !logoReady;
                                 // never block PAM/session-lock auth.

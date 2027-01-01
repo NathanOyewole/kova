@@ -48,6 +48,23 @@ KovaPanel {
     readonly property bool wifiOn: Networking.wifiEnabled
     readonly property bool wifiHardware: Networking.wifiHardwareEnabled
 
+    function syncKovaState() {
+        if (typeof KovaState === "undefined" || !KovaState)
+            return;
+        if (!nmAvailable) {
+            KovaState.wiredConnected = false;
+            KovaState.wifiHardware = false;
+            return;
+        }
+        KovaState.wiredConnected = wiredConnected;
+        KovaState.wifiHardware = wifiHardware;
+    }
+
+    onNmAvailableChanged: syncKovaState()
+    onWiredConnectedChanged: syncKovaState()
+    onWifiHardwareChanged: syncKovaState()
+    Component.onCompleted: syncKovaState()
+
     readonly property string connectedSsid: {
         if (!wifiDevice)
             return "";
