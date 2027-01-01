@@ -15,7 +15,75 @@ WlSessionLock {
     property string pendingResponse: ""
     property bool authenticating: false
     property int failedAttempts: 0
-    property Timer authWatchdog: null
+    property bool pamRestartPending: false
+
+    Timer {
+        id: authWatchdog
+        interval: 10000
+        repeat: false
+        onTriggered: {
+            if (!sessionLock.authenticating)
+                return;
+            sessionLock.authenticating = false;
+            sessionLock.pendingResponse = "";
+            if (lockSurface) {
+                lockSurface.errorMsg = "AUTH TIMEOUT — TRY AGAIN";
+                lockSurface.shakeAnim();
+            }
+            if (pamContext && pamContext.active)
+                pam.abort();
+            sessionLock.schedulePamRestart();
+        }
+    }
+
+    Timer {
+        id: pamRestartTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            sessionLock.pamRestartPending = false;
+            if (sessionLock.locked && pamContext && !pamContext.active) {
+                pamContext.start();
+            }
+        }
+    }
+
+    function schedulePamRestart() {
+        if (!sessionLock.locked || sessionLock.pamRestartPending)
+            return;
+        sessionLock.pamRestartPending = true;
+        pamRestartTimer.restart();
+    }
+
+    function submitPassword(secret) {
+        if (!secret || secret.length === 0)
+            return;
+        if (sessionLock.authenticating)
+            return;
+
+        lockSurface.errorMsg = "";
+        sessionLock.authenticating = true;
+        authWatchdog.restart();
+
+        if (!pamContext) {
+            sessionLock.authenticating = false;
+            authWatchdog.stop();
+            lockSurface.errorMsg = "PAM CONTEXT MISSING";
+            lockSurface.shakeAnim();
+            return;
+        }
+
+        if (pamContext.active && pamContext.responseRequired) {
+            sessionLock.pendingResponse = "";
+            const response = secret;
+            pam.respond(response);
+        } else if (pamContext.active) {
+            sessionLock.pendingResponse = secret;
+        } else {
+            sessionLock.pendingResponse = secret;
+            pamContext.start();
+        }
+    }
 
     property PamContext pam: PamContext {
         id: pamContext
@@ -24,10 +92,7 @@ WlSessionLock {
         onCompleted: result => {
             sessionLock.authenticating = false;
             sessionLock.pendingResponse = "";
-            if (sessionLock.authWatchdog) {
-                sessionLock.authWatchdog.stop();
-                sessionLock.authWatchdog = null;
-            }
+            authWatchdog.stop();
 
             if (result === PamResult.Success) {
                 if (lockSurface) {
@@ -35,71 +100,66 @@ WlSessionLock {
                     lockSurface.errorMsg = "";
                 }
                 sessionLock.failedAttempts = 0;
+                pamRestartTimer.stop();
+                sessionLock.pamRestartPending = false;
                 KovaState.locked = false;
-            } else {
-                if (lockSurface) {
-                    lockSurface.clearPassField();
-                }
-                sessionLock.failedAttempts++;
-
-                // Determine specific error message based on PAM result
-                let errMsg = "AUTHENTICATION FAILED";
-                if (result === PamResult.MaxTries) {
-                    errMsg = "ACCOUNT LOCKED — TRY AGAIN LATER";
-                } else if (result === PamResult.AuthErr) {
-                    errMsg = sessionLock.failedAttempts >= 3 ? "TOO MANY FAILURES — WAIT A MOMENT" : "WRONG PASSWORD";
-                } else if (result === PamResult.UserUnknown) {
-                    errMsg = "USER UNKNOWN";
-                } else if (result === PamResult.AuthInfoUnavail) {
-                    errMsg = "AUTH INFO UNAVAILABLE";
-                } else if (result === PamResult.SystemErr) {
-                    errMsg = "SYSTEM AUTH ERROR";
-                } else if (result === PamResult.BufErr || result === PamResult.ConvErr) {
-                    errMsg = "AUTH COMMUNICATION ERROR";
-                } else if (result === PamResult.PermDenied) {
-                    errMsg = "PERMISSION DENIED";
-                } else if (result === PamResult.CredInsufficient) {
-                    errMsg = "INSUFFICIENT CREDENTIALS";
-                }
-
-                if (lockSurface) {
-                    lockSurface.errorMsg = errMsg;
-                    lockSurface.shakeAnim();
-                }
-
-                // Debounce: restart PAM for next attempt after brief delay
-                if (sessionLock.locked) {
-                    Qt.callLater(() => {
-                        if (sessionLock.locked && pam && !pam.active) {
-                            pam.start();
-                        }
-                    });
-                }
+                sessionLock.locked = false;
+                return;
             }
+
+            if (lockSurface)
+                lockSurface.clearPassField();
+
+            sessionLock.failedAttempts++;
+
+            let errMsg = "AUTHENTICATION FAILED";
+            if (result === PamResult.MaxTries) {
+                errMsg = "ACCOUNT LOCKED — TRY AGAIN LATER";
+            } else if (result === PamResult.AuthErr) {
+                errMsg = sessionLock.failedAttempts >= 3
+                    ? "TOO MANY FAILURES — WAIT A MOMENT"
+                    : "WRONG PASSWORD";
+            } else if (result === PamResult.UserUnknown) {
+                errMsg = "USER UNKNOWN";
+            } else if (result === PamResult.AuthInfoUnavail) {
+                errMsg = "AUTH INFO UNAVAILABLE";
+            } else if (result === PamResult.SystemErr) {
+                errMsg = "SYSTEM AUTH ERROR";
+            } else if (result === PamResult.BufErr || result === PamResult.ConvErr) {
+                errMsg = "AUTH COMMUNICATION ERROR";
+            } else if (result === PamResult.PermDenied) {
+                errMsg = "PERMISSION DENIED";
+            } else if (result === PamResult.CredInsufficient) {
+                errMsg = "INSUFFICIENT CREDENTIALS";
+            }
+
+            console.warn("PAM completed with failure:", result, "attempts:", sessionLock.failedAttempts);
+
+            if (lockSurface) {
+                lockSurface.errorMsg = errMsg;
+                lockSurface.shakeAnim();
+            }
+
+            sessionLock.schedulePamRestart();
         }
 
         onError: error => {
             console.warn("PAM error:", error);
             sessionLock.authenticating = false;
             sessionLock.pendingResponse = "";
+            authWatchdog.stop();
+
             if (lockSurface) {
                 lockSurface.clearPassField();
                 lockSurface.errorMsg = "AUTH ERROR: " + error;
                 lockSurface.shakeAnim();
             }
 
-            // Attempt recovery: restart PAM if still locked
-            if (sessionLock.locked) {
-                Qt.callLater(() => {
-                    if (sessionLock.locked && pam && !pam.active) {
-                        pam.start();
-                    }
-                });
-            }
+            sessionLock.schedulePamRestart();
         }
 
         onResponseRequiredChanged: {
-            if (pam && pam.responseRequired && sessionLock.pendingResponse.length > 0) {
+            if (pamContext.responseRequired && sessionLock.pendingResponse.length > 0) {
                 const response = sessionLock.pendingResponse;
                 sessionLock.pendingResponse = "";
                 pam.respond(response);
@@ -117,55 +177,44 @@ WlSessionLock {
             p = homeDir;
         return p;
     }
-    readonly property string configuredLogoPath: expandedLogoPath.length > 0 ? expandedLogoPath : homeDir + "/.config/kova/lock-logo.png"
+    readonly property string configuredLogoPath: expandedLogoPath.length > 0
+        ? expandedLogoPath
+        : homeDir + "/.config/kova/lock-logo.png"
     readonly property string logoSource: {
         if (configuredLogoPath.length === 0)
             return "";
-        return configuredLogoPath.indexOf("file://") === 0 ? configuredLogoPath : "file://" + configuredLogoPath;
+        return configuredLogoPath.indexOf("file://") === 0
+            ? configuredLogoPath
+            : "file://" + configuredLogoPath;
     }
     property bool logoImageReady: false
     readonly property bool logoReady: configuredLogoPath.length > 0 && logoImageReady
 
     onLockedChanged: {
         if (locked) {
+            pendingResponse = "";
+            failedAttempts = 0;
+            authenticating = false;
+            authWatchdog.stop();
+
             if (lockSurface) {
                 lockSurface.clearPassField();
                 lockSurface.errorMsg = "";
+                lockSurface.focusPassField();
             }
-            pendingResponse = "";
-            failedAttempts = 0;
-            authenticating = false;
 
-            Qt.callLater(function () {
-                if (!sessionLock.locked)
-                    return;
-                // Force focus on password field when lock screen appears
-                if (lockSurface) {
-                    lockSurface.focusPassField();
-                }
-                if (pam && !pam.active)
-                    pam.start();
-            });
+            sessionLock.schedulePamRestart();
         } else {
             pendingResponse = "";
-            authenticating = false;
             failedAttempts = 0;
-            if (authWatchdog) {
-                authWatchdog.stop();
-                authWatchdog = null;
-            }
-            if (pam && pam.active)
+            authenticating = false;
+            pamRestartPending = false;
+            authWatchdog.stop();
+            pamRestartTimer.stop();
+
+            if (pamContext && pamContext.active)
                 pam.abort();
         }
-    }
-
-    // Start authentication watchdog (5s timeout)
-    function startAuthWatchdog() {
-        if (authWatchdog) {
-            authWatchdog.stop();
-            authWatchdog = null;
-        }
-        authWatchdog = Qt.createQmlObject('import QtQuick; Timer { interval: 5000; running: true; repeat: false; onTriggered: { if (sessionLock.authenticating) { sessionLock.authenticating = false; if (lockSurface) { lockSurface.errorMsg = "AUTH TIMEOUT — TRY AGAIN"; lockSurface.shakeAnim(); } if (pam && pam.active) pam.abort(); Qt.callLater(() => { if (sessionLock.locked && pam && !pam.active) pam.start(); }) } } }', sessionLock);
     }
 
     WlSessionLockSurface {
@@ -176,21 +225,19 @@ WlSessionLock {
 
         Timer {
             interval: 1000
-            running: KovaState.locked
+            running: sessionLock.locked
             repeat: true
             onTriggered: lockSurface.now = new Date()
         }
 
         function clearPassField() {
-            if (passField) {
+            if (passField)
                 passField.text = "";
-            }
         }
 
         function focusPassField() {
-            if (passField) {
+            if (passField)
                 passField.focusEditor();
-            }
         }
 
         function shakeAnim() {
@@ -201,11 +248,6 @@ WlSessionLock {
             anchors.fill: parent
             color: Tokens.liveBgBase
 
-            // Lock background modes:
-            //  solid             -> token solid color only
-            //  wallpaper         -> selected wallpaper (fallback gradient)
-            //  dimmed-wallpaper  -> pre-baked ~/.config/kova/cache/lock-bg.png,
-            //                       falling back to wallpaper + dim overlay
             BrandBackdrop {
                 visible: KovaState.lockMode === "wallpaper"
             }
@@ -224,13 +266,14 @@ WlSessionLock {
                 id: lockBgImg
                 anchors.fill: parent
                 visible: KovaState.lockMode === "dimmed-wallpaper" && status === Image.Ready
-                source: KovaState.lockMode === "dimmed-wallpaper" ? "file://" + sessionLock.lockBgFile + "?v=" + KovaState.lockBgRevision : ""
+                source: KovaState.lockMode === "dimmed-wallpaper"
+                    ? "file://" + sessionLock.lockBgFile + "?v=" + KovaState.lockBgRevision
+                    : ""
                 asynchronous: true
                 cache: false
                 fillMode: Image.PreserveAspectCrop
             }
 
-            // Top status strip
             RowLayout {
                 anchors {
                     top: parent.top
@@ -271,21 +314,20 @@ WlSessionLock {
                 }
 
                 Text {
-                    text: KovaState.telemetryReady ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G  ·  CPU " + KovaState.cpuUsage + "%  ·  UP " + KovaState.uptime : "TELEMETRY WAITING"
+                    text: KovaState.telemetryReady
+                        ? "MEM " + KovaState.memUsed.toFixed(1) + "/" + KovaState.memTotal.toFixed(0) + "G  ·  CPU " + KovaState.cpuUsage + "%  ·  UP " + KovaState.uptime
+                        : "TELEMETRY WAITING"
                     color: Tokens.liveTextMuted
                     font.family: Tokens.fontMono
                     font.pixelSize: Tokens.textXs
                 }
             }
 
-            // Centerpiece clock + auth panel
             ColumnLayout {
                 id: centerStack
                 anchors.centerIn: parent
                 spacing: Tokens.spaceMd
 
-                // Branding logo/badge — missing or corrupt image falls back to
-                // badge text without touching PAM/session-lock state.
                 Item {
                     Layout.alignment: Qt.AlignHCenter
                     visible: sessionLock.logoReady || KovaState.lockBadgeText !== ""
@@ -304,8 +346,6 @@ WlSessionLock {
                         onStatusChanged: {
                             sessionLock.logoImageReady = (status === Image.Ready);
                             if (status === Image.Error) {
-                                // Badge fallback stays visible via !logoReady;
-                                // never block PAM/session-lock auth.
                                 console.warn("lock logo failed to load:", sessionLock.configuredLogoPath);
                             }
                         }
@@ -371,30 +411,10 @@ WlSessionLock {
 
                         SequentialAnimation {
                             id: shakeAnimInternal
-                            NumberAnimation {
-                                target: shakeTranslate
-                                property: "x"
-                                to: -8
-                                duration: 45
-                            }
-                            NumberAnimation {
-                                target: shakeTranslate
-                                property: "x"
-                                to: 8
-                                duration: 45
-                            }
-                            NumberAnimation {
-                                target: shakeTranslate
-                                property: "x"
-                                to: -4
-                                duration: 45
-                            }
-                            NumberAnimation {
-                                target: shakeTranslate
-                                property: "x"
-                                to: 0
-                                duration: 45
-                            }
+                            NumberAnimation { target: shakeTranslate; property: "x"; to: -8; duration: 45 }
+                            NumberAnimation { target: shakeTranslate; property: "x"; to: 8; duration: 45 }
+                            NumberAnimation { target: shakeTranslate; property: "x"; to: -4; duration: 45 }
+                            NumberAnimation { target: shakeTranslate; property: "x"; to: 0; duration: 45 }
                         }
 
                         ColumnLayout {
@@ -439,50 +459,30 @@ WlSessionLock {
                                 Layout.maximumWidth: 300
                                 Layout.alignment: Qt.AlignHCenter
                                 password: true
-                                placeholderText: (pam && pam.active && !pam.responseRequired) ? "VERIFYING..." : "ENTER PASSWORD"
+                                placeholderText: (pamContext && pamContext.active && !pamContext.responseRequired)
+                                    ? "VERIFYING..."
+                                    : "ENTER PASSWORD"
                                 invalid: lockSurface.errorMsg !== ""
                                 onEdited: if (lockSurface.errorMsg !== "")
                                     lockSurface.errorMsg = ""
                                 onAccepted: {
-                                    if (passField.text.length === 0)
-                                        return;
-
-                                    // DEBOUNCE: Prevent rapid Enter submissions
-                                    if (sessionLock.authenticating) {
-                                        return;
-                                    }
-
-                                    lockSurface.errorMsg = "";
-                                    sessionLock.authenticating = true;
-                                    sessionLock.startAuthWatchdog();
-
-                                    if (!pam || !pam.active) {
-                                        sessionLock.pendingResponse = passField.text;
-                                        passField.text = "";
-                                        if (pam)
-                                            pam.start();
-                                    } else if (pam && pam.responseRequired) {
-                                        const response = passField.text;
-                                        passField.text = "";
-                                        pam.respond(response);
-                                    } else {
-                                        sessionLock.pendingResponse = passField.text;
-                                        passField.text = "";
-                                    }
+                                    const secret = passField.text;
+                                    passField.text = "";
+                                    sessionLock.submitPassword(secret);
                                 }
 
-                                // Force focus on any key press when field is visible
                                 Keys.onPressed: {
-                                    if (!passField.focus) {
+                                    if (!passField.focus)
                                         passField.focusEditor();
-                                    }
                                 }
                             }
 
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
                                 Layout.topMargin: Tokens.spaceXs
-                                text: lockSurface.errorMsg !== "" ? lockSurface.errorMsg : "TYPE PASSWORD + PRESS ENTER"
+                                text: lockSurface.errorMsg !== ""
+                                    ? lockSurface.errorMsg
+                                    : "TYPE PASSWORD + PRESS ENTER"
                                 color: lockSurface.errorMsg !== "" ? Tokens.statusCrit : Tokens.liveTextMuted
                                 font.family: Tokens.fontMono
                                 font.pixelSize: Tokens.textXs
@@ -492,7 +492,6 @@ WlSessionLock {
                 }
             }
 
-            // Bottom hint strip
             Text {
                 anchors {
                     bottom: parent.bottom
@@ -508,18 +507,15 @@ WlSessionLock {
         }
 
         Component.onCompleted: {
-            if (KovaState.locked) {
+            if (sessionLock.locked) {
                 passField.focusEditor();
-                if (pam && !pam.active)
-                    pam.start();
+                sessionLock.schedulePamRestart();
             }
         }
 
-        // Ensure focus on any key press anywhere on lock surface
         Keys.onPressed: {
-            if (passField && !passField.focus) {
+            if (passField && !passField.focus)
                 passField.focusEditor();
-            }
         }
     }
 }
