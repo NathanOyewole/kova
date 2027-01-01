@@ -69,6 +69,8 @@ package_kova-cli() {
         "$pkgdir/usr/local/bin/kova-hello"
     install -Dm755 "$_source_dir/scripts/kova-doctor" \
         "$pkgdir/usr/local/bin/kova-doctor"
+    install -Dm755 "$_source_dir/bin/kova-shell-restart" \
+        "$pkgdir/usr/local/bin/kova-shell-restart"
     install -Dm644 "$_source_dir/bundles/starter.json" \
         "$pkgdir/usr/share/kova/bundles/starter.json"
     install -Dm755 \

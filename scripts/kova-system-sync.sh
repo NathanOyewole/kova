@@ -213,7 +213,7 @@ sync_user_configs() {
         find "$skel_root" -type f | while IFS= read -r skel_file; do
             # Get relative path from /etc/skel
             local rel="${skel_file#$skel_root/}"
-            local user_file="$home/.$rel"
+            local user_file="$home/${rel#/}"
             local user_dir=$(dirname "$user_file")
 
             mkdir -p "$user_dir"
