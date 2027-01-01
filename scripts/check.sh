@@ -536,7 +536,14 @@ grep -Fq 'usr/share/kova/compositor/hyprland.lua' scripts/kova-postinstall.sh \
     || fail "postinstall must require hyprland.lua"
 grep -Fq 'usr/local/bin/start-hyprland' scripts/kova-postinstall.sh \
     || fail "postinstall must copy/require start-hyprland"
-if git grep -nI 'hyprland\.conf' -- . ':!scripts/check.sh' >"$TMP/stale-hyprland.log" 2>/dev/null; then
+if command -v git >/dev/null 2>&1 \
+    && git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    if git grep -nI 'hyprland\.conf' -- . ':!scripts/check.sh' >"$TMP/stale-hyprland.log" 2>/dev/null; then
+        cat "$TMP/stale-hyprland.log" >&2
+        fail "stale hyprland.conf references remain"
+    fi
+elif grep -RInI --exclude-dir=.git --exclude-dir=target --exclude-dir=dist \
+        --exclude=check.sh 'hyprland\.conf' "$REPO_DIR" >"$TMP/stale-hyprland.log" 2>/dev/null; then
     cat "$TMP/stale-hyprland.log" >&2
     fail "stale hyprland.conf references remain"
 fi
@@ -2095,7 +2102,12 @@ else
 fi
 
 echo "[KOVA] Checking working tree whitespace..."
-git diff --check
-pass "git diff --check"
+if command -v git >/dev/null 2>&1 \
+    && git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$REPO_DIR" diff --check
+    pass "git diff --check"
+else
+    echo "  (skipped git diff --check: source archive is not a Git checkout)"
+fi
 
 echo "[KOVA] All local checks passed (v$VERSION)."
