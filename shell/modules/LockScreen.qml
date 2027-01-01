@@ -16,6 +16,7 @@ WlSessionLock {
     property bool authenticating: false
     property int failedAttempts: 0
     property bool pamRestartPending: false
+    property var lockSurfaceRef: null
 
     Timer {
         id: authWatchdog
@@ -61,15 +62,22 @@ WlSessionLock {
         if (sessionLock.authenticating)
             return;
 
-        lockSurface.errorMsg = "";
+        // Guard surface access so early/late calls do not throw ReferenceError
+        const surface = sessionLock.lockSurfaceRef || (typeof lockSurface !== "undefined" ? lockSurface : null);
+        if (surface)
+            surface.errorMsg = "";
         sessionLock.authenticating = true;
-        authWatchdog.restart();
+        if (authWatchdog)
+            authWatchdog.restart();
 
         if (!pamContext) {
             sessionLock.authenticating = false;
-            authWatchdog.stop();
-            lockSurface.errorMsg = "PAM CONTEXT MISSING";
-            lockSurface.shakeAnim();
+            if (authWatchdog)
+                authWatchdog.stop();
+            if (surface) {
+                surface.errorMsg = "PAM CONTEXT MISSING";
+                surface.shakeAnim();
+            }
             return;
         }
 
@@ -219,6 +227,7 @@ WlSessionLock {
 
     WlSessionLockSurface {
         id: lockSurface
+        Component.onCompleted: sessionLock.lockSurfaceRef = lockSurface
 
         property string errorMsg: ""
         property date now: new Date()
