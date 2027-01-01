@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+uid="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}"
+
+if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+  sock="$(ls -t "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n1 || true)"
+  [[ -n "$sock" ]] && export WAYLAND_DISPLAY="$(basename "$sock")"
+fi
+
+if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+  sig="$(ls -t "$XDG_RUNTIME_DIR"/hypr/ 2>/dev/null | head -n1 || true)"
+  [[ -n "$sig" ]] && export HYPRLAND_INSTANCE_SIGNATURE="$sig"
+fi
+
+export QT_QPA_PLATFORM=wayland
+
+pkill -x qs 2>/dev/null || true
+sleep 0.3
+nohup qs -p /usr/share/kova/shell >/tmp/qs-kova.log 2>&1 &
+echo "Quickshell restarted on ${WAYLAND_DISPLAY:-unknown} (hypr: ${HYPRLAND_INSTANCE_SIGNATURE:-none})"
