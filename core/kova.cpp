@@ -1711,6 +1711,7 @@ int checkKovaUpdate() {
   std::cout << WHITE << "AVAILABLE : " << RESET << manifest.version;
   if (!manifest.tag.empty())
     std::cout << MUTED << "  (" << manifest.tag << ")" << RESET;
+    std::cout << "\n";
   if (cmp == 0) {
     // On main-latest/rolling, even equal versions are considered "update available"
     // if the Git ref is newer than the installed one (tracked via tag suffix or
