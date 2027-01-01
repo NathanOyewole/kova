@@ -46,10 +46,6 @@ spawn-at-startup "qs" "-p" "/usr/share/kova/shell"
 
 prefer-no-csd
 
-idle-inhibit {
-    mode "fullscreen"
-}
-
 window-rule {
     geometry-corner-radius 12
     clip-to-geometry true
@@ -57,7 +53,7 @@ window-rule {
 
 // Core KOVA Keybinds (Mirrors hyprland.lua)
 binds {
-    Mod+Enter { spawn "kitty" "-c" "/usr/share/kova/compositor/kitty.conf"; }
+    Mod+Return { spawn "kitty" "-c" "/usr/share/kova/compositor/kitty.conf"; }
     Mod+Space  { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleDrawer"; }
     Mod+D      { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "toggleLauncher"; }
     Mod+Escape { spawn "qs" "-p" "/usr/share/kova/shell" "ipc" "call" "kova" "lock"; }
@@ -115,7 +111,7 @@ binds {
     Mod+K { focus-window-up; }
     Mod+L { focus-column-right; }
     Mod+Shift+H { consume-or-expel-window-left; }
-    Mod+Shift+J { move-window-up-or-to-workspace-down; }
+    Mod+Shift+J { move-window-down-or-to-workspace-down; }
     Mod+Shift+K { move-window-up-or-to-workspace-up; }
     Mod+Shift+L { consume-or-expel-window-right; }
 }
