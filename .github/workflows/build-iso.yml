@@ -80,8 +80,8 @@ jobs:
           pacman -Syu --noconfirm archiso syslinux grub gcc rust fakeroot git sed sudo curl jq xz zstd
 
           # Build Rust binaries beforehand so makepkg can install them
-          cargo build --release --manifest-path kova-config-validator/Cargo.toml
-          cargo build --release --manifest-path kova-scan/Cargo.toml
+          cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
+          cargo build --release --locked --manifest-path kova-scan/Cargo.toml
 
           # makepkg refuses to run as root; build scripts need a normal user
           # with sudo for mkarchiso (the container itself is privileged).

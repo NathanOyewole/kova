@@ -28,10 +28,13 @@ build() {
 
 package_kova-cli() {
     pkgdesc="KOVA Linux CLI, installer, telemetry core, and update runtime"
+    license=('MIT')
     depends=('bash' 'coreutils' 'curl' 'gcc-libs' 'grep' 'imagemagick' 'jq' 'pacman' 'sed' 'util-linux')
     backup=('etc/pacman.d/kova-repo.conf')
     install=kova-cli.install
 
+    install -Dm644 "$_source_dir/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm755 "$srcdir/kova" "$pkgdir/usr/local/bin/kova"
     install -Dm755 "$srcdir/kova-telemetry" \
         "$pkgdir/usr/libexec/kova/kova-telemetry"
@@ -92,6 +95,7 @@ package_kova-cli() {
 
 package_kova-desktop() {
     pkgdesc="KOVA Linux desktop layer (Quickshell, compositor configs, branding, session defaults)"
+    license=('MIT' 'BSD-3-Clause')
     depends=('kova-cli' 'termwall' 'matugen' 'fastfetch' 'bash' 'pam' 'gtk3' 'gtk4' 'dconf' 'qt6ct'
              'adwaita-icon-theme' 'papirus-icon-theme' 'gnome-themes-extra'
              'gsettings-desktop-schemas')
@@ -115,6 +119,10 @@ package_kova-desktop() {
     )
     install=kova-desktop.install
 
+    install -Dm644 "$_source_dir/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "$_source_dir/licenses/BSD-3-Clause-Pond-Interface.txt" \
+        "$pkgdir/usr/share/licenses/$pkgname/BSD-3-Clause-Pond-Interface.txt"
     install -d "$pkgdir/usr/share/kova"
     cp -a "$_source_dir/shell" "$pkgdir/usr/share/kova/shell"
     cp -a "$_source_dir/compositor" "$pkgdir/usr/share/kova/compositor"
@@ -156,6 +164,10 @@ package_kova-desktop() {
 
 package_kova-system() {
     pkgdesc="KOVA Linux platform metapackage (CLI + desktop components)"
+    license=('MIT')
     depends=('kova-cli' 'kova-desktop')
     install=kova-system.install
+
+    install -Dm644 "$_source_dir/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

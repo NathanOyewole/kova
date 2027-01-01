@@ -22,6 +22,7 @@ mkdir -p \
     "$ROOT/usr/libexec/kova" \
     "$ROOT/usr/local/bin" \
     "$ROOT/usr/share/kova" \
+    "$ROOT/usr/share/kova/licenses" \
     "$ROOT/usr/share/plymouth/themes" \
     "$ROOT/etc/pacman.d" \
     "$ROOT/usr/share/wayland-sessions" \
@@ -40,6 +41,8 @@ echo "[KOVA] Staging runtime, shell, compositor defaults, and branding..."
 cp -a "$REPO_DIR/shell" "$ROOT/usr/share/kova/shell"
 cp -a "$REPO_DIR/compositor" "$ROOT/usr/share/kova/compositor"
 cp -a "$REPO_DIR/branding" "$ROOT/usr/share/kova/branding"
+install -Dm644 "$REPO_DIR/LICENSE" \
+    "$ROOT/usr/share/kova/licenses/MIT"
 install -Dm644 "$REPO_DIR/branding/icons/kova.svg" \
     "$ROOT/usr/share/icons/hicolor/scalable/apps/kova.svg"
 cp "$REPO_DIR/branding/packages-installed.txt" \

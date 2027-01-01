@@ -1,0 +1,36 @@
+name: Accessibility feedback
+description: Report an accessibility barrier or suggest an improvement.
+title: "[Accessibility]: "
+body:
+  - type: textarea
+    id: barrier
+    attributes:
+      label: Barrier or improvement
+      description: Describe what is difficult or what change would help.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps or context
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: KOVA version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: assistive_technology
+    attributes:
+      label: Input method or assistive technology
+      description: Optional; share only what you are comfortable disclosing.
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: What would make this accessible?
+    validations:
+      required: false

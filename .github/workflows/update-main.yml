@@ -45,8 +45,8 @@ jobs:
           pacman-key --init
           pacman-key --populate archlinux
           pacman -Syu --noconfirm gcc rust tar gzip curl fakeroot git zstd
-          cargo build --release --manifest-path kova-config-validator/Cargo.toml
-          cargo build --release --manifest-path kova-scan/Cargo.toml
+          cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
+          cargo build --release --locked --manifest-path kova-scan/Cargo.toml
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
 

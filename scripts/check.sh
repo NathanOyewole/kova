@@ -19,6 +19,12 @@ array_contains_exact() {
     grep -Fxq -- "$needle" <(printf '%s\n' "$@")
 }
 
+echo "[KOVA] Building release Rust helpers..."
+command -v cargo >/dev/null 2>&1 || fail "cargo is required for local checks"
+cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
+cargo build --release --locked --manifest-path kova-scan/Cargo.toml
+pass "Rust helper builds"
+
 echo "[KOVA] Checking shell syntax..."
 while IFS= read -r -d '' script; do
     bash -n "$script"
@@ -581,9 +587,9 @@ grep -Fq 'ExecStart=/usr/libexec/kova/kova-radio-init' \
     || fail "radio-init service must invoke the /usr/libexec helper"
 grep -Fq 'config: "quickshell"' shell/modules/LockScreen.qml \
     || fail "lock screen must use the dedicated quickshell PAM service"
-grep -Fq 'pam.respond(response)' shell/modules/LockScreen.qml \
+grep -Fq 'pamContext.respond(response)' shell/modules/LockScreen.qml \
     || fail "lock screen must respond to PAM prompts"
-grep -Fq 'pam.abort()' shell/modules/LockScreen.qml \
+grep -Fq 'pamContext.abort()' shell/modules/LockScreen.qml \
     || fail "lock screen must abort PAM when unlocked externally"
 grep -Fq 'onResponseRequiredChanged' shell/modules/LockScreen.qml \
     || fail "lock screen must handle PAM responseRequired"
@@ -799,6 +805,8 @@ test -x "$TMP/root/usr/libexec/kova/kova-telemetry" \
     || fail "bundled telemetry missing"
 test -f "$TMP/root/usr/share/kova/shell/shell.qml" \
     || fail "bundled shell missing"
+test -s "$TMP/root/usr/share/kova/licenses/MIT" \
+    || fail "bundled KOVA MIT license missing"
 test -x "$TMP/root/usr/local/bin/kova-session" \
     || fail "bundled kova-session missing"
 test -x "$TMP/root/usr/local/bin/start-hyprland" \
@@ -1000,13 +1008,13 @@ grep -Fq 'scripts/build-repo.sh' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must build the pacman repository"
 grep -Fq 'for component in kova-cli kova-desktop kova-system; do' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must verify split KOVA packages"
-grep -Fq 'cargo build --release --manifest-path kova-config-validator/Cargo.toml' .github/workflows/publish-repo.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must prebuild kova-config-validator before makepkg"
-grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/workflows/publish-repo.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-scan/Cargo.toml' .github/workflows/publish-repo.yml \
     || fail "publish-repo workflow must prebuild kova-scan before makepkg"
-grep -Fq 'cargo build --release --manifest-path kova-config-validator/Cargo.toml' .github/workflows/update-main.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml' .github/workflows/update-main.yml \
     || fail "update-main workflow must prebuild kova-config-validator"
-grep -Fq 'cargo build --release --manifest-path kova-scan/Cargo.toml' .github/workflows/update-main.yml \
+grep -Fq 'cargo build --release --locked --manifest-path kova-scan/Cargo.toml' .github/workflows/update-main.yml \
     || fail "update-main workflow must prebuild kova-scan"
 grep -Fq 'test ! -e "$WORK/etc/issue"' .github/workflows/update-main.yml \
     || fail "update-main workflow must verify templates rather than raw /etc configs"
@@ -1563,7 +1571,8 @@ EOF
         cp "$REPO_DIR/branding/wallpapers/default-dark/kova-dark.png" "$REMOTE/light/two.png"
         git -C "$REMOTE" init -q -b main
         git -C "$REMOTE" -c user.email=test@example.invalid -c user.name=test add .
-        git -C "$REMOTE" -c user.email=test@example.invalid -c user.name=test commit -qm init
+        git -C "$REMOTE" -c commit.gpgsign=false \
+            -c user.email=test@example.invalid -c user.name=test commit -qm init
         PACK_DIR="$XDG_DATA_HOME/kova/packs/pack-remote"
         kova-pack sync --repo "file://$REMOTE/" --branch main --sparse dark >/dev/null
         [ -f "$PACK_DIR/dark/one.png" ] || die "sparse pack dark file missing"

@@ -676,3 +676,18 @@ text is in `licenses/BSD-3-Clause-Pond-Interface.txt` and is packaged at
 
 KOVA does not redistribute Pond's fonts (Pond Gramercy) or brand assets; it
 uses Inter and JetBrains Mono with its own monochrome + lime tokens.
+
+---
+
+## 10. Community and licensing
+
+KOVA-authored code and project files are licensed under the [MIT License](LICENSE).
+Third-party components retain their own terms; see
+[Third-party notices](THIRD_PARTY_NOTICES.md). In particular, the MIT license
+does not grant rights to the separately packaged TermWall source, whose
+upstream repository currently has no license file.
+
+Contributors are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+See [Contributing](CONTRIBUTING.md) for development and pull request guidance,
+[Security](SECURITY.md) for private vulnerability reporting, and
+[Accessibility](ACCESSIBILITY.md) for accessibility commitments and feedback.

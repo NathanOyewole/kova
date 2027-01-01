@@ -1,0 +1,43 @@
+name: Validate KOVA
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kova-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install validation tools and pinned Rust toolchain
+        run: |
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -Syu --noconfirm --needed base-devel git jq python rustup zstd
+          rustup toolchain install 1.100.1 --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Test Rust utilities
+        run: |
+          cargo test --locked --manifest-path kova-config-validator/Cargo.toml
+          cargo test --locked --manifest-path kova-scan/Cargo.toml
+          cargo test --locked --manifest-path kova-delta/Cargo.toml
+
+      - name: Run repository checks and update-bundle smoke test
+        run: ./scripts/check.sh

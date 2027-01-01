@@ -30,8 +30,8 @@ jobs:
           pacman -Syu --noconfirm gcc rust fakeroot git zstd
 
           # Build Rust binaries beforehand so makepkg can install them
-          cargo build --release --manifest-path kova-config-validator/Cargo.toml
-          cargo build --release --manifest-path kova-scan/Cargo.toml
+          cargo build --release --locked --manifest-path kova-config-validator/Cargo.toml
+          cargo build --release --locked --manifest-path kova-scan/Cargo.toml
 
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
