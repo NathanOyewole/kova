@@ -24,6 +24,8 @@ PanelWindow {
     WlrLayershell.keyboardFocus: KovaState.settingsOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
 
+    readonly property int topBarClearance: 56
+
     property string versionText: "..."
     property string channelText: "stable"
     property bool softwareRender: false

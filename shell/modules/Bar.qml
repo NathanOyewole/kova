@@ -21,7 +21,7 @@ PanelWindow {
     WlrLayershell.namespace: "kova-bar"
 
     // Three floating island panels — anchored to screen edges with 10px margins
-    Row {
+    RowLayout {
         id: barRow
         anchors {
             fill: parent
@@ -29,7 +29,7 @@ PanelWindow {
             leftMargin: 10
             rightMargin: 10
         }
-        spacing: 12
+        spacing: 0
 
         // LEFT ISLAND: KOVA brand + workspace pills
         Rectangle {
@@ -188,6 +188,8 @@ PanelWindow {
             }
         }
 
+        Item { Layout.fillWidth: true }
+
         // CENTER ISLAND: Precision Clock
         Rectangle {
             id: centerIsland
@@ -214,6 +216,8 @@ PanelWindow {
                 }
             }
         }
+
+        Item { Layout.fillWidth: true }
 
         // RIGHT ISLAND: SYS + telemetry
         Rectangle {
