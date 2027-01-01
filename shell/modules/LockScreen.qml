@@ -31,7 +31,7 @@ WlSessionLock {
                 lockSurface.shakeAnim();
             }
             if (pamContext && pamContext.active)
-                pam.abort();
+                pamContext.abort();
             sessionLock.schedulePamRestart();
         }
     }
@@ -76,7 +76,7 @@ WlSessionLock {
         if (pamContext.active && pamContext.responseRequired) {
             sessionLock.pendingResponse = "";
             const response = secret;
-            pam.respond(response);
+            pamContext.respond(response);
         } else if (pamContext.active) {
             sessionLock.pendingResponse = secret;
         } else {
@@ -162,7 +162,7 @@ WlSessionLock {
             if (pamContext.responseRequired && sessionLock.pendingResponse.length > 0) {
                 const response = sessionLock.pendingResponse;
                 sessionLock.pendingResponse = "";
-                pam.respond(response);
+                pamContext.respond(response);
             }
         }
     }
@@ -213,7 +213,7 @@ WlSessionLock {
             pamRestartTimer.stop();
 
             if (pamContext && pamContext.active)
-                pam.abort();
+                pamContext.abort();
         }
     }
 

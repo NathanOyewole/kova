@@ -172,7 +172,11 @@ ShellRoot {
         }
 
         function unlock(): void {
-            KovaState.locked = false;
+            if (Quickshell.env("KOVA_ALLOW_IPC_UNLOCK") === "1") {
+                KovaState.locked = false;
+            } else {
+                KovaState.notify("UNLOCK BLOCKED", "Use PAM or set KOVA_ALLOW_IPC_UNLOCK=1");
+            }
         }
 
         function checkUpdate(): void {

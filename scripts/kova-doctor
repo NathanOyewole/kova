@@ -62,6 +62,8 @@ check_qs_ipc() {
     fi
     if qs -p /usr/share/kova/shell ipc call kova ping >/dev/null 2>&1; then
         add_check "Quickshell IPC" "pass" "Reachable"
+    elif [ -n "${WSL_DISTRO_NAME:-}" ] || [ -d /mnt/wslg ]; then
+        add_check "Quickshell IPC" "warn" "WSL2 without WAYLAND_DISPLAY (skipped)"
     elif graphical_session; then
         add_check "Quickshell IPC" "fail" "qs IPC call failed in active graphical session"
     else
